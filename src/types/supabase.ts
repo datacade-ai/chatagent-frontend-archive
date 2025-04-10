@@ -4,359 +4,332 @@ export type Json =
   | boolean
   | null
   | { [key: string]: Json | undefined }
-  | Json[]
+  | Json[];
 
 export type Database = {
   public: {
     Tables: {
+      knowledge_bases: {
+        Row: {
+          id: string;
+          organization_id: string;
+          user_id: string;
+          name: string;
+          created_at: string;
+        };
+        Insert: {
+          id: string;
+          organization_id: string;
+          user_id: string;
+          name: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          user_id?: string;
+          name?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_bases_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "knowledge_bases_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      agents: {
+        Row: {
+          created_at: string | null;
+          id: string;
+          knowledge_base_id: string | null;
+          main_prompt: string;
+          special_instructions: string;
+          user_id: string;
+          welcome_message: string;
+        };
+        Insert: {
+          created_at?: string | null;
+          id?: string;
+          knowledge_base_id?: string | null;
+          main_prompt: string;
+          special_instructions: string;
+          user_id: string;
+          welcome_message: string;
+        };
+        Update: {
+          created_at?: string | null;
+          id?: string;
+          knowledge_base_id?: string | null;
+          main_prompt?: string;
+          special_instructions?: string;
+          user_id?: string;
+          welcome_message?: string;
+        };
+        Relationships: [];
+      };
+      conversations: {
+        Row: {
+          created_at: string | null;
+          id: string;
+          message: string;
+          sender_type: string;
+          thread_id: string;
+          updated_at: string | null;
+        };
+        Insert: {
+          created_at?: string | null;
+          id?: string;
+          message: string;
+          sender_type: string;
+          thread_id: string;
+          updated_at?: string | null;
+        };
+        Update: {
+          created_at?: string | null;
+          id?: string;
+          message?: string;
+          sender_type?: string;
+          thread_id?: string;
+          updated_at?: string | null;
+        };
+        Relationships: [];
+      };
       messages: {
         Row: {
-          channel: string | null
-          created_at: string
-          id: number
-          text: string
-        }
+          channel: string;
+          created_at: string;
+          id: number;
+          text: string;
+        };
         Insert: {
-          channel?: string | null
-          created_at?: string
-          id?: number
-          text: string
-        }
+          channel: string;
+          created_at: string;
+          id?: number;
+          text: string;
+        };
         Update: {
-          channel?: string | null
-          created_at?: string
-          id?: number
-          text?: string
-        }
-        Relationships: []
-      }
-      organization_members: {
-        Row: {
-          created_at: string | null
-          id: string
-          organization_id: string
-          role: string
-          updated_at: string | null
-          user_id: string
-        }
-        Insert: {
-          created_at?: string | null
-          id?: string
-          organization_id: string
-          role: string
-          updated_at?: string | null
-          user_id: string
-        }
-        Update: {
-          created_at?: string | null
-          id?: string
-          organization_id?: string
-          role?: string
-          updated_at?: string | null
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "organization_members_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
+          channel?: string;
+          created_at?: string;
+          id?: number;
+          text?: string;
+        };
+        Relationships: [];
+      };
       organizations: {
         Row: {
-          created_at: string | null
-          id: string
-          name: string
-          updated_at: string | null
-        }
+          created_at: string;
+          id: string;
+          name: string;
+          updated_at: string;
+        };
         Insert: {
-          created_at?: string | null
-          id?: string
-          name: string
-          updated_at?: string | null
-        }
+          created_at?: string;
+          id?: string;
+          name: string;
+          updated_at?: string;
+        };
         Update: {
-          created_at?: string | null
-          id?: string
-          name?: string
-          updated_at?: string | null
-        }
-        Relationships: []
-      }
-      role_permissions: {
-        Row: {
-          created_at: string | null
-          id: string
-          permission: string
-          role_id: string
-        }
-        Insert: {
-          created_at?: string | null
-          id?: string
-          permission: string
-          role_id: string
-        }
-        Update: {
-          created_at?: string | null
-          id?: string
-          permission?: string
-          role_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "role_permissions_role_id_fkey"
-            columns: ["role_id"]
-            isOneToOne: false
-            referencedRelation: "roles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      roles: {
-        Row: {
-          created_at: string | null
-          description: string | null
-          id: string
-          name: string
-          organization_id: string | null
-          updated_at: string | null
-        }
-        Insert: {
-          created_at?: string | null
-          description?: string | null
-          id?: string
-          name: string
-          organization_id?: string | null
-          updated_at?: string | null
-        }
-        Update: {
-          created_at?: string | null
-          description?: string | null
-          id?: string
-          name?: string
-          organization_id?: string | null
-          updated_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "roles_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
+          created_at?: string;
+          id?: string;
+          name?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       subscriptions: {
         Row: {
-          amount: number | null
-          cancel_at_period_end: boolean | null
-          canceled_at: number | null
-          created_at: string
-          currency: string | null
-          current_period_end: number | null
-          current_period_start: number | null
-          custom_field_data: Json | null
-          customer_cancellation_comment: string | null
-          customer_cancellation_reason: string | null
-          customer_id: string | null
-          ended_at: number | null
-          ends_at: number | null
-          id: string
-          interval: string | null
-          metadata: Json | null
-          price_id: string | null
-          started_at: number | null
-          status: string | null
-          stripe_id: string | null
-          stripe_price_id: string | null
-          updated_at: string
-          user_id: string | null
-        }
+          amount: number | null;
+          cancel_at_period_end: boolean | null;
+          canceled_at: number | null;
+          created_at: string;
+          currency: string | null;
+          current_period_end: number | null;
+          current_period_start: number | null;
+          custom_field_data: Json | null;
+          customer_cancellation_comment: string | null;
+          customer_cancellation_reason: string | null;
+          customer_id: string | null;
+          ended_at: number | null;
+          ends_at: number | null;
+          id: string;
+          interval: string | null;
+          metadata: Json | null;
+          price_id: string | null;
+          started_at: number | null;
+          status: string | null;
+          stripe_id: string | null;
+          stripe_price_id: string | null;
+          updated_at: string;
+          user_id: string | null;
+        };
         Insert: {
-          amount?: number | null
-          cancel_at_period_end?: boolean | null
-          canceled_at?: number | null
-          created_at?: string
-          currency?: string | null
-          current_period_end?: number | null
-          current_period_start?: number | null
-          custom_field_data?: Json | null
-          customer_cancellation_comment?: string | null
-          customer_cancellation_reason?: string | null
-          customer_id?: string | null
-          ended_at?: number | null
-          ends_at?: number | null
-          id?: string
-          interval?: string | null
-          metadata?: Json | null
-          price_id?: string | null
-          started_at?: number | null
-          status?: string | null
-          stripe_id?: string | null
-          stripe_price_id?: string | null
-          updated_at?: string
-          user_id?: string | null
-        }
+          amount?: number | null;
+          cancel_at_period_end?: boolean | null;
+          canceled_at?: number | null;
+          created_at?: string;
+          currency?: string | null;
+          current_period_end?: number | null;
+          current_period_start?: number | null;
+          custom_field_data?: Json | null;
+          customer_cancellation_comment?: string | null;
+          customer_cancellation_reason?: string | null;
+          customer_id?: string | null;
+          ended_at?: number | null;
+          ends_at?: number | null;
+          id?: string;
+          interval?: string | null;
+          metadata?: Json | null;
+          price_id?: string | null;
+          started_at?: number | null;
+          status?: string | null;
+          stripe_id?: string | null;
+          stripe_price_id?: string | null;
+          updated_at?: string;
+          user_id?: string | null;
+        };
         Update: {
-          amount?: number | null
-          cancel_at_period_end?: boolean | null
-          canceled_at?: number | null
-          created_at?: string
-          currency?: string | null
-          current_period_end?: number | null
-          current_period_start?: number | null
-          custom_field_data?: Json | null
-          customer_cancellation_comment?: string | null
-          customer_cancellation_reason?: string | null
-          customer_id?: string | null
-          ended_at?: number | null
-          ends_at?: number | null
-          id?: string
-          interval?: string | null
-          metadata?: Json | null
-          price_id?: string | null
-          started_at?: number | null
-          status?: string | null
-          stripe_id?: string | null
-          stripe_price_id?: string | null
-          updated_at?: string
-          user_id?: string | null
-        }
+          amount?: number | null;
+          cancel_at_period_end?: boolean | null;
+          canceled_at?: number | null;
+          created_at?: string;
+          currency?: string | null;
+          current_period_end?: number | null;
+          current_period_start?: number | null;
+          custom_field_data?: Json | null;
+          customer_cancellation_comment?: string | null;
+          customer_cancellation_reason?: string | null;
+          customer_id?: string | null;
+          ended_at?: number | null;
+          ends_at?: number | null;
+          id?: string;
+          interval?: string | null;
+          metadata?: Json | null;
+          price_id?: string | null;
+          started_at?: number | null;
+          status?: string | null;
+          stripe_id?: string | null;
+          stripe_price_id?: string | null;
+          updated_at?: string;
+          user_id?: string | null;
+        };
         Relationships: [
           {
-            foreignKeyName: "subscriptions_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["user_id"]
+            foreignKeyName: "subscriptions_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["user_id"];
           },
-        ]
-      }
-      user_roles: {
-        Row: {
-          created_at: string | null
-          id: string
-          role_id: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string | null
-          id?: string
-          role_id: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string | null
-          id?: string
-          role_id?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "user_roles_role_id_fkey"
-            columns: ["role_id"]
-            isOneToOne: false
-            referencedRelation: "roles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
+        ];
+      };
       users: {
         Row: {
-          avatar_url: string | null
-          created_at: string
-          credits: string | null
-          email: string | null
-          full_name: string | null
-          id: string
-          image: string | null
-          name: string | null
-          subscription: string | null
-          token_identifier: string
-          updated_at: string | null
-          user_id: string | null
-        }
+          created_at: string;
+          email: string | null;
+          full_name: string | null;
+          id: string;
+          image: string | null;
+          organization_id: string | null;
+          role: string | null;
+          subscription: string | null;
+          token_identifier: string;
+          updated_at: string | null;
+          user_id: string | null;
+        };
         Insert: {
-          avatar_url?: string | null
-          created_at?: string
-          credits?: string | null
-          email?: string | null
-          full_name?: string | null
-          id: string
-          image?: string | null
-          name?: string | null
-          subscription?: string | null
-          token_identifier: string
-          updated_at?: string | null
-          user_id?: string | null
-        }
+          created_at?: string;
+          email?: string | null;
+          full_name?: string | null;
+          id: string;
+          image?: string | null;
+          organization_id?: string | null;
+          role?: string | null;
+          subscription?: string | null;
+          token_identifier: string;
+          updated_at?: string | null;
+          user_id?: string | null;
+        };
         Update: {
-          avatar_url?: string | null
-          created_at?: string
-          credits?: string | null
-          email?: string | null
-          full_name?: string | null
-          id?: string
-          image?: string | null
-          name?: string | null
-          subscription?: string | null
-          token_identifier?: string
-          updated_at?: string | null
-          user_id?: string | null
-        }
-        Relationships: []
-      }
+          created_at?: string;
+          email?: string | null;
+          full_name?: string | null;
+          id?: string;
+          image?: string | null;
+          organization_id?: string | null;
+          role?: string | null;
+          subscription?: string | null;
+          token_identifier?: string;
+          updated_at?: string | null;
+          user_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "users_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       webhook_events: {
         Row: {
-          created_at: string
-          data: Json | null
-          event_type: string
-          id: string
-          modified_at: string
-          stripe_event_id: string | null
-          type: string
-        }
+          created_at: string;
+          data: Json | null;
+          event_type: string;
+          id: string;
+          modified_at: string;
+          stripe_event_id: string | null;
+          type: string;
+        };
         Insert: {
-          created_at?: string
-          data?: Json | null
-          event_type: string
-          id?: string
-          modified_at?: string
-          stripe_event_id?: string | null
-          type: string
-        }
+          created_at?: string;
+          data?: Json | null;
+          event_type: string;
+          id?: string;
+          modified_at?: string;
+          stripe_event_id?: string | null;
+          type: string;
+        };
         Update: {
-          created_at?: string
-          data?: Json | null
-          event_type?: string
-          id?: string
-          modified_at?: string
-          stripe_event_id?: string | null
-          type?: string
-        }
-        Relationships: []
-      }
-    }
+          created_at?: string;
+          data?: Json | null;
+          event_type?: string;
+          id?: string;
+          modified_at?: string;
+          stripe_event_id?: string | null;
+          type?: string;
+        };
+        Relationships: [];
+      };
+    };
     Views: {
-      [_ in never]: never
-    }
+      [_ in never]: never;
+    };
     Functions: {
-      [_ in never]: never
-    }
+      [_ in never]: never;
+    };
     Enums: {
-      [_ in never]: never
-    }
+      [_ in never]: never;
+    };
     CompositeTypes: {
-      [_ in never]: never
-    }
-  }
-}
+      [_ in never]: never;
+    };
+  };
+};
 
-type PublicSchema = Database[Extract<keyof Database, "public">]
+type PublicSchema = Database[Extract<keyof Database, "public">];
 
 export type Tables<
   PublicTableNameOrOptions extends
@@ -369,7 +342,7 @@ export type Tables<
 > = PublicTableNameOrOptions extends { schema: keyof Database }
   ? (Database[PublicTableNameOrOptions["schema"]]["Tables"] &
       Database[PublicTableNameOrOptions["schema"]]["Views"])[TableName] extends {
-      Row: infer R
+      Row: infer R;
     }
     ? R
     : never
@@ -377,11 +350,11 @@ export type Tables<
         PublicSchema["Views"])
     ? (PublicSchema["Tables"] &
         PublicSchema["Views"])[PublicTableNameOrOptions] extends {
-        Row: infer R
+        Row: infer R;
       }
       ? R
       : never
-    : never
+    : never;
 
 export type TablesInsert<
   PublicTableNameOrOptions extends
@@ -392,17 +365,17 @@ export type TablesInsert<
     : never = never,
 > = PublicTableNameOrOptions extends { schema: keyof Database }
   ? Database[PublicTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Insert: infer I
+      Insert: infer I;
     }
     ? I
     : never
   : PublicTableNameOrOptions extends keyof PublicSchema["Tables"]
     ? PublicSchema["Tables"][PublicTableNameOrOptions] extends {
-        Insert: infer I
+        Insert: infer I;
       }
       ? I
       : never
-    : never
+    : never;
 
 export type TablesUpdate<
   PublicTableNameOrOptions extends
@@ -413,17 +386,17 @@ export type TablesUpdate<
     : never = never,
 > = PublicTableNameOrOptions extends { schema: keyof Database }
   ? Database[PublicTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Update: infer U
+      Update: infer U;
     }
     ? U
     : never
   : PublicTableNameOrOptions extends keyof PublicSchema["Tables"]
     ? PublicSchema["Tables"][PublicTableNameOrOptions] extends {
-        Update: infer U
+        Update: infer U;
       }
       ? U
       : never
-    : never
+    : never;
 
 export type Enums<
   PublicEnumNameOrOptions extends
@@ -436,14 +409,14 @@ export type Enums<
   ? Database[PublicEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : PublicEnumNameOrOptions extends keyof PublicSchema["Enums"]
     ? PublicSchema["Enums"][PublicEnumNameOrOptions]
-    : never
+    : never;
 
 export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof PublicSchema["CompositeTypes"]
     | { schema: keyof Database },
   CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
-    schema: keyof Database
+    schema: keyof Database;
   }
     ? keyof Database[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
     : never = never,
@@ -451,4 +424,4 @@ export type CompositeTypes<
   ? Database[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof PublicSchema["CompositeTypes"]
     ? PublicSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
-    : never
+    : never;
