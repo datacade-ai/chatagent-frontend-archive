@@ -248,6 +248,7 @@ export default function ChatbotBuilder() {
                     <CardContent className="p-6">
                       <ChatWidgetEmbedCode
                         chatbotId={selectedAgentId}
+                        knowledgeBaseId={selectedKnowledgeBaseId}
                         organizationId={organizationId}
                       />
                     </CardContent>
