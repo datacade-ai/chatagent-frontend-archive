@@ -1,5 +1,5 @@
 "use client";
-
+import GoogleCalendarIntegration from "./integrations";
 import { useState, useEffect } from "react";
 import DashboardLayout from "@/components/dashboard-layout";
 import { redirect } from "next/navigation";
@@ -92,74 +92,86 @@ export default function ChatbotBuilder() {
             </header>
 
             {/* Chatbot Builder Tabs */}
-            <Tabs
-              value={activeTab}
-              onValueChange={setActiveTab}
-              className="w-full"
-            >
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
               <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="agent" className="flex items-center gap-2">
                   <MessageSquare className="h-4 w-4" />
                   <span>Agent Settings</span>
                 </TabsTrigger>
-                <TabsTrigger
-                  value="playground"
-                  className="flex items-center gap-2"
-                >
+                <TabsTrigger value="playground" className="flex items-center gap-2">
                   <MessageCircle className="h-4 w-4" />
                   <span>Playground</span>
                 </TabsTrigger>
               </TabsList>
 
-              <TabsContent value="agent" className="mt-6">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              <TabsContent value="agent" className="mt-8">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                   {/* Left Column - Agent Form */}
-                  <Card className="h-fit">
-                    <CardHeader>
-                      <CardTitle className="flex items-center gap-2">
-                        <MessageSquare className="h-5 w-5" />
-                        Create AI Agent
-                      </CardTitle>
-                      <CardDescription>
-                        Configure your AI agent with custom instructions and knowledge base
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <AgentForm onAgentCreated={handleAgentCreated} />
-                    </CardContent>
-                  </Card>
-
-                  {/* Right Column - Knowledge Base and Embed Code */}
-                  <div className="space-y-8">
-                    <Card>
-                      <CardHeader>
+                  <div className="lg:col-span-7 space-y-6">
+                    <Card className="overflow-hidden border-2">
+                      <CardHeader className="border-b bg-muted/20 space-y-1">
                         <CardTitle className="flex items-center gap-2">
-                          <Database className="h-5 w-5" />
+                          <MessageSquare className="h-5 w-5 text-primary" />
+                          Create AI Agent
+                        </CardTitle>
+                        <CardDescription>
+                          Configure your AI agent with custom instructions
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="p-6">
+                        <AgentForm onAgentCreated={handleAgentCreated} />
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  {/* Right Column - Knowledge Base, Integrations, and Embed Code */}
+                  <div className="lg:col-span-5 space-y-6">
+                    {/* Knowledge Base Card */}
+                    <Card className="overflow-hidden border-2">
+                      <CardHeader className="border-b bg-muted/20 space-y-1">
+                        <CardTitle className="flex items-center gap-2">
+                          <Database className="h-5 w-5 text-primary" />
                           Knowledge Base
                         </CardTitle>
                         <CardDescription>
-                          Upload and manage knowledge bases to power your chatbot
+                          Upload and manage knowledge bases
                         </CardDescription>
                       </CardHeader>
-                      <CardContent>
+                      <CardContent className="p-6">
                         <KnowledgeBaseForm
                           onKnowledgeBaseUploaded={handleKnowledgeBaseSelected}
                         />
                       </CardContent>
                     </Card>
 
-                    <Card>
-                      <CardHeader>
-                     
+                    {/* Google Calendar Integration Card */}
+                    <Card className="overflow-hidden border-2">
+                      <CardHeader className="border-b bg-muted/20 space-y-1">
                         <CardTitle className="flex items-center gap-2">
-                          <Code className="h-5 w-5" />
+                          <Play className="h-5 w-5 text-primary" />
+                          Integrations
+                        </CardTitle>
+                        <CardDescription>
+                          Connect external services to enhance your agent
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="p-6">
+                        <GoogleCalendarIntegration agentId={selectedAgentId} />
+                      </CardContent>
+                    </Card>
+
+                    {/* Embed Code Card */}
+                    <Card className="overflow-hidden border-2">
+                      <CardHeader className="border-b bg-muted/20 space-y-1">
+                        <CardTitle className="flex items-center gap-2">
+                          <Code className="h-5 w-5 text-primary" />
                           Get Embed Code
                         </CardTitle>
                         <CardDescription>
-                        Copy the code below to embed your chatbot on your website.
+                          Add your chatbot to your website
                         </CardDescription>
                       </CardHeader>
-                      <CardContent>
+                      <CardContent className="p-6">
                         <ChatWidgetEmbedCode
                           chatbotId={selectedAgentId}
                           knowledgeBaseId={selectedKnowledgeBaseId}
@@ -179,18 +191,18 @@ export default function ChatbotBuilder() {
                 </div>
               </TabsContent>
 
-              <TabsContent value="playground" className="mt-6">
-                <Card>
-                  <CardHeader>
+              <TabsContent value="playground" className="mt-8">
+                <Card className="overflow-hidden border-2">
+                  <CardHeader className="border-b bg-muted/20 space-y-1">
                     <CardTitle className="flex items-center gap-2">
-                      <MessageCircle className="h-5 w-5" />
+                      <MessageCircle className="h-5 w-5 text-primary" />
                       Agent Talk Playground
                     </CardTitle>
                     <CardDescription>
                       Test your agent by sending messages and viewing responses
                     </CardDescription>
                   </CardHeader>
-                  <CardContent>
+                  <CardContent className="p-6">
                     <AgentTalkPlayground
                       agentId={selectedAgentId}
                       knowledgeBaseId={selectedKnowledgeBaseId}

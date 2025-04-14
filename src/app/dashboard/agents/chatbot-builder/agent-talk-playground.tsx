@@ -187,7 +187,7 @@ export default function AgentTalkPlayground({
       }
 
       // Call the external API
-      const response = await fetch(`${process.env.FAST_URL}/agent/graph`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_FAST_URL}/agent/graph`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

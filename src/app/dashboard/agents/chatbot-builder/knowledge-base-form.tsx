@@ -114,7 +114,7 @@ export default function KnowledgeBaseForm({
 
     try {
       const response = await fetch(
-        `${process.env.FAST_URL}/knowledge-base/upload`,
+        `${process.env.NEXT_PUBLIC_FAST_URL}/knowledge-base/upload`,
         {
           method: "POST",
           headers: {

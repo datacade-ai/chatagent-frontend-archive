@@ -61,7 +61,7 @@ export default function KnowledgeBaseSelector({
 
           // Fetch knowledge bases for this organization
           const response = await fetch(
-            `${process.env.FAST_URL}/knowledge-base/organizations/${userData.organization_id}`,
+            `${process.env.NEXT_PUBLIC_FAST_URL}/knowledge-base/organizations/${userData.organization_id}`,
             {
               headers: {
                 accept: "application/json",
@@ -107,7 +107,7 @@ export default function KnowledgeBaseSelector({
 
     try {
       const response = await fetch(
-        `${process.env.FAST_URL}/knowledge-base/upload`,
+        `${process.env.NEXT_PUBLIC_FAST_URL}/knowledge-base/upload`,
         {
           method: "POST",
           headers: {
