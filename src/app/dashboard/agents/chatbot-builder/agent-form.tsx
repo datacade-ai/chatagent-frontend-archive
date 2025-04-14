@@ -170,12 +170,12 @@ export default function AgentForm({ onAgentCreated }: AgentFormProps) {
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
-      <div>
+      {/* <div>
         <h2 className="text-2xl font-bold">Create New Agent</h2>
         <p className="text-muted-foreground">
           Configure your AI agent with custom instructions and prompts
         </p>
-      </div>
+      </div> */}
 
       {/* Display existing agents
       {!isLoading && existingAgents.length > 0 && (

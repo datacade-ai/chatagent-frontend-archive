@@ -193,12 +193,12 @@ export default function KnowledgeBaseForm({
 
   return (
     <div className="space-y-6">
-      <div>
+      {/* <div>
         <h2 className="text-2xl font-bold">Knowledge Base Management</h2>
         <p className="text-muted-foreground">
           Upload and manage knowledge bases to power your AI chatbot
         </p>
-      </div>
+      </div> */}
 
       {isLoading ? (
         <div className="flex items-center justify-center py-8">
