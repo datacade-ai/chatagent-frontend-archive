@@ -9,9 +9,124 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Calendar, CheckCircle2, AlertCircle } from "lucide-react";
+import { Calendar, CheckCircle2, AlertCircle, MessageSquare, ShoppingCart, Clock } from "lucide-react";
 import { createClient } from "../../../../../supabase/client";
 import { useToast } from "@/components/ui/use-toast";
+import Image from "next/image";
+
+interface IntegrationCardProps {
+  title: string;
+  description: string;
+  icon: React.ReactNode;
+  logo: string;
+  features: string[];
+  isConnected: boolean;
+  isLoading: boolean;
+  onConnect?: () => void;
+  onDisconnect?: () => void;
+  isAvailable?: boolean;
+}
+
+function IntegrationCard({
+  title,
+  description,
+  icon,
+  logo,
+  features,
+  isConnected,
+  isLoading,
+  onConnect,
+  onDisconnect,
+  isAvailable = true,
+}: IntegrationCardProps) {
+  return (
+    <Card className="relative h-full overflow-hidden border border-slate-200 bg-white transition-all hover:shadow-lg">
+      {/* Gradient Border Effect */}
+      <div className="absolute inset-0 bg-gradient-to-r from-blue-500/10 via-purple-500/10 to-pink-500/10 opacity-0 transition-opacity group-hover:opacity-100" />
+      
+      <div className="relative flex h-full flex-col p-6">
+        {/* Header Section */}
+        <div className="flex items-center justify-between mb-6">
+          <div className="relative h-32 w-32">
+            <Image
+              src={logo}
+              alt={`${title} logo`}
+              fill
+              className="object-contain"
+            />
+          </div>
+          <div className="flex items-center">
+            {isConnected ? (
+              <div className="flex items-center gap-2 rounded-full bg-green-50 px-3 py-1">
+                <CheckCircle2 className="h-4 w-4 text-green-600" />
+                <span className="text-sm font-medium text-green-600">Connected</span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1">
+                <AlertCircle className="h-4 w-4 text-amber-600" />
+                <span className="text-sm font-medium text-amber-600">Not Connected</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Description */}
+        <p className="mb-6 text-sm text-slate-600">{description}</p>
+
+        {/* Features Section */}
+        <div className="flex-1">
+          <div className="space-y-2.5">
+            {features.map((feature, index) => (
+              <div key={index} className="flex items-start gap-2">
+                <div className="mt-1.5 h-1.5 w-1.5 rounded-full bg-slate-300" />
+                <span className="text-sm text-slate-600">{feature}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Action Button */}
+        {isAvailable && (
+          <div className="mt-6">
+            {isConnected ? (
+              <Button
+                variant="destructive"
+                onClick={onDisconnect}
+                disabled={isLoading}
+                className="w-full rounded-full transition-all hover:bg-red-600"
+              >
+                {isLoading ? (
+                  <div className="flex items-center gap-2">
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    <span>Disconnecting...</span>
+                  </div>
+                ) : (
+                  "Disconnect"
+                )}
+              </Button>
+            ) : (
+              <Button
+                onClick={onConnect}
+                disabled={isLoading}
+                className="w-full rounded-full bg-black text-white transition-all hover:bg-gray-800"
+              >
+                {isLoading ? (
+                  <div className="flex items-center gap-2">
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    <span>Connecting...</span>
+                  </div>
+                ) : (
+                  "Connect"
+                )}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 interface GoogleCalendarIntegrationProps {
   agentId: string;
 }
@@ -118,67 +233,91 @@ export default function GoogleCalendarIntegration({ agentId }: GoogleCalendarInt
     }
   };
 
+  const integrations = [
+    {
+      title: "Google Calendar",
+      description: "Connect your Google Calendar for scheduling and management",
+      icon: <Calendar className="h-10 w-10" />,
+      logo: "/logos/google-calendar-2.png",
+      features: [
+        "Schedule meetings and events",
+        "Check calendar availability",
+        "Manage calendar invites",
+        "Send meeting reminders"
+      ],
+      isConnected,
+      isLoading,
+      onConnect: handleConnect,
+      onDisconnect: handleDisconnect,
+      isAvailable: true
+    },
+    {
+      title: "Calendly",
+      description: "Integrate Calendly for automated scheduling",
+      icon: <Clock className="h-4 w-4" />,
+      logo: "/logos/calendly.png",
+      features: [
+        "Automated meeting scheduling",
+        "Custom booking pages",
+        "Calendar sync",
+        "Meeting reminders"
+      ],
+      isConnected: false,
+      isLoading: false,
+      isAvailable: false
+    },
+    {
+      title: "Cal.com",
+      description: "Connect with Cal.com for advanced scheduling",
+      icon: <Clock className="h-4 w-4" />,
+      logo: "/logos/cal-com.png",
+      features: [
+        "Custom booking pages",
+        "Multiple calendar support",
+        "Team scheduling",
+        "Payment integration"
+      ],
+      isConnected: false,
+      isLoading: false,
+      isAvailable: false
+    },
+    {
+      title: "Slack",
+      description: "Connect Slack for team communication",
+      icon: <MessageSquare className="h-4 w-4" />,
+      logo: "/logos/slack.png",
+      features: [
+        "Send messages to channels",
+        "Create channels",
+        "Manage user invites",
+        "Post updates"
+      ],
+      isConnected: false,
+      isLoading: false,
+      isAvailable: false
+    },
+    {
+      title: "Shopify",
+      description: "Connect Shopify for e-commerce management",
+      icon: <ShoppingCart className="h-4 w-4" />,
+      logo: "/logos/shopify.png",
+      features: [
+        "View order details",
+        "Track shipments",
+        "Manage inventory",
+        "Process refunds"
+      ],
+      isConnected: false,
+      isLoading: false,
+      isAvailable: false
+    }
+  ];
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Calendar className="h-5 w-5" />
-          Google Calendar Integration
-        </CardTitle>
-        <CardDescription>
-          Connect your Google Calendar to enable scheduling and calendar management features
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-4">
-          {/* Connection Status */}
-          <div className="flex items-center gap-2">
-            {isConnected ? (
-              <div className="flex items-center gap-2 text-green-600">
-                <CheckCircle2 className="h-5 w-5" />
-                <span>Connected</span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 text-amber-600">
-                <AlertCircle className="h-5 w-5" />
-                <span>Not Connected</span>
-              </div>
-            )}
-          </div>
-
-          {/* Integration Description */}
-          <div className="text-sm text-muted-foreground">
-            <p>This integration allows your agent to:</p>
-            <ul className="list-disc list-inside mt-2 space-y-1">
-              <li>Schedule meetings and events</li>
-              <li>Check calendar availability</li>
-              <li>Manage calendar invites</li>
-              <li>Send meeting reminders</li>
-            </ul>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex gap-4">
-            {isConnected ? (
-              <Button
-                variant="destructive"
-                onClick={handleDisconnect}
-                disabled={isLoading}
-              >
-                {isLoading ? "Disconnecting..." : "Disconnect"}
-              </Button>
-            ) : (
-              <Button
-                onClick={handleConnect}
-                disabled={isLoading}
-                className="bg-[#4285F4] hover:bg-[#357ABD]"
-              >
-                {isLoading ? "Connecting..." : "Connect Google Calendar"}
-              </Button>
-            )}
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {integrations.map((integration, index) => (
+        <IntegrationCard key={index} {...integration} />
+      ))}
+    </div>
   );
 }

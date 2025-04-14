@@ -7,37 +7,42 @@ import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "../../../../../supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tables } from "@/types/supabase";
+import { Database } from "lucide-react";
 
 interface FormErrors {
+  name?: string;
   welcomeMessage?: string;
   mainPrompt?: string;
   specialInstructions?: string;
+  knowledgeBase?: string;
 }
 
 type Agent = Tables<"agents">;
 
 interface AgentFormProps {
   onAgentCreated?: (agentId: string) => void;
+  initialKnowledgeBaseId?: string;
 }
 
-export default function AgentForm({ onAgentCreated }: AgentFormProps) {
+export default function AgentForm({ onAgentCreated, initialKnowledgeBaseId }: AgentFormProps) {
+  const [name, setName] = useState("");
   const [welcomeMessage, setWelcomeMessage] = useState("Hello! I'm your AI assistant. How can I help you today?");
   const [mainPrompt, setMainPrompt] = useState("You are a helpful customer support agent for our e-commerce store...");
   const [specialInstructions, setSpecialInstructions] = useState("Always maintain a friendly tone. Refer users to human support for order issues...");
+  const [selectedKnowledgeBase, setSelectedKnowledgeBase] = useState<string>(initialKnowledgeBaseId || "");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [existingAgents, setExistingAgents] = useState<Agent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [knowledgeBases, setKnowledgeBases] = useState<any[]>([]);
 
-  // Fetch existing agents when component mounts
+  // Fetch existing agents and knowledge bases when component mounts
   useEffect(() => {
-    const fetchExistingAgents = async () => {
+    const fetchData = async () => {
       try {
         const supabase = createClient();
-
-        // Get current user
         const {
           data: { user },
         } = await supabase.auth.getUser();
@@ -47,40 +52,40 @@ export default function AgentForm({ onAgentCreated }: AgentFormProps) {
           return;
         }
 
-        // Fetch agents created by the current user
-        const { data, error } = await supabase
+        // Fetch agents
+        const { data: agentsData } = await supabase
           .from("agents")
           .select("*")
           .eq("user_id", user.id)
           .order("created_at", { ascending: false });
 
-        if (error) throw error;
+        // Fetch knowledge bases
+        const { data: kbData } = await supabase
+          .from("knowledge_bases")
+          .select("*")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false });
 
-        setExistingAgents(data || []);
+        setExistingAgents(agentsData || []);
+        setKnowledgeBases(kbData || []);
       } catch (error) {
-        console.error("Error fetching existing agents:", error);
+        console.error("Error fetching data:", error);
       } finally {
         setIsLoading(false);
       }
     };
 
-    fetchExistingAgents();
+    fetchData();
   }, []);
-
-  // Function to pre-populate form with selected agent data
-  const populateFormWithAgent = (agent: Agent) => {
-    setWelcomeMessage(agent.welcome_message);
-    setMainPrompt(agent.main_prompt);
-    setSpecialInstructions(agent.special_instructions);
-    // Clear any existing errors or messages
-    setErrors({});
-    setSuccessMessage("");
-    setErrorMessage("");
-  };
 
   const validateForm = () => {
     const newErrors: FormErrors = {};
     let isValid = true;
+
+    if (!name.trim()) {
+      newErrors.name = "Agent name is required";
+      isValid = false;
+    }
 
     if (!welcomeMessage.trim()) {
       newErrors.welcomeMessage = "Welcome message is required";
@@ -114,8 +119,6 @@ export default function AgentForm({ onAgentCreated }: AgentFormProps) {
 
     try {
       const supabase = createClient();
-
-      // Get current user
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -124,10 +127,12 @@ export default function AgentForm({ onAgentCreated }: AgentFormProps) {
         throw new Error("User not authenticated");
       }
 
-      const { data: insertedAgent, error } = await supabase
+      // First insert the agent
+      const { data: insertedAgent, error: agentError } = await supabase
         .from("agents")
         .insert({
           user_id: user.id,
+          name: name,
           welcome_message: welcomeMessage,
           main_prompt: mainPrompt,
           special_instructions: specialInstructions,
@@ -135,28 +140,25 @@ export default function AgentForm({ onAgentCreated }: AgentFormProps) {
         .select()
         .single();
 
-      if (error) {
-        throw error;
+      if (agentError) {
+        throw agentError;
       }
 
-      // Reset form
-      setWelcomeMessage("");
-      setMainPrompt("");
-      setSpecialInstructions("");
+      
+      if (selectedKnowledgeBase && insertedAgent) {
+        const { error: bridgeError } = await supabase
+          .from("agents_knowledge_bases")
+          .insert({
+            agent_id: insertedAgent.id,
+            knowledge_base_id: selectedKnowledgeBase
+          });
+
+        if (bridgeError) {
+          throw bridgeError;
+        }
+      }
+
       setSuccessMessage("Agent created successfully!");
-
-      // Refresh the list of agents
-      const { data: refreshedAgents } = await supabase
-        .from("agents")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
-
-      if (refreshedAgents) {
-        setExistingAgents(refreshedAgents);
-      }
-
-      // Notify parent component about the newly created agent
       if (insertedAgent && onAgentCreated) {
         onAgentCreated(insertedAgent.id);
       }
@@ -170,42 +172,6 @@ export default function AgentForm({ onAgentCreated }: AgentFormProps) {
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
-      {/* <div>
-        <h2 className="text-2xl font-bold">Create New Agent</h2>
-        <p className="text-muted-foreground">
-          Configure your AI agent with custom instructions and prompts
-        </p>
-      </div> */}
-
-      {/* Display existing agents
-      {!isLoading && existingAgents.length > 0 && (
-        <div className="space-y-4">
-          <h3 className="text-lg font-medium">Your Existing Agents</h3>
-          <p className="text-sm text-muted-foreground">
-            Select an existing agent to use as a template for your new agent
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
-            {existingAgents.map((agent) => (
-              <Card
-                key={agent.id}
-                className="cursor-pointer hover:border-primary transition-colors"
-                onClick={() => populateFormWithAgent(agent)}
-              >
-                <CardContent className="p-4">
-                  <div className="truncate font-medium">
-                    {agent.welcome_message}
-                  </div>
-                  <div className="text-xs text-muted-foreground mt-1">
-                    Created:{" "}
-                    {new Date(agent.created_at || "").toLocaleDateString()}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      )} */}
-
       {successMessage && (
         <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative">
           {successMessage}
@@ -218,11 +184,30 @@ export default function AgentForm({ onAgentCreated }: AgentFormProps) {
         </div>
       )}
 
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-5 bg-card p-6 rounded-lg shadow-sm"
-      >
+      <form onSubmit={handleSubmit} className="space-y-6">
         <div className="space-y-4">
+          <div>
+            <Label htmlFor="name" className="text-base font-medium">
+              Agent Name
+            </Label>
+            <input
+              id="name"
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="My Support Agent"
+              className={`mt-2 w-full px-3 py-2 border rounded-md ${
+                errors.name ? "border-red-500" : "border-gray-300"
+              }`}
+            />
+            {errors.name && (
+              <p className="text-red-500 text-sm mt-1">{errors.name}</p>
+            )}
+            <p className="text-sm text-muted-foreground mt-1">
+              Give your agent a descriptive name to identify it easily.
+            </p>
+          </div>
+
           <div>
             <Label htmlFor="welcomeMessage" className="text-base font-medium">
               Welcome Message
@@ -232,18 +217,14 @@ export default function AgentForm({ onAgentCreated }: AgentFormProps) {
               value={welcomeMessage}
               onChange={(e) => setWelcomeMessage(e.target.value)}
               placeholder="Hello! I'm your AI assistant. How can I help you today?"
-              
               className={`mt-2 ${errors.welcomeMessage ? "border-red-500" : ""}`}
               rows={3}
             />
             {errors.welcomeMessage && (
-              <p className="text-red-500 text-sm mt-1">
-                {errors.welcomeMessage}
-              </p>
+              <p className="text-red-500 text-sm mt-1">{errors.welcomeMessage}</p>
             )}
             <p className="text-sm text-muted-foreground mt-1">
-              This is the first message users will see when they start a
-              conversation.
+              This is the first message users will see when they start a conversation.
             </p>
           </div>
 
@@ -263,16 +244,12 @@ export default function AgentForm({ onAgentCreated }: AgentFormProps) {
               <p className="text-red-500 text-sm mt-1">{errors.mainPrompt}</p>
             )}
             <p className="text-sm text-muted-foreground mt-1">
-              This is the main system prompt that defines how your AI agent
-              behaves.
+              This is the main system prompt that defines how your AI agent behaves.
             </p>
           </div>
 
           <div>
-            <Label
-              htmlFor="specialInstructions"
-              className="text-base font-medium"
-            >
+            <Label htmlFor="specialInstructions" className="text-base font-medium">
               Special Instructions
             </Label>
             <Textarea
@@ -284,19 +261,16 @@ export default function AgentForm({ onAgentCreated }: AgentFormProps) {
               rows={4}
             />
             {errors.specialInstructions && (
-              <p className="text-red-500 text-sm mt-1">
-                {errors.specialInstructions}
-              </p>
+              <p className="text-red-500 text-sm mt-1">{errors.specialInstructions}</p>
             )}
             <p className="text-sm text-muted-foreground mt-1">
-              Additional instructions to guide your agent's behavior in specific
-              situations.
+              Additional instructions to guide your agent's behavior in specific situations.
             </p>
           </div>
         </div>
 
-        <div className="flex justify-end mt-6">
-          <Button type="submit" disabled={isSubmitting} className="px-6">
+        <div className="flex justify-end">
+          <Button type="submit" disabled={isSubmitting}>
             {isSubmitting ? "Creating Agent..." : "Create Agent"}
           </Button>
         </div>

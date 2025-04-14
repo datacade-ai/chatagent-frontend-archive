@@ -11,6 +11,8 @@ import {
   Code,
   Plus,
   MessageCircle,
+  ChevronRight,
+  ChevronLeft,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,13 +29,15 @@ import KnowledgeBaseForm from "./knowledge-base-form";
 import AgentTalkPlayground from "./agent-talk-playground";
 import ChatWidgetEmbedCode from "@/components/chat-widget-embed-code";
 import { createClient } from "../../../../../supabase/client";
+import { Progress } from "@/components/ui/progress";
+import { cn } from "@/lib/utils";
+
+type BuilderStep = "knowledge" | "agent" | "integrations" | "playground";
 
 export default function ChatbotBuilder() {
-  // State to track selected agent and knowledge base IDs
   const [selectedAgentId, setSelectedAgentId] = useState<string>("");
-  const [selectedKnowledgeBaseId, setSelectedKnowledgeBaseId] =
-    useState<string>("");
-  const [activeTab, setActiveTab] = useState<string>("agent");
+  const [selectedKnowledgeBaseId, setSelectedKnowledgeBaseId] = useState<string>("");
+  const [currentStep, setCurrentStep] = useState<BuilderStep>("knowledge");
   const [organizationId, setOrganizationId] = useState<string>("");
 
   // Get organization ID on component mount
@@ -54,7 +58,6 @@ export default function ChatbotBuilder() {
 
           if (userData?.organization_id) {
             setOrganizationId(userData.organization_id);
-            // Store in localStorage for persistence
             localStorage.setItem("organizationId", userData.organization_id);
           }
         }
@@ -69,13 +72,35 @@ export default function ChatbotBuilder() {
   // Handler for agent creation
   const handleAgentCreated = (agentId: string) => {
     setSelectedAgentId(agentId);
-    // Automatically switch to playground tab when an agent is created
-    setActiveTab("playground");
+    setCurrentStep("integrations");
   };
 
   // Handler for knowledge base selection/upload
   const handleKnowledgeBaseSelected = (knowledgeBaseId: string) => {
     setSelectedKnowledgeBaseId(knowledgeBaseId);
+    setCurrentStep("agent");
+  };
+
+  const handleBack = () => {
+    if (currentStep === "agent") {
+      setCurrentStep("knowledge");
+    } else if (currentStep === "playground") {
+      setCurrentStep("agent");
+    }
+  };
+
+  const handleStepChange = (step: BuilderStep) => {
+    // Only allow going to next steps if previous steps are completed
+    if (step === "agent" && !selectedKnowledgeBaseId) return;
+    if (step === "integrations" && !selectedAgentId) return;
+    if (step === "playground" && !selectedAgentId) return;
+    setCurrentStep(step);
+  };
+
+  const getProgress = () => {
+    const steps: BuilderStep[] = ["knowledge", "agent", "integrations", "playground"];
+    const currentIndex = steps.indexOf(currentStep);
+    return ((currentIndex + 1) / steps.length) * 100;
   };
 
   return (
@@ -87,130 +112,162 @@ export default function ChatbotBuilder() {
             <header className="flex flex-col gap-4">
               <h1 className="text-3xl font-bold">Chatbot Builder</h1>
               <p className="text-muted-foreground">
-                Customize and configure your AI chatbot
+                Build your AI chatbot step by step
               </p>
             </header>
 
-            {/* Chatbot Builder Tabs */}
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="agent" className="flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4" />
-                  <span>Agent Settings</span>
-                </TabsTrigger>
-                <TabsTrigger value="playground" className="flex items-center gap-2">
-                  <MessageCircle className="h-4 w-4" />
-                  <span>Playground</span>
-                </TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="agent" className="mt-8">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                  {/* Left Column - Agent Form */}
-                  <div className="lg:col-span-7 space-y-6">
-                    <Card className="overflow-hidden border-2">
-                      <CardHeader className="border-b bg-muted/20 space-y-1">
-                        <CardTitle className="flex items-center gap-2">
-                          <MessageSquare className="h-5 w-5 text-primary" />
-                          Create AI Agent
-                        </CardTitle>
-                        <CardDescription>
-                          Configure your AI agent with custom instructions
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent className="p-6">
-                        <AgentForm onAgentCreated={handleAgentCreated} />
-                      </CardContent>
-                    </Card>
+            {/* Horizontal Navigation */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                {["knowledge", "agent", "integrations", "playground"].map((step, index) => (
+                  <div key={step} className="flex items-center">
+                    <Button
+                      variant="ghost"
+                      onClick={() => handleStepChange(step as BuilderStep)}
+                      className={cn(
+                        "flex items-center gap-2",
+                        currentStep === step ? "text-primary" : "text-muted-foreground",
+                        (step === "agent" && !selectedKnowledgeBaseId) ||
+                        (step === "integrations" && !selectedAgentId) ||
+                        (step === "playground" && !selectedAgentId)
+                          ? "opacity-50 cursor-not-allowed"
+                          : "cursor-pointer"
+                      )}
+                      disabled={
+                        (step === "agent" && !selectedKnowledgeBaseId) ||
+                        (step === "integrations" && !selectedAgentId) ||
+                        (step === "playground" && !selectedAgentId)
+                      }
+                    >
+                      {index + 1}.{" "}
+                      {step === "knowledge"
+                        ? "Knowledge Base"
+                        : step === "agent"
+                        ? "Instructions"
+                        : step === "integrations"
+                        ? "Integrations"
+                        : "Playground"}
+                    </Button>
+                    {index < 3 && (
+                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                    )}
                   </div>
+                ))}
+              </div>
+            </div>
 
-                  {/* Right Column - Knowledge Base, Integrations, and Embed Code */}
-                  <div className="lg:col-span-5 space-y-6">
-                    {/* Knowledge Base Card */}
-                    <Card className="overflow-hidden border-2">
-                      <CardHeader className="border-b bg-muted/20 space-y-1">
-                        <CardTitle className="flex items-center gap-2">
-                          <Database className="h-5 w-5 text-primary" />
-                          Knowledge Base
-                        </CardTitle>
-                        <CardDescription>
-                          Upload and manage knowledge bases
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent className="p-6">
-                        <KnowledgeBaseForm
-                          onKnowledgeBaseUploaded={handleKnowledgeBaseSelected}
-                        />
-                      </CardContent>
-                    </Card>
+            <Progress value={getProgress()} className="h-2" />
 
-                    {/* Google Calendar Integration Card */}
-                    <Card className="overflow-hidden border-2">
-                      <CardHeader className="border-b bg-muted/20 space-y-1">
-                        <CardTitle className="flex items-center gap-2">
-                          <Play className="h-5 w-5 text-primary" />
-                          Integrations
-                        </CardTitle>
-                        <CardDescription>
-                          Connect external services to enhance your agent
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent className="p-6">
-                        <GoogleCalendarIntegration agentId={selectedAgentId} />
-                      </CardContent>
-                    </Card>
-
-                    {/* Embed Code Card */}
-                    <Card className="overflow-hidden border-2">
-                      <CardHeader className="border-b bg-muted/20 space-y-1">
-                        <CardTitle className="flex items-center gap-2">
-                          <Code className="h-5 w-5 text-primary" />
-                          Get Embed Code
-                        </CardTitle>
-                        <CardDescription>
-                          Add your chatbot to your website
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent className="p-6">
-                        <ChatWidgetEmbedCode
-                          chatbotId={selectedAgentId}
-                          knowledgeBaseId={selectedKnowledgeBaseId}
-                          organizationId={
-                            organizationId ||
-                            localStorage.getItem("organizationId") ||
-                            ""
-                          }
-                          title="Chat Support"
-                          primaryColor="#2563eb"
-                          secondaryColor="#f3f4f6"
-                          position="bottom-right"
-                        />
-                      </CardContent>
-                    </Card>
-                  </div>
-                </div>
-              </TabsContent>
-
-              <TabsContent value="playground" className="mt-8">
+            <div className="flex flex-col gap-6">
+              {currentStep === "knowledge" && (
                 <Card className="overflow-hidden border-2">
                   <CardHeader className="border-b bg-muted/20 space-y-1">
                     <CardTitle className="flex items-center gap-2">
-                      <MessageCircle className="h-5 w-5 text-primary" />
-                      Agent Talk Playground
+                      <Database className="h-5 w-5 text-primary" />
+                      Step 1: Knowledge Base
                     </CardTitle>
                     <CardDescription>
-                      Test your agent by sending messages and viewing responses
+                      Upload and manage your knowledge base first
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="p-6">
-                    <AgentTalkPlayground
-                      agentId={selectedAgentId}
-                      knowledgeBaseId={selectedKnowledgeBaseId}
+                    <KnowledgeBaseForm
+                      onKnowledgeBaseUploaded={handleKnowledgeBaseSelected}
                     />
                   </CardContent>
                 </Card>
-              </TabsContent>
-            </Tabs>
+              )}
+
+              {currentStep === "agent" && (
+                <Card className="overflow-hidden border-2">
+                  <CardHeader className="border-b bg-muted/20 space-y-1">
+                    <CardTitle className="flex items-center gap-2">
+                      <MessageSquare className="h-5 w-5 text-primary" />
+                      Step 2: Instructions
+                    </CardTitle>
+                    <CardDescription>
+                      Configure your AI agent with custom instructions
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-6">
+                    <AgentForm 
+                      onAgentCreated={handleAgentCreated}
+                      initialKnowledgeBaseId={selectedKnowledgeBaseId}
+                    />
+                  </CardContent>
+                </Card>
+              )}
+
+              {currentStep === "integrations" && (
+                <Card className="overflow-hidden border-2">
+                  <CardHeader className="border-b bg-muted/20 space-y-1">
+                    <CardTitle className="flex items-center gap-2">
+                      <Code className="h-5 w-5 text-primary" />
+                      Step 3: Integrations
+                    </CardTitle>
+                    <CardDescription>
+                      Connect your agent with external services (Optional)
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-6">
+                    <GoogleCalendarIntegration agentId={selectedAgentId} />
+                  </CardContent>
+                </Card>
+              )}
+
+              {currentStep === "playground" && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <Card className="overflow-hidden border-2">
+                    <CardHeader className="border-b bg-muted/20 space-y-1">
+                      <CardTitle className="flex items-center gap-2">
+                        <MessageCircle className="h-5 w-5 text-primary" />
+                        Step 4: Playground
+                      </CardTitle>
+                      <CardDescription>
+                        Test your agent by sending messages and viewing responses
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="p-6">
+                      <AgentTalkPlayground
+                        agentId={selectedAgentId}
+                        knowledgeBaseId={selectedKnowledgeBaseId}
+                      />
+                    </CardContent>
+                  </Card>
+
+                  <Card className="overflow-hidden border-2">
+                    <CardHeader className="border-b bg-muted/20 space-y-1">
+                      <CardTitle className="flex items-center gap-2">
+                        <Code className="h-5 w-5 text-primary" />
+                        Embed Code
+                      </CardTitle>
+                      <CardDescription>
+                        Add this code to your website to embed the chatbot
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="p-6">
+                      <ChatWidgetEmbedCode
+                        chatbotId={selectedAgentId}
+                        organizationId={organizationId}
+                      />
+                    </CardContent>
+                  </Card>
+                </div>
+              )}
+
+              <div className="flex justify-between">
+                <Button
+                  variant="outline"
+                  onClick={handleBack}
+                  className={`flex items-center gap-1 ${
+                    currentStep === "knowledge" ? "invisible" : ""
+                  }`}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Back
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
       </DashboardLayout>
