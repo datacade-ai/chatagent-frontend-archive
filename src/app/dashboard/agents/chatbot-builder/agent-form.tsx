@@ -21,9 +21,9 @@ interface AgentFormProps {
 }
 
 export default function AgentForm({ onAgentCreated }: AgentFormProps) {
-  const [welcomeMessage, setWelcomeMessage] = useState("");
-  const [mainPrompt, setMainPrompt] = useState("");
-  const [specialInstructions, setSpecialInstructions] = useState("");
+  const [welcomeMessage, setWelcomeMessage] = useState("Hello! I'm your AI assistant. How can I help you today?");
+  const [mainPrompt, setMainPrompt] = useState("You are a helpful customer support agent for our e-commerce store...");
+  const [specialInstructions, setSpecialInstructions] = useState("Always maintain a friendly tone. Refer users to human support for order issues...");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [successMessage, setSuccessMessage] = useState("");
@@ -177,7 +177,7 @@ export default function AgentForm({ onAgentCreated }: AgentFormProps) {
         </p>
       </div>
 
-      {/* Display existing agents */}
+      {/* Display existing agents
       {!isLoading && existingAgents.length > 0 && (
         <div className="space-y-4">
           <h3 className="text-lg font-medium">Your Existing Agents</h3>
@@ -204,7 +204,7 @@ export default function AgentForm({ onAgentCreated }: AgentFormProps) {
             ))}
           </div>
         </div>
-      )}
+      )} */}
 
       {successMessage && (
         <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative">
@@ -232,6 +232,7 @@ export default function AgentForm({ onAgentCreated }: AgentFormProps) {
               value={welcomeMessage}
               onChange={(e) => setWelcomeMessage(e.target.value)}
               placeholder="Hello! I'm your AI assistant. How can I help you today?"
+              
               className={`mt-2 ${errors.welcomeMessage ? "border-red-500" : ""}`}
               rows={3}
             />

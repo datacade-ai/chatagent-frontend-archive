@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -43,6 +43,7 @@ export default function AgentTalkPlayground({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [isFetchingOrgId, setIsFetchingOrgId] = useState(false);
+  const messagesEndRef = useRef(null);
 
   // Fetch user's organization ID if not provided
   useEffect(() => {
@@ -272,134 +273,71 @@ export default function AgentTalkPlayground({
     }
   }, [initialAgentId, knowledgeBaseId, initialOrganizationId]);
 
+  // Scroll to bottom on new messages
+  useEffect(() => {
+    if (messagesEndRef.current) {
+      (messagesEndRef.current as HTMLElement).scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages]);
+
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-      {/* Left side: Configuration */}
-      <div className="space-y-6">
-        <div className="space-y-4">
-          <h3 className="text-lg font-medium">Agent Configuration</h3>
-
-          <div className="space-y-2">
-            <Label htmlFor="threadId">Thread ID</Label>
-            <Input
-              id="threadId"
-              value={threadId}
-              onChange={(e) => setThreadId(e.target.value)}
-              placeholder="For continuing an existing conversation"
-            />
+    <div className="flex flex-col h-[600px] border rounded-lg overflow-hidden mx-10">
+      {/* Chat messages */}
+      
+      <div className="flex-1 p-4 space-y-4 overflow-y-auto">
+        {messages.length === 0 ? (
+          <div className="h-full flex items-center justify-center text-muted-foreground">
+            <p>Start a conversation with the agent</p>
           </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="agentId">Agent ID</Label>
-            <Input
-              id="agentId"
-              value={agentId}
-              onChange={(e) => setAgentId(e.target.value)}
-              placeholder="Optional: ID of the agent to use"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="organizationId">Organization ID</Label>
-            <Input
-              id="organizationId"
-              value={organizationId}
-              onChange={(e) => setOrganizationId(e.target.value)}
-              placeholder="Required for new conversations"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="knowledgeBases">Knowledge Base IDs</Label>
-            <Input
-              id="knowledgeBases"
-              value={knowledgeBases}
-              onChange={(e) => setKnowledgeBases(e.target.value)}
-              placeholder="Comma-separated list of knowledge base IDs"
-            />
-          </div>
-        </div>
-
-        {currentThreadId && (
-          <div className="p-4 bg-muted rounded-md">
-            <p className="text-sm font-medium">Current Thread ID:</p>
-            <p className="text-sm font-mono break-all">{currentThreadId}</p>
-          </div>
+        ) : (
+          messages.map((message, index) => (
+            <div
+              key={index}
+              className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
+            >
+              <div
+                className={`max-w-[80%] p-3 rounded-lg ${message.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted"}`}
+              >
+                <div className="flex items-center gap-2 mb-1">
+                  <div className="w-6 h-6 rounded-full bg-background flex items-center justify-center text-xs">
+                    {message.role === "user" ? "U" : "AI"}
+                  </div>
+                  <span className="text-xs font-medium">
+                    {message.role === "user" ? "You" : "Agent"}
+                  </span>
+                </div>
+                <p className="text-sm whitespace-pre-wrap">
+                  {message.content}
+                </p>
+              </div>
+            </div>
+          ))
         )}
-
-        {error && (
-          <div className="p-4 bg-destructive/10 text-destructive rounded-md">
-            <p className="text-sm">{error}</p>
-          </div>
-        )}
-
-        <Button
-          variant="outline"
-          onClick={resetConversation}
-          className="w-full"
-        >
-          <RefreshCw className="h-4 w-4 mr-2" />
-          Reset Conversation
-        </Button>
+        <div ref={messagesEndRef} />
       </div>
 
-      {/* Right side: Chat */}
-      <div className="flex flex-col h-[600px] border rounded-lg overflow-hidden">
-        {/* Chat messages */}
-        <div className="flex-1 p-4 space-y-4 overflow-y-auto">
-          {messages.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-muted-foreground">
-              <p>Start a conversation with the agent</p>
-            </div>
-          ) : (
-            messages.map((message, index) => (
-              <div
-                key={index}
-                className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
-              >
-                <div
-                  className={`max-w-[80%] p-3 rounded-lg ${message.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted"}`}
-                >
-                  <div className="flex items-center gap-2 mb-1">
-                    <div className="w-6 h-6 rounded-full bg-background flex items-center justify-center text-xs">
-                      {message.role === "user" ? "U" : "AI"}
-                    </div>
-                    <span className="text-xs font-medium">
-                      {message.role === "user" ? "You" : "Agent"}
-                    </span>
-                  </div>
-                  <p className="text-sm whitespace-pre-wrap">
-                    {message.content}
-                  </p>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-
-        {/* Input area */}
-        <div className="border-t p-4">
-          <div className="flex gap-2">
-            <Textarea
-              value={userMessage}
-              onChange={(e) => setUserMessage(e.target.value)}
-              placeholder="Type your message..."
-              className="min-h-[60px] resize-none"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  talkToAgent();
-                }
-              }}
-            />
-            <Button onClick={talkToAgent} disabled={isLoading} className="px-3">
-              {isLoading ? (
-                <RefreshCw className="h-5 w-5 animate-spin" />
-              ) : (
-                <Send className="h-5 w-5" />
-              )}
-            </Button>
-          </div>
+      {/* Input area */}
+      <div className="border-t p-4">
+        <div className="flex gap-2">
+          <Textarea
+            value={userMessage}
+            onChange={(e) => setUserMessage(e.target.value)}
+            placeholder="Type your message..."
+            className="min-h-[60px] resize-none"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                talkToAgent();
+              }
+            }}
+          />
+          <Button onClick={talkToAgent} disabled={isLoading} className="px-3">
+            {isLoading ? (
+              <RefreshCw className="h-5 w-5 animate-spin" />
+            ) : (
+              <Send className="h-5 w-5" />
+            )}
+          </Button>
         </div>
       </div>
     </div>

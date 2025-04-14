@@ -100,15 +100,15 @@ export default function ChatbotBuilder() {
               <TabsList className="grid w-full grid-cols-4">
                 <TabsTrigger value="agent" className="flex items-center gap-2">
                   <MessageSquare className="h-4 w-4" />
-                  <span>Make Agent</span>
+                  <span>Agent Settings</span>
                 </TabsTrigger>
-                <TabsTrigger
+                {/* <TabsTrigger
                   value="knowledge"
                   className="flex items-center gap-2"
                 >
                   <Database className="h-4 w-4" />
                   <span>Knowledge Base</span>
-                </TabsTrigger>
+                </TabsTrigger> */}
                 <TabsTrigger
                   value="playground"
                   className="flex items-center gap-2"
@@ -132,14 +132,17 @@ export default function ChatbotBuilder() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <div className="grid grid-cols-1 gap-8">
+                    <div className="grid grid-cols-2 gap-8">
                       <AgentForm onAgentCreated={handleAgentCreated} />
+                      <KnowledgeBaseForm
+                        onKnowledgeBaseUploaded={handleKnowledgeBaseSelected}
+                      />
                     </div>
                   </CardContent>
                 </Card>
               </TabsContent>
 
-              <TabsContent value="knowledge" className="mt-6">
+              {/* <TabsContent value="knowledge" className="mt-6">
                 <Card>
                   <CardHeader>
                     <CardTitle>Knowledge Base</CardTitle>
@@ -155,7 +158,7 @@ export default function ChatbotBuilder() {
                     </div>
                   </CardContent>
                 </Card>
-              </TabsContent>
+              </TabsContent> */}
 
               <TabsContent value="playground" className="mt-6">
                 <Card>
