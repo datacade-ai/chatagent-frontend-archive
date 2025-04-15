@@ -151,9 +151,9 @@ export default function AgentDetailsPage({ params }: { params: { id: string } })
                 <div className="space-y-1">
                   <h3 className="text-sm font-medium text-muted-foreground">Knowledge Base</h3>
                   <div className="flex items-center gap-2">
-                    <div className={`h-2 w-2 rounded-full ${agent.knowledge_base_id ? 'bg-green-500' : 'bg-gray-300'}`} />
+                    <div className="h-2 w-2 rounded-full bg-green-500" />
                     <p className="text-lg font-medium">
-                      {agent.knowledge_base_id ? "Connected" : "Not connected"}
+                      Connected
                     </p>
                   </div>
                 </div>
