@@ -32,7 +32,7 @@ import { createClient } from "../../../../../supabase/client";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 
-type BuilderStep = "knowledge" | "agent" | "integrations" | "playground";
+type BuilderStep = "knowledge" | "agent" | "playground" | "integrations";
 
 export default function ChatbotBuilder() {
   const [selectedAgentId, setSelectedAgentId] = useState<string>("");
@@ -72,7 +72,7 @@ export default function ChatbotBuilder() {
   // Handler for agent creation
   const handleAgentCreated = (agentId: string) => {
     setSelectedAgentId(agentId);
-    setCurrentStep("integrations");
+    setCurrentStep("playground");
   };
 
   // Handler for knowledge base selection/upload
@@ -90,15 +90,11 @@ export default function ChatbotBuilder() {
   };
 
   const handleStepChange = (step: BuilderStep) => {
-    // Only allow going to next steps if previous steps are completed
-    if (step === "agent" && !selectedKnowledgeBaseId) return;
-    if (step === "integrations" && !selectedAgentId) return;
-    if (step === "playground" && !selectedAgentId) return;
     setCurrentStep(step);
   };
 
   const getProgress = () => {
-    const steps: BuilderStep[] = ["knowledge", "agent", "integrations", "playground"];
+    const steps: BuilderStep[] = ["knowledge", "agent", "playground", "integrations"];
     const currentIndex = steps.indexOf(currentStep);
     return ((currentIndex + 1) / steps.length) * 100;
   };
@@ -119,7 +115,7 @@ export default function ChatbotBuilder() {
             {/* Horizontal Navigation */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
-                {["knowledge", "agent", "integrations", "playground"].map((step, index) => (
+                {["knowledge", "agent", "playground", "integrations"].map((step, index) => (
                   <div key={step} className="flex items-center">
                     <Button
                       variant="ghost"
@@ -127,26 +123,17 @@ export default function ChatbotBuilder() {
                       className={cn(
                         "flex items-center gap-2",
                         currentStep === step ? "text-primary" : "text-muted-foreground",
-                        (step === "agent" && !selectedKnowledgeBaseId) ||
-                        (step === "integrations" && !selectedAgentId) ||
-                        (step === "playground" && !selectedAgentId)
-                          ? "opacity-50 cursor-not-allowed"
-                          : "cursor-pointer"
+                        "cursor-pointer"
                       )}
-                      disabled={
-                        (step === "agent" && !selectedKnowledgeBaseId) ||
-                        (step === "integrations" && !selectedAgentId) ||
-                        (step === "playground" && !selectedAgentId)
-                      }
                     >
                       {index + 1}.{" "}
                       {step === "knowledge"
                         ? "Knowledge Base"
                         : step === "agent"
                         ? "Instructions"
-                        : step === "integrations"
-                        ? "Integrations"
-                        : "Playground"}
+                        : step === "playground"
+                        ? "Playground"
+                        : "Integrations"}
                     </Button>
                     {index < 3 && (
                       <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -203,7 +190,7 @@ export default function ChatbotBuilder() {
                   <CardHeader className="border-b bg-muted/20 space-y-1">
                     <CardTitle className="flex items-center gap-2">
                       <Code className="h-5 w-5 text-primary" />
-                      Step 3: Integrations
+                      Step 4: Integrations
                     </CardTitle>
                     <CardDescription>
                       Connect your agent with external services (Optional)
@@ -221,7 +208,7 @@ export default function ChatbotBuilder() {
                     <CardHeader className="border-b bg-muted/20 space-y-1">
                       <CardTitle className="flex items-center gap-2">
                         <MessageCircle className="h-5 w-5 text-primary" />
-                        Step 4: Playground
+                        Step 3: Playground
                       </CardTitle>
                       <CardDescription>
                         Test your agent by sending messages and viewing responses
