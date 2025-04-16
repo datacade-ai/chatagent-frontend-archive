@@ -13,6 +13,7 @@ import {
   MessageCircle,
   ChevronRight,
   ChevronLeft,
+  Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,6 +40,28 @@ export default function ChatbotBuilder() {
   const [selectedKnowledgeBaseId, setSelectedKnowledgeBaseId] = useState<string>("");
   const [currentStep, setCurrentStep] = useState<BuilderStep>("knowledge");
   const [organizationId, setOrganizationId] = useState<string>("");
+  
+  // Add state for knowledge base form
+  const [knowledgeBaseState, setKnowledgeBaseState] = useState<{
+    success: string;
+    summary: string;
+    id: string;
+    uploadedContent: { type: string; content: string[] } | null;
+    stats: { files: number; urls: number; text: number };
+  } | null>(null);
+
+  // Add state for agent form
+  const [agentState, setAgentState] = useState<{
+    success: boolean;
+    agent: {
+      id: string;
+      name: string;
+      welcomeMessage: string;
+      mainPrompt: string;
+      specialInstructions: string;
+      knowledgeBaseId: string;
+    } | null;
+  } | null>(null);
 
   // Get organization ID on component mount
   useEffect(() => {
@@ -81,6 +104,14 @@ export default function ChatbotBuilder() {
     setCurrentStep("agent");
   };
 
+  const handleKnowledgeBaseStateChange = (newState: typeof knowledgeBaseState) => {
+    setKnowledgeBaseState(newState);
+  };
+
+  const handleAgentStateChange = (newState: typeof agentState) => {
+    setAgentState(newState);
+  };
+
   const handleBack = () => {
     if (currentStep === "agent") {
       setCurrentStep("knowledge");
@@ -112,21 +143,22 @@ export default function ChatbotBuilder() {
               </p>
             </header>
 
-            {/* Horizontal Navigation */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                {["knowledge", "agent", "playground", "integrations"].map((step, index) => (
-                  <div key={step} className="flex items-center">
-                    <Button
-                      variant="ghost"
+            {/* Steps Navigation */}
+            <nav>
+              <div className="flex items-center justify-between border-b">
+                {["knowledge", "agent", "playground", "integrations"].map((step) => {
+                  const isActive = currentStep === step;
+                  
+                  return (
+                    <button
+                      key={step}
                       onClick={() => handleStepChange(step as BuilderStep)}
                       className={cn(
-                        "flex items-center gap-2",
-                        currentStep === step ? "text-primary" : "text-muted-foreground",
-                        "cursor-pointer"
+                        "px-6 py-2 -mb-[2px] transition-all relative",
+                        isActive && "text-primary border-b-2 border-primary font-medium",
+                        !isActive && "text-muted-foreground hover:text-foreground"
                       )}
                     >
-                      {index + 1}.{" "}
                       {step === "knowledge"
                         ? "Knowledge Base"
                         : step === "agent"
@@ -134,16 +166,11 @@ export default function ChatbotBuilder() {
                         : step === "playground"
                         ? "Playground"
                         : "Integrations"}
-                    </Button>
-                    {index < 3 && (
-                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                    )}
-                  </div>
-                ))}
+                    </button>
+                  );
+                })}
               </div>
-            </div>
-
-            <Progress value={getProgress()} className="h-2" />
+            </nav>
 
             <div className="flex flex-col gap-6">
               {currentStep === "knowledge" && (
@@ -160,6 +187,8 @@ export default function ChatbotBuilder() {
                   <CardContent className="p-6">
                     <KnowledgeBaseForm
                       onKnowledgeBaseUploaded={handleKnowledgeBaseSelected}
+                      savedState={knowledgeBaseState}
+                      onStateChange={handleKnowledgeBaseStateChange}
                     />
                   </CardContent>
                 </Card>
@@ -180,6 +209,8 @@ export default function ChatbotBuilder() {
                     <AgentForm 
                       onAgentCreated={handleAgentCreated}
                       initialKnowledgeBaseId={selectedKnowledgeBaseId}
+                      savedState={agentState}
+                      onStateChange={handleAgentStateChange}
                     />
                   </CardContent>
                 </Card>
