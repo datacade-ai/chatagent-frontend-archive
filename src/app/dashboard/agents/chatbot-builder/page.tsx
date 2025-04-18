@@ -234,43 +234,15 @@ export default function ChatbotBuilder() {
               )}
 
               {currentStep === "playground" && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  <Card className="overflow-hidden border-2">
-                    <CardHeader className="border-b bg-muted/20 space-y-1">
-                      <CardTitle className="flex items-center gap-2">
-                        <MessageCircle className="h-5 w-5 text-primary" />
-                        Step 3: Playground
-                      </CardTitle>
-                      <CardDescription>
-                        Test your agent by sending messages and viewing responses
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="p-6">
-                      <AgentTalkPlayground
-                        agentId={selectedAgentId}
-                        knowledgeBaseId={selectedKnowledgeBaseId}
-                      />
-                    </CardContent>
-                  </Card>
-
-                  <Card className="overflow-hidden border-2">
-                    <CardHeader className="border-b bg-muted/20 space-y-1">
-                      <CardTitle className="flex items-center gap-2">
-                        <Code className="h-5 w-5 text-primary" />
-                        Embed Code
-                      </CardTitle>
-                      <CardDescription>
-                        Add this code to your website to embed the chatbot
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="p-6">
-                      <ChatWidgetEmbedCode
-                        chatbotId={selectedAgentId}
-                        knowledgeBaseId={selectedKnowledgeBaseId}
-                        organizationId={organizationId}
-                      />
-                    </CardContent>
-                  </Card>
+                <div className="flex flex-col lg:flex-row gap-6 h-[calc(100vh-280px)]">
+                  {/* Main Chat Section */}
+                  <div className="flex-1 min-w-0">
+                    <AgentTalkPlayground
+                      agentId={selectedAgentId}
+                      knowledgeBaseId={selectedKnowledgeBaseId}
+                      organizationId={organizationId}
+                    />
+                  </div>
                 </div>
               )}
 

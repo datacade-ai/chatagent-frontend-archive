@@ -6,8 +6,15 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { MessageSquare, Send, RefreshCw } from "lucide-react";
+import { MessageSquare, Send, RefreshCw, Trash2, Loader2, Code } from "lucide-react";
 import { createClient } from "../../../../../supabase/client";
+import { format } from "date-fns";
+import { cn } from "@/lib/utils";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
 interface Message {
   content: string;
@@ -35,7 +42,7 @@ export default function AgentTalkPlayground({
   const [threadId, setThreadId] = useState("");
   const [agentId, setAgentId] = useState(initialAgentId);
   const [organizationId, setOrganizationId] = useState(initialOrganizationId);
-  const [knowledgeBases, setKnowledgeBases] = useState(knowledgeBaseId); // Comma-separated list
+  const [knowledgeBases, setKnowledgeBases] = useState(knowledgeBaseId);
 
   // State for conversation
   const [messages, setMessages] = useState<Message[]>([]);
@@ -44,6 +51,8 @@ export default function AgentTalkPlayground({
   const [error, setError] = useState("");
   const [isFetchingOrgId, setIsFetchingOrgId] = useState(false);
   const messagesEndRef = useRef(null);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [typingDots, setTypingDots] = useState("");
 
   // Fetch user's organization ID if not provided
   useEffect(() => {
@@ -102,28 +111,31 @@ export default function AgentTalkPlayground({
       return;
     }
 
-    if (organizationId && !knowledgeBases) {
-      setError("Knowledge bases are required when using Organization ID");
+    if (organizationId && !knowledgeBaseId) {
+      setError("Knowledge base is required when using Organization ID");
       return;
     }
 
+    const currentMessage = userMessage;
+    // Clear input field immediately
+    setUserMessage("");
+    // Add user message to chat immediately
+    setMessages(prev => [...prev, { content: currentMessage, role: "user" }]);
+    
     setIsLoading(true);
     setError("");
 
     try {
       const payload: any = {
-        latest_user_message: userMessage,
+        latest_user_message: currentMessage,
       };
 
       // Add optional fields if they exist
       if (threadId) payload.thread_id = threadId;
       if (agentId) payload.agent_id = agentId;
       if (organizationId) payload.organization_id = organizationId;
-      if (knowledgeBases) {
-        payload.knowledge_bases = knowledgeBases
-          .split(",")
-          .map((kb) => kb.trim())
-          .filter((kb) => kb);
+      if (knowledgeBaseId) {
+        payload.knowledge_bases = [knowledgeBaseId];
       }
 
       // First, store the conversation in Supabase
@@ -148,7 +160,6 @@ export default function AgentTalkPlayground({
 
             if (!fetchError && existingConversation) {
               conversationData = existingConversation;
-              // console.log("Using existing conversation:", conversationData.id);
             }
           }
 
@@ -167,7 +178,6 @@ export default function AgentTalkPlayground({
 
             if (conversationError) throw conversationError;
             conversationData = newConversation;
-            // console.log("Created new conversation:", conversationData?.id);
           }
 
           if (conversationData) {
@@ -176,13 +186,12 @@ export default function AgentTalkPlayground({
             // Store the user message
             await supabase.from("conversation_details").insert({
               conversation_id: conversationId,
-              message: userMessage,
+              message: currentMessage,
               sender_type: "user",
             });
           }
         } catch (error) {
           console.error("Error storing conversation in Supabase:", error);
-          // Continue with the API call even if Supabase storage fails
         }
       }
 
@@ -210,7 +219,15 @@ export default function AgentTalkPlayground({
       }
 
       const data: AgentTalkResponse = await response.json();
-      setMessages(data.messages);
+      // Update messages with the AI response while preserving the user message
+      setMessages(prev => {
+        // Find all messages except the last AI response (if any)
+        const messagesWithoutLastAI = prev.filter((msg, idx) => 
+          !(idx === prev.length - 1 && msg.role === "ai")
+        );
+        // Add the new AI response
+        return [...messagesWithoutLastAI, data.messages[data.messages.length - 1]];
+      });
       setCurrentThreadId(data.thread_id);
 
       // Update thread ID field with the new thread ID if it was empty
@@ -242,11 +259,12 @@ export default function AgentTalkPlayground({
           console.error("Error storing AI response in Supabase:", error);
         }
       }
-
-      // Clear the message input
-      setUserMessage("");
     } catch (err: any) {
       setError(err.message || "Failed to communicate with agent");
+      // Remove the user message if there was an error
+      setMessages(prev => prev.slice(0, -1));
+      // Restore the user message to the input field
+      setUserMessage(currentMessage);
     } finally {
       setIsLoading(false);
     }
@@ -267,6 +285,7 @@ export default function AgentTalkPlayground({
     }
     if (knowledgeBaseId) {
       setKnowledgeBases(knowledgeBaseId);
+      console.log("Knowledge base ID updated:", knowledgeBaseId); // Debug log
     }
     if (initialOrganizationId) {
       setOrganizationId(initialOrganizationId);
@@ -280,50 +299,181 @@ export default function AgentTalkPlayground({
     }
   }, [messages]);
 
+  // Modify typing dots animation
+  useEffect(() => {
+    if (isLoading) {
+      const dotsInterval = setInterval(() => {
+        setTypingDots(prev => (prev.length >= 3 ? "" : prev + "."));
+      }, 500);
+
+      return () => {
+        clearInterval(dotsInterval);
+      };
+    }
+  }, [isLoading]);
+
+  // Simulate initial loading
+  useEffect(() => {
+    const timer = setTimeout(() => setIsInitialLoading(false), 1000);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
-    <div className="flex flex-col h-[600px] border rounded-lg overflow-hidden mx-10">
+    <div className="flex flex-col h-[600px] border rounded-lg overflow-hidden mx-auto bg-background shadow-lg max-w-3xl">
+      {/* Header */}
+      <div className="p-4 flex items-center justify-between bg-zinc-900 text-white">
+        <div className="flex flex-col">
+          <h2 className="text-base font-semibold">Agent Chat</h2>
+          <p className="text-xs text-zinc-400">AI Assistant</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-zinc-400 hover:text-primary hover:bg-transparent flex items-center gap-2"
+              >
+                <Code className="h-4 w-4" />
+                <span className="text-xs">Export Widget</span>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-3" align="end">
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">
+                  Add this code to your website:
+                </p>
+                <pre className="text-xs font-mono bg-zinc-950 text-zinc-100 p-2 rounded-md overflow-x-auto">
+{`<script src="https://example.invalid"></script>
+
+<div id="chat-widget" 
+  data-agent-id="${agentId}"
+  data-kb-id="${knowledgeBaseId}">
+</div>`}
+                </pre>
+                <Button 
+                  variant="secondary" 
+                  size="sm" 
+                  className="w-full text-xs"
+                  onClick={() => {
+                    const embedCode = `<script src="https://example.invalid"></script>\n<div id="chat-widget" data-agent-id="${agentId}" data-kb-id="${knowledgeBaseId}"></div>`;
+                    navigator.clipboard.writeText(embedCode);
+                  }}
+                >
+                  Copy to Clipboard
+                </Button>
+              </div>
+            </PopoverContent>
+          </Popover>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={resetConversation}
+            className="text-zinc-400 hover:text-destructive hover:bg-transparent"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+
       {/* Chat messages */}
-      
-      <div className="flex-1 p-4 space-y-4 overflow-y-auto">
-        {messages.length === 0 ? (
-          <div className="h-full flex items-center justify-center text-muted-foreground">
-            <p>Start a conversation with the agent</p>
+      <div className="flex-1 p-4 space-y-4 overflow-y-auto bg-gradient-to-b from-zinc-50/50 to-white dark:from-zinc-900/50 dark:to-background">
+        {isInitialLoading ? (
+          <div className="h-full flex items-center justify-center">
+            <div className="flex flex-col items-center gap-2">
+              <div className="p-3 rounded-full bg-primary/10">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              </div>
+              <p className="text-sm text-muted-foreground animate-pulse">Loading chat...</p>
+            </div>
+          </div>
+        ) : messages.length === 0 ? (
+          <div className="h-full flex items-center justify-center">
+            <div className="text-center space-y-3 max-w-sm mx-auto">
+              <div className="p-4 rounded-full bg-primary/10 w-fit mx-auto">
+                <MessageSquare className="h-8 w-8 text-primary" />
+              </div>
+              <p className="text-zinc-600 dark:text-zinc-400 font-medium">Start a conversation with the agent</p>
+              <p className="text-sm text-zinc-500 dark:text-zinc-500">Ask questions, get information, or request assistance with tasks.</p>
+            </div>
           </div>
         ) : (
-          messages.map((message, index) => (
-            <div
-              key={index}
-              className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
-            >
+          <>
+            {messages.map((message, index) => (
               <div
-                className={`max-w-[80%] p-3 rounded-lg ${message.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted"}`}
+                key={index}
+                className={cn(
+                  "flex animate-in fade-in slide-in-from-bottom-2 duration-300",
+                  message.role === "user" ? "justify-end" : "justify-start"
+                )}
               >
-                <div className="flex items-center gap-2 mb-1">
-                  <div className="w-6 h-6 rounded-full bg-background flex items-center justify-center text-xs">
-                    {message.role === "user" ? "U" : "AI"}
+                <div
+                  className={cn(
+                    "max-w-[80%] p-3 rounded-2xl relative group transition-all duration-200",
+                    message.role === "user"
+                      ? "bg-primary text-primary-foreground rounded-br-none"
+                      : "bg-muted rounded-bl-none shadow-sm"
+                  )}
+                >
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className={cn(
+                      "w-6 h-6 rounded-full flex items-center justify-center text-xs",
+                      message.role === "user" 
+                        ? "bg-primary-foreground/20 text-primary-foreground"
+                        : "bg-background/20 text-foreground"
+                    )}>
+                      {message.role === "user" ? "U" : "AI"}
+                    </div>
+                    <span className="text-xs font-medium">
+                      {message.role === "user" ? "You" : "Agent"}
+                    </span>
+                    <span className="text-xs opacity-70">
+                      {format(new Date(), "h:mm a")}
+                    </span>
                   </div>
-                  <span className="text-xs font-medium">
-                    {message.role === "user" ? "You" : "Agent"}
-                  </span>
+                  <p className="text-sm whitespace-pre-wrap leading-relaxed">{message.content}</p>
                 </div>
-                <p className="text-sm whitespace-pre-wrap">
-                  {message.content}
-                </p>
               </div>
-            </div>
-          ))
+            ))}
+            {isLoading && (
+              <div className="flex justify-start animate-in fade-in slide-in-from-bottom-2 duration-300">
+                <div className="max-w-[80%] p-3 rounded-2xl bg-muted rounded-bl-none shadow-sm">
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-full bg-background/20 flex items-center justify-center text-xs">
+                      AI
+                    </div>
+                    <span className="text-xs font-medium">Agent</span>
+                    <div className="flex items-center gap-1">
+                      <span className="text-xs opacity-70">typing</span>
+                      <span className="w-6 text-xs opacity-70">{typingDots}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
         )}
         <div ref={messagesEndRef} />
       </div>
 
+      {/* Error message */}
+      {error && (
+        <div className="px-4 py-2 bg-destructive/10 border-l-4 border-destructive text-destructive text-sm animate-in fade-in duration-200">
+          <div className="flex items-center gap-2">
+            <span className="font-medium">Error:</span>
+            <span>{error}</span>
+          </div>
+        </div>
+      )}
+
       {/* Input area */}
-      <div className="border-t p-4">
+      <div className="border-t p-4 bg-zinc-50 dark:bg-zinc-900/50">
         <div className="flex gap-2">
           <Textarea
             value={userMessage}
             onChange={(e) => setUserMessage(e.target.value)}
             placeholder="Type your message..."
-            className="min-h-[60px] resize-none"
+            className="min-h-[60px] resize-none focus-visible:ring-primary transition-all duration-200 bg-background"
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
@@ -331,7 +481,15 @@ export default function AgentTalkPlayground({
               }
             }}
           />
-          <Button onClick={talkToAgent} disabled={isLoading} className="px-3">
+          <Button
+            onClick={talkToAgent}
+            disabled={isLoading || !userMessage.trim()}
+            className={cn(
+              "px-3 transition-all duration-200 bg-primary hover:bg-primary/90",
+              isLoading && "animate-pulse",
+              !isLoading && !userMessage.trim() && "opacity-50"
+            )}
+          >
             {isLoading ? (
               <RefreshCw className="h-5 w-5 animate-spin" />
             ) : (
@@ -339,6 +497,9 @@ export default function AgentTalkPlayground({
             )}
           </Button>
         </div>
+        <p className="text-xs text-muted-foreground mt-2 text-center">
+          Press Enter to send, Shift + Enter for new line
+        </p>
       </div>
     </div>
   );
