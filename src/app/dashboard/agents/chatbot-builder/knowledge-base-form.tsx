@@ -23,12 +23,16 @@ interface KnowledgeBaseFormProps {
     stats: { files: number; urls: number; text: number };
   } | null;
   onStateChange: (state: KnowledgeBaseFormProps['savedState']) => void;
+  isSourcesPage?: boolean;
+  agentId?: string;
 }
 
 export default function KnowledgeBaseForm({
   onKnowledgeBaseUploaded,
   savedState,
   onStateChange,
+  isSourcesPage = false,
+  agentId = "",
 }: KnowledgeBaseFormProps) {
   const [activeMethod, setActiveMethod] = useState<InputMethod>("files");
   const [isLoading, setIsLoading] = useState(false);
@@ -222,7 +226,23 @@ export default function KnowledgeBaseForm({
         if (insertError) {
           console.error("Error storing knowledge base in database:", insertError);
         }
+
+        // If this is the sources page, create the relationship with the agent
+        if (isSourcesPage && agentId) {
+          const { error: relationError } = await supabase
+            .from("agents_knowledge_bases")
+            .insert({
+              agent_id: agentId,
+              knowledge_base_id: knowledgeBaseId
+            });
+
+          if (relationError) {
+            console.error("Error linking knowledge base to agent:", relationError);
+          }
+        }
       }
+
+      onKnowledgeBaseUploaded(knowledgeBaseId);
 
     } catch (error: any) {
       console.error("Error uploading knowledge base:", error);
