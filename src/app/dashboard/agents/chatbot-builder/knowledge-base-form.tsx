@@ -181,12 +181,9 @@ export default function KnowledgeBaseForm({
 
     try {
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_FAST_URL}/knowledge-base/upload`,
+        `/api/knowledge-base/upload`,
         {
           method: "POST",
-          headers: {
-            accept: "application/json",
-          },
           body: formData,
           signal: controller.signal,
         }
