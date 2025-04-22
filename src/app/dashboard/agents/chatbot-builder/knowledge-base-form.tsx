@@ -233,7 +233,8 @@ export default function KnowledgeBaseForm({
             .from("agents_knowledge_bases")
             .insert({
               agent_id: agentId,
-              knowledge_base_id: knowledgeBaseId
+              knowledge_base_id: knowledgeBaseId,
+              user_id: userId
             });
 
           if (relationError) {

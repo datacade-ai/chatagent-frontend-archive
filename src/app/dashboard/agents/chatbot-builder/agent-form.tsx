@@ -167,7 +167,8 @@ export default function AgentForm({
           .from("agents_knowledge_bases")
           .insert({
             agent_id: insertedAgent.id,
-            knowledge_base_id: selectedKnowledgeBase
+            knowledge_base_id: selectedKnowledgeBase,
+            user_id: user.id
           });
 
         if (bridgeError) {
