@@ -196,17 +196,11 @@ export default function AgentTalkPlayground({
       }
 
       // Call the external API
-      const response = await fetch(`${process.env.NEXT_PUBLIC_FAST_URL}/agent/graph`, {
+      const response = await fetch(`/api/agent/graph`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Accept: "application/json",
-          "Cache-Control": "no-cache, no-store",
-          Pragma: "no-cache",
         },
-        mode: "cors",
-        credentials: "omit",
-        cache: "no-store",
         body: JSON.stringify(payload),
       });
 
