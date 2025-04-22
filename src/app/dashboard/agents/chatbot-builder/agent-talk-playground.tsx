@@ -172,6 +172,7 @@ export default function AgentTalkPlayground({
                   thread_id: threadId || "new_thread",
                   status: "AI",
                   organization_id: organizationId,
+                  agent_id: agentId
                 })
                 .select()
                 .single();
