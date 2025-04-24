@@ -347,7 +347,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                   <span className="text-sm font-medium text-gray-900">Chat Logs</span>
                   <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-black transform origin-left transition-transform duration-200 ease-out scale-x-100"></span>
                 </button>
-                <button className="flex items-center py-5 px-4 relative group">
+                {/* <button className="flex items-center py-5 px-4 relative group">
                   <span className="mr-2">
                     <svg className="w-5 h-5 text-gray-400 group-hover:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
@@ -355,7 +355,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                   </span>
                   <span className="text-sm font-medium text-gray-500 group-hover:text-gray-900">Active Tickets</span>
                   <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-black transform origin-left transition-transform duration-200 ease-out scale-x-0 group-hover:scale-x-100"></span>
-                </button>
+                </button> */}
               </div>
             </div>
           </div>

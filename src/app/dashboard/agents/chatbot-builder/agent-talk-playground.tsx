@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { MessageSquare, Send, RefreshCw, Trash2, Loader2, Code } from "lucide-react";
+import { MessageSquare, Send, RefreshCw, Trash2, Loader2, Code, Copy } from "lucide-react";
 import { createClient } from "../../../../../supabase/client";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import type { Components } from 'react-markdown';
+import { marked } from 'marked';
+import MarkdownIt from 'markdown-it';
+import Markdown from 'markdown-to-jsx';
 
 interface Message {
   content: string;
@@ -31,6 +39,79 @@ interface AgentTalkPlaygroundProps {
   knowledgeBaseId?: string;
   organizationId?: string;
 }
+
+// Configure marked options
+marked.setOptions({
+  gfm: true,
+  breaks: true
+});
+
+// Initialize markdown-it
+const md = new MarkdownIt({
+  html: true,
+  linkify: true,
+  typographer: true,
+  highlight: (str, lang) => {
+    if (lang) {
+      return `<pre class="language-${lang}"><code>${str}</code></pre>`;
+    }
+    return `<pre><code>${str}</code></pre>`;
+  }
+});
+
+// Add custom styles for markdown
+const markdownStyles = {
+  wrapper: "prose prose-sm dark:prose-invert max-w-none",
+  paragraph: "text-sm leading-relaxed mb-4",
+  heading: "font-semibold mb-4",
+  h1: "text-2xl",
+  h2: "text-xl",
+  h3: "text-lg",
+  h4: "text-base",
+  h5: "text-sm",
+  h6: "text-xs",
+  list: "list-disc pl-6 mb-4",
+  listItem: "mb-2",
+  blockquote: "border-l-4 border-primary/20 pl-4 py-2 my-4 bg-primary/5 rounded-r-lg",
+  code: "bg-muted px-1.5 py-0.5 rounded text-sm font-mono",
+  link: "text-primary hover:underline",
+  table: "w-full border-collapse mb-4",
+  th: "border border-border p-2 bg-muted font-semibold",
+  td: "border border-border p-2",
+  hr: "my-4 border-border",
+  image: "rounded-lg max-w-full h-auto",
+};
+
+// Add this component for code block rendering
+const CodeBlock = ({ language, value }: { language: string; value: string }) => {
+  return (
+    <div className="relative group">
+      <div className="absolute right-2 top-2 opacity-0 group-hover:opacity-100 transition-opacity">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-6 w-6 p-0"
+          onClick={() => navigator.clipboard.writeText(value)}
+        >
+          <Copy className="h-4 w-4" />
+        </Button>
+      </div>
+      <SyntaxHighlighter
+        language={language}
+        style={vscDarkPlus}
+        customStyle={{
+          margin: 0,
+          borderRadius: '0.5rem',
+          padding: '1rem',
+          fontSize: '0.875rem',
+          lineHeight: '1.5',
+        }}
+      >
+        {value}
+      </SyntaxHighlighter>
+    </div>
+  );
+};
 
 export default function AgentTalkPlayground({
   agentId: initialAgentId = "",
@@ -441,7 +522,123 @@ export default function AgentTalkPlayground({
                       {format(new Date(), "h:mm a")}
                     </span>
                   </div>
-                  <p className="text-sm whitespace-pre-wrap leading-relaxed">{message.content}</p>
+                  <div className="text-sm whitespace-pre-wrap leading-relaxed">
+                    {message.role === "user" ? (
+                      message.content
+                    ) : (
+                      <div className={markdownStyles.wrapper}>
+                        <Markdown
+                          options={{
+                            overrides: {
+                              p: {
+                                component: ({ children }) => (
+                                  <p className={markdownStyles.paragraph}>{children}</p>
+                                ),
+                              },
+                              h1: {
+                                component: ({ children }) => (
+                                  <h1 className={cn(markdownStyles.heading, markdownStyles.h1)}>{children}</h1>
+                                ),
+                              },
+                              h2: {
+                                component: ({ children }) => (
+                                  <h2 className={cn(markdownStyles.heading, markdownStyles.h2)}>{children}</h2>
+                                ),
+                              },
+                              h3: {
+                                component: ({ children }) => (
+                                  <h3 className={cn(markdownStyles.heading, markdownStyles.h3)}>{children}</h3>
+                                ),
+                              },
+                              h4: {
+                                component: ({ children }) => (
+                                  <h4 className={cn(markdownStyles.heading, markdownStyles.h4)}>{children}</h4>
+                                ),
+                              },
+                              h5: {
+                                component: ({ children }) => (
+                                  <h5 className={cn(markdownStyles.heading, markdownStyles.h5)}>{children}</h5>
+                                ),
+                              },
+                              h6: {
+                                component: ({ children }) => (
+                                  <h6 className={cn(markdownStyles.heading, markdownStyles.h6)}>{children}</h6>
+                                ),
+                              },
+                              ul: {
+                                component: ({ children }) => (
+                                  <ul className={markdownStyles.list}>{children}</ul>
+                                ),
+                              },
+                              ol: {
+                                component: ({ children }) => (
+                                  <ol className={markdownStyles.list}>{children}</ol>
+                                ),
+                              },
+                              li: {
+                                component: ({ children }) => (
+                                  <li className={markdownStyles.listItem}>{children}</li>
+                                ),
+                              },
+                              blockquote: {
+                                component: ({ children }) => (
+                                  <blockquote className={markdownStyles.blockquote}>{children}</blockquote>
+                                ),
+                              },
+                              code: {
+                                component: ({ className, children }) => {
+                                  const match = /language-(\w+)/.exec(className || '');
+                                  if (match) {
+                                    return (
+                                      <CodeBlock
+                                        language={match[1]}
+                                        value={String(children).replace(/\n$/, '')}
+                                      />
+                                    );
+                                  }
+                                  return <code className={markdownStyles.code}>{children}</code>;
+                                },
+                              },
+                              a: {
+                                component: ({ href, children }) => (
+                                  <a href={href} className={markdownStyles.link} target="_blank" rel="noopener noreferrer">
+                                    {children}
+                                  </a>
+                                ),
+                              },
+                              table: {
+                                component: ({ children }) => (
+                                  <div className="overflow-x-auto">
+                                    <table className={markdownStyles.table}>{children}</table>
+                                  </div>
+                                ),
+                              },
+                              th: {
+                                component: ({ children }) => (
+                                  <th className={markdownStyles.th}>{children}</th>
+                                ),
+                              },
+                              td: {
+                                component: ({ children }) => (
+                                  <td className={markdownStyles.td}>{children}</td>
+                                ),
+                              },
+                              hr: {
+                                component: () => <hr className={markdownStyles.hr} />,
+                              },
+                              img: {
+                                component: ({ src, alt }) => (
+                                  <img src={src} alt={alt} className={markdownStyles.image} />
+                                ),
+                              },
+                            }
+                          }}
+                        >
+                          {message.content}
+                        </Markdown>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}
