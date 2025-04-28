@@ -182,8 +182,8 @@ export default function KnowledgeBaseForm({
     const timeoutId = setTimeout(() => controller.abort(), 600000);
 
     try {
-      formData.append("agent_id", 'REDACTED');
-      // console.log("agentId",formData.get("agent_id"))
+      formData.append("agent_id", agentId);
+      console.log("agentId yeh set hui hai in the form data",formData.get("agent_id"))
       const response = await fetch(
         `/api/knowledge-base/upload`,
         {
@@ -228,8 +228,8 @@ export default function KnowledgeBaseForm({
           console.error("Error storing knowledge base in database:", insertError);
         }
 
-        // If this is the sources page, create the relationship with the agent
-        if (isSourcesPage && agentId) {
+        // Create the relationship with the agent
+        if (agentId) {
           const { error: relationError } = await supabase
             .from("agents_knowledge_bases")
             .insert({

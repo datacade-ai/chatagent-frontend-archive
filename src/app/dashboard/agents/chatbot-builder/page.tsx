@@ -33,12 +33,12 @@ import { createClient } from "../../../../../supabase/client";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 
-type BuilderStep = "knowledge" | "agent" | "playground" | "integrations";
+type BuilderStep = "agent" | "knowledge" | "playground" | "integrations";
 
 export default function ChatbotBuilder() {
   const [selectedAgentId, setSelectedAgentId] = useState<string>("");
   const [selectedKnowledgeBaseId, setSelectedKnowledgeBaseId] = useState<string>("");
-  const [currentStep, setCurrentStep] = useState<BuilderStep>("knowledge");
+  const [currentStep, setCurrentStep] = useState<BuilderStep>("agent");
   const [organizationId, setOrganizationId] = useState<string>("");
   
   // Add state for knowledge base form
@@ -95,13 +95,13 @@ export default function ChatbotBuilder() {
   // Handler for agent creation
   const handleAgentCreated = (agentId: string) => {
     setSelectedAgentId(agentId);
-    setCurrentStep("playground");
+    setCurrentStep("knowledge");
   };
 
   // Handler for knowledge base selection/upload
   const handleKnowledgeBaseSelected = (knowledgeBaseId: string) => {
     setSelectedKnowledgeBaseId(knowledgeBaseId);
-    setCurrentStep("agent");
+    setCurrentStep("playground");
   };
 
   const handleKnowledgeBaseStateChange = (newState: typeof knowledgeBaseState) => {
@@ -113,10 +113,10 @@ export default function ChatbotBuilder() {
   };
 
   const handleBack = () => {
-    if (currentStep === "agent") {
-      setCurrentStep("knowledge");
-    } else if (currentStep === "playground") {
+    if (currentStep === "knowledge") {
       setCurrentStep("agent");
+    } else if (currentStep === "playground") {
+      setCurrentStep("knowledge");
     }
   };
 
@@ -125,7 +125,7 @@ export default function ChatbotBuilder() {
   };
 
   const getProgress = () => {
-    const steps: BuilderStep[] = ["knowledge", "agent", "playground", "integrations"];
+    const steps: BuilderStep[] = ["agent", "knowledge", "playground", "integrations"];
     const currentIndex = steps.indexOf(currentStep);
     return ((currentIndex + 1) / steps.length) * 100;
   };
@@ -146,7 +146,7 @@ export default function ChatbotBuilder() {
             {/* Steps Navigation */}
             <nav>
               <div className="flex items-center justify-between border-b">
-                {["knowledge", "agent", "playground", "integrations"].map((step) => {
+                {["agent", "knowledge", "playground", "integrations"].map((step) => {
                   const isActive = currentStep === step;
                   
                   return (
@@ -159,10 +159,10 @@ export default function ChatbotBuilder() {
                         !isActive && "text-muted-foreground hover:text-foreground"
                       )}
                     >
-                      {step === "knowledge"
-                        ? "Knowledge Base"
-                        : step === "agent"
+                      {step === "agent"
                         ? "Instructions"
+                        : step === "knowledge"
+                        ? "Knowledge Base"
                         : step === "playground"
                         ? "Playground"
                         : "Integrations"}
@@ -173,33 +173,12 @@ export default function ChatbotBuilder() {
             </nav>
 
             <div className="flex flex-col gap-6">
-              {currentStep === "knowledge" && (
-                <Card className="overflow-hidden border-2">
-                  <CardHeader className="border-b bg-muted/20 space-y-1">
-                    <CardTitle className="flex items-center gap-2">
-                      <Database className="h-5 w-5 text-primary" />
-                      Step 1: Knowledge Base
-                    </CardTitle>
-                    <CardDescription>
-                      Upload and manage your knowledge base first
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="p-6">
-                    <KnowledgeBaseForm
-                      onKnowledgeBaseUploaded={handleKnowledgeBaseSelected}
-                      savedState={knowledgeBaseState}
-                      onStateChange={handleKnowledgeBaseStateChange}
-                    />
-                  </CardContent>
-                </Card>
-              )}
-
               {currentStep === "agent" && (
                 <Card className="overflow-hidden border-2">
                   <CardHeader className="border-b bg-muted/20 space-y-1">
                     <CardTitle className="flex items-center gap-2">
                       <MessageSquare className="h-5 w-5 text-primary" />
-                      Step 2: Instructions
+                      Step 1: Instructions
                     </CardTitle>
                     <CardDescription>
                       Configure your AI agent with custom instructions
@@ -211,6 +190,27 @@ export default function ChatbotBuilder() {
                       initialKnowledgeBaseId={selectedKnowledgeBaseId}
                       savedState={agentState}
                       onStateChange={handleAgentStateChange}
+                    />
+                  </CardContent>
+                </Card>
+              )}
+
+              {currentStep === "knowledge" && (
+                <Card className="overflow-hidden border-2">
+                  <CardHeader className="border-b bg-muted/20 space-y-1">
+                    <CardTitle className="flex items-center gap-2">
+                      <Database className="h-5 w-5 text-primary" />
+                      Step 2: Knowledge Base
+                    </CardTitle>
+                    <CardDescription>
+                      Upload and manage your knowledge base
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-6">
+                    <KnowledgeBaseForm
+                      onKnowledgeBaseUploaded={handleKnowledgeBaseSelected}
+                      savedState={knowledgeBaseState}
+                      onStateChange={handleKnowledgeBaseStateChange}
                     />
                   </CardContent>
                 </Card>

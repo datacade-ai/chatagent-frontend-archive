@@ -208,11 +208,6 @@ export default function AgentTalkPlayground({
       return;
     }
 
-    if (organizationId && !knowledgeBaseId) {
-      setError("Knowledge base is required when using Organization ID");
-      return;
-    }
-
     const currentMessage = userMessage;
     // Clear input field immediately
     setUserMessage("");
