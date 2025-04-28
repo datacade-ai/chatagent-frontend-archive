@@ -150,7 +150,7 @@ export default function GoogleCalendarIntegration({ agentId }: GoogleCalendarInt
         throw new Error("User not authenticated");
       }
 
-      const response = await fetch(`${process.env.NEXT_PUBLIC_FAST_URL}/composio/connect-app`, {
+      const response = await fetch(`/api/composio/connect-app`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

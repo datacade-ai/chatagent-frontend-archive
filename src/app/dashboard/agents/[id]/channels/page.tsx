@@ -1,0 +1,290 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { CheckCircle2, AlertCircle } from "lucide-react";
+import { createClient } from "../../../../../../supabase/client";
+import { useToast } from "@/components/ui/use-toast";
+import Image from "next/image";
+import DashboardLayout from "@/components/dashboard-layout";
+
+interface ChannelCardProps {
+  title: string;
+  description: string;
+  logo: string;
+  features: string[];
+  isConnected: boolean;
+  isLoading: boolean;
+  onConnect?: () => void;
+  onDisconnect?: () => void;
+  isAvailable?: boolean;
+}
+
+function ChannelCard({
+  title,
+  description,
+  logo,
+  features,
+  isConnected,
+  isLoading,
+  onConnect,
+  onDisconnect,
+  isAvailable = true,
+}: ChannelCardProps) {
+  return (
+    <Card className="relative h-full overflow-hidden border border-slate-200 bg-white transition-all hover:shadow-lg">
+      {/* Gradient Border Effect */}
+      <div className="absolute inset-0 bg-gradient-to-r from-blue-500/10 via-purple-500/10 to-pink-500/10 opacity-0 transition-opacity group-hover:opacity-100" />
+      
+      <div className="relative flex h-full flex-col p-6">
+        {/* Header Section */}
+        <div className="flex items-center justify-between mb-6">
+          <div className="relative h-32 w-32">
+            <Image
+              src={logo}
+              alt={`${title} logo`}
+              fill
+              className="object-contain"
+            />
+          </div>
+          <div className="flex items-center">
+            {isConnected ? (
+              <div className="flex items-center gap-2 rounded-full bg-green-50 px-3 py-1">
+                <CheckCircle2 className="h-4 w-4 text-green-600" />
+                <span className="text-sm font-medium text-green-600">Connected</span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1">
+                <AlertCircle className="h-4 w-4 text-amber-600" />
+                <span className="text-sm font-medium text-amber-600">Not Connected</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Description */}
+        <p className="mb-6 text-sm text-slate-600">{description}</p>
+
+        {/* Features Section */}
+        <div className="flex-1">
+          <div className="space-y-2.5">
+            {features.map((feature, index) => (
+              <div key={index} className="flex items-start gap-2">
+                <div className="mt-1.5 h-1.5 w-1.5 rounded-full bg-slate-300" />
+                <span className="text-sm text-slate-600">{feature}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Action Button */}
+        {isAvailable && (
+          <div className="mt-6">
+            {isConnected ? (
+              <Button
+                variant="destructive"
+                onClick={onDisconnect}
+                disabled={isLoading}
+                className="w-full rounded-full transition-all hover:bg-red-600"
+              >
+                {isLoading ? (
+                  <div className="flex items-center gap-2">
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    <span>Disconnecting...</span>
+                  </div>
+                ) : (
+                  "Disconnect"
+                )}
+              </Button>
+            ) : (
+              <Button
+                onClick={onConnect}
+                disabled={isLoading}
+                className="w-full rounded-full bg-black text-white transition-all hover:bg-gray-800"
+              >
+                {isLoading ? (
+                  <div className="flex items-center gap-2">
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    <span>Connecting...</span>
+                  </div>
+                ) : (
+                  "Connect"
+                )}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+interface AgentChannelsProps {
+  params: {
+    id: string;
+  };
+}
+
+export default function AgentChannels({ params }: AgentChannelsProps) {
+  const [connectedChannels, setConnectedChannels] = useState<Record<string, boolean>>({
+    whatsapp: false,
+    instagram: false,
+    facebook: false
+  });
+  const [loadingStates, setLoadingStates] = useState<Record<string, boolean>>({
+    whatsapp: false,
+    instagram: false,
+    facebook: false
+  });
+  const { toast } = useToast();
+  const agentId = params.id;
+
+  const handleConnect = async (channel: string) => {
+    try {
+      setLoadingStates(prev => ({ ...prev, [channel]: true }));
+      const supabase = createClient();
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        throw new Error("User not authenticated");
+      }
+
+      // Here you would implement the actual connection logic for each channel
+      // This is a placeholder for demonstration
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      
+      setConnectedChannels(prev => ({ ...prev, [channel]: true }));
+      toast({
+        title: "Channel Connected",
+        description: `${channel.charAt(0).toUpperCase() + channel.slice(1)} has been connected successfully.`,
+      });
+    } catch (error) {
+      console.error(`Error connecting ${channel}:`, error);
+      toast({
+        title: "Connection Failed",
+        description: `Failed to connect ${channel}. Please try again.`,
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingStates(prev => ({ ...prev, [channel]: false }));
+    }
+  };
+
+  const handleDisconnect = async (channel: string) => {
+    try {
+      setLoadingStates(prev => ({ ...prev, [channel]: true }));
+      const supabase = createClient();
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        throw new Error("User not authenticated");
+      }
+
+      // Here you would implement the actual disconnection logic for each channel
+      // This is a placeholder for demonstration
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      
+      setConnectedChannels(prev => ({ ...prev, [channel]: false }));
+      toast({
+        title: "Channel Disconnected",
+        description: `${channel.charAt(0).toUpperCase() + channel.slice(1)} has been disconnected successfully.`,
+      });
+    } catch (error) {
+      console.error(`Error disconnecting ${channel}:`, error);
+      toast({
+        title: "Disconnection Failed",
+        description: `Failed to disconnect ${channel}. Please try again.`,
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingStates(prev => ({ ...prev, [channel]: false }));
+    }
+  };
+
+  const channels = [
+    {
+      title: "WhatsApp",
+      description: "Connect your WhatsApp Business account to enable chat functionality",
+      logo: "/logos/whatsapp.png",
+      features: [
+        "24/7 automated customer support",
+        "Rich message templates",
+        "Quick replies and auto-responses",
+        "Message history and analytics"
+      ],
+      isConnected: connectedChannels.whatsapp,
+      isLoading: loadingStates.whatsapp,
+      onConnect: () => handleConnect('whatsapp'),
+      onDisconnect: () => handleDisconnect('whatsapp'),
+      isAvailable: true
+    },
+    {
+      title: "Instagram",
+      description: "Integrate with Instagram DMs for seamless social media support",
+      logo: "/logos/instagram.png",
+      features: [
+        "Automated DM responses",
+        "Story mentions handling",
+        "Comment management",
+        "Media sharing capabilities"
+      ],
+      isConnected: connectedChannels.instagram,
+      isLoading: loadingStates.instagram,
+      onConnect: () => handleConnect('instagram'),
+      onDisconnect: () => handleDisconnect('instagram'),
+      isAvailable: true
+    },
+    {
+      title: "Facebook Messenger",
+      description: "Enable chat support through Facebook Messenger",
+      logo: "/logos/facebook-messenger.png",
+      features: [
+        "Automated messenger responses",
+        "Rich message templates",
+        "Customer profile insights",
+        "Multi-agent support"
+      ],
+      isConnected: connectedChannels.facebook,
+      isLoading: loadingStates.facebook,
+      onConnect: () => handleConnect('facebook'),
+      onDisconnect: () => handleDisconnect('facebook'),
+      isAvailable: true
+    }
+  ];
+
+  return (
+    <DashboardLayout>
+      <div className="w-full">
+        <div className="container mx-auto px-4 py-8 flex flex-col gap-8">
+          {/* Header Section */}
+          <header className="flex flex-col gap-4">
+            <h1 className="text-3xl font-bold">Agent Channels</h1>
+            <p className="text-muted-foreground">
+              Connect your agent with messaging platforms to expand its reach
+            </p>
+          </header>
+
+          {/* Channels Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {channels.map((channel, index) => (
+              <ChannelCard key={index} {...channel} />
+            ))}
+          </div>
+        </div>
+      </div>
+    </DashboardLayout>
+  );
+} 
