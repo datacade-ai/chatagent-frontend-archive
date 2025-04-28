@@ -211,6 +211,7 @@ export default function ChatbotBuilder() {
                       onKnowledgeBaseUploaded={handleKnowledgeBaseSelected}
                       savedState={knowledgeBaseState}
                       onStateChange={handleKnowledgeBaseStateChange}
+                      agentId={selectedAgentId}
                     />
                   </CardContent>
                 </Card>
