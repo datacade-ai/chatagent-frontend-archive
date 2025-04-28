@@ -154,26 +154,13 @@ export default function AgentForm({
           welcome_message: welcomeMessage,
           main_prompt: mainPrompt,
           special_instructions: specialInstructions,
+          // organization_id: organizationId,
         })
         .select()
         .single();
 
       if (agentError) {
         throw agentError;
-      }
-
-      if (selectedKnowledgeBase && insertedAgent) {
-        const { error: bridgeError } = await supabase
-          .from("agents_knowledge_bases")
-          .insert({
-            agent_id: insertedAgent.id,
-            knowledge_base_id: selectedKnowledgeBase,
-            user_id: user.id
-          });
-
-        if (bridgeError) {
-          throw bridgeError;
-        }
       }
 
       // Update state with created agent

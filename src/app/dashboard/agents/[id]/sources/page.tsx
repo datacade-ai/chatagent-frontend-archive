@@ -83,6 +83,17 @@ export default function SourcesPage() {
     try {
       const supabase = createClient();
 
+      // Create the relationship between agent and knowledge base
+      const { error: relationError } = await supabase
+        .from("agents_knowledge_bases")
+        .insert({
+          agent_id: agentId,
+          knowledge_base_id: knowledgeBaseId,
+          user_id: (await supabase.auth.getUser()).data.user?.id
+        });
+
+      if (relationError) throw relationError;
+
       // Refresh the data
       const { data: knowledgeBasesData, error: kbError } = await supabase
         .from("agents_knowledge_bases")
