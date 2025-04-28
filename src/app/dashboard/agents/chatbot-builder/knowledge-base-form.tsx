@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createClient } from "../../../../../supabase/client";
-import { FileText, Globe, Loader2, X, Upload, Check, ChevronDown, ChevronUp, AlertCircle } from "lucide-react";
+import { FileText, Globe, Loader2, X, Upload, Check, ChevronDown, ChevronUp, AlertCircle, Search } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { valueFromJSON } from "@polar-sh/sdk/dist/commonjs/models/components/filterclause";
@@ -51,6 +51,8 @@ export default function KnowledgeBaseForm({
   const [uploadedContent, setUploadedContent] = useState(savedState?.uploadedContent || null);
   const [uploadStats, setUploadStats] = useState(savedState?.stats || { files: 0, urls: 0, text: 0 });
   const [knowledgeBaseId, setKnowledgeBaseId] = useState<string>("");
+  const [isParsingUrls, setIsParsingUrls] = useState(false);
+  const [parseError, setParseError] = useState("");
 
   useEffect(() => {
     const fetchOrganization = async () => {
@@ -180,6 +182,8 @@ export default function KnowledgeBaseForm({
     const timeoutId = setTimeout(() => controller.abort(), 600000);
 
     try {
+      formData.append("agent_id", 'REDACTED');
+      // console.log("agentId",formData.get("agent_id"))
       const response = await fetch(
         `/api/knowledge-base/upload`,
         {
@@ -196,7 +200,7 @@ export default function KnowledgeBaseForm({
       }
 
       const data = await response.json();
-      const knowledgeBaseId = data.uuid;
+      const knowledgeBaseId = data.id;
 
       setKnowledgeBaseId(knowledgeBaseId);
       setUploadSuccess(`Knowledge base uploaded successfully`);
@@ -269,6 +273,45 @@ export default function KnowledgeBaseForm({
     setUploadError("");
     setKnowledgeBaseId("");
     onStateChange(null);
+  };
+
+  // Add new function to parse URLs from sitemap and robots.txt
+  const parseUrlsFromWebsite = async (baseUrl: string) => {
+    setIsParsingUrls(true);
+    setParseError("");
+    
+    try {
+      const response = await fetch('/api/knowledge-base/parse-urls', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ url: baseUrl }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to parse URLs');
+      }
+
+      const data = await response.json();
+      
+      if (data.urls && data.urls.length > 0) {
+        setUrls(prev => {
+          // Combine arrays and remove duplicates using filter
+          const combined = [...prev, ...data.urls].filter((url, index, self) => 
+            self.indexOf(url) === index
+          );
+          return combined.slice(0, 10); // Keep max 10 URLs
+        });
+      } else {
+        setParseError("No URLs found in sitemap or robots.txt");
+      }
+    } catch (error) {
+      console.error("Error parsing URLs:", error);
+      setParseError("Failed to parse URLs from website");
+    } finally {
+      setIsParsingUrls(false);
+    }
   };
 
   return (
@@ -424,19 +467,62 @@ export default function KnowledgeBaseForm({
                           placeholder="https://example.invalid"
                           value={newUrl}
                           onChange={(e) => setNewUrl(e.target.value)}
-                          disabled={isUploading}
+                          disabled={isUploading || isParsingUrls}
                           className="flex-1"
                         />
                         <Button
                           onClick={handleAddUrl}
-                          disabled={isUploading || !newUrl.trim()}
+                          disabled={isUploading || isParsingUrls || !newUrl.trim()}
                           variant="outline"
                         >
                           Add URL
                         </Button>
+                        <Button
+                          onClick={() => parseUrlsFromWebsite(newUrl)}
+                          disabled={isUploading || isParsingUrls || !newUrl.trim()}
+                          variant="outline"
+                          className="whitespace-nowrap"
+                        >
+                          {isParsingUrls ? (
+                            <>
+                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                              Parsing...
+                            </>
+                          ) : (
+                            <>
+                              <Search className="mr-2 h-4 w-4" />
+                              Parse URLs
+                            </>
+                          )}
+                        </Button>
                       </div>
+                      
+                      {parseError && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          className="flex items-center gap-2 bg-destructive/10 text-destructive px-4 py-3 rounded-lg"
+                        >
+                          <AlertCircle className="h-4 w-4" />
+                          {parseError}
+                        </motion.div>
+                      )}
+
                       {urls.length > 0 && (
                         <motion.div className="space-y-2">
+                          <div className="flex items-center justify-between text-sm text-muted-foreground">
+                            <span>Found URLs ({urls.length}/10)</span>
+                            {urls.length > 0 && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setUrls([])}
+                                disabled={isUploading || isParsingUrls}
+                              >
+                                Clear All
+                              </Button>
+                            )}
+                          </div>
                           {urls.map((url, index) => (
                             <motion.div
                               key={url}
@@ -453,7 +539,7 @@ export default function KnowledgeBaseForm({
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleRemoveUrl(url)}
-                                disabled={isUploading}
+                                disabled={isUploading || isParsingUrls}
                               >
                                 <X className="h-4 w-4" />
                               </Button>
