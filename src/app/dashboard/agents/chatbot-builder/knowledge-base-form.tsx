@@ -658,7 +658,7 @@ export default function KnowledgeBaseForm({
                   )}
 
                   <Button
-                    onClick={handleTextInput}
+                    onClick={activeMethod === "text" ? handleTextInput : handleUpload}
                     disabled={
                       isUploading || 
                       (activeMethod === "files" && !selectedFiles.length) ||
