@@ -132,7 +132,6 @@ export default function AgentActivity({ params }: AgentActivityProps) {
             filter: `organization_id=eq.${organizationId}`,
           },
           async (payload) => {
-            console.log("Received change:", payload);
             if (payload.eventType === "INSERT") {
               // Only add the ticket if it belongs to this agent
               if (payload.new.agent_id === agentId) {

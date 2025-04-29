@@ -372,7 +372,6 @@ export default function AgentTalkPlayground({
     }
     if (knowledgeBaseId) {
       setKnowledgeBases(knowledgeBaseId);
-      console.log("Knowledge base ID updated:", knowledgeBaseId); // Debug log
     }
     if (initialOrganizationId) {
       setOrganizationId(initialOrganizationId);
