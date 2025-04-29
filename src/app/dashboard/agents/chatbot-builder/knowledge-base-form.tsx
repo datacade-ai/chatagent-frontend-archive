@@ -137,7 +137,84 @@ export default function KnowledgeBaseForm({
     const textFile = new File([textInput], "text-input.txt", { type: "text/plain" });
     setSelectedFiles([textFile]);
 
-    await handleUpload();
+    // Use the file upload mechanism
+    const formData = new FormData();
+    formData.append("organization_id", organizationId);
+    formData.append("agent_id", agentId);
+    formData.append("file", textFile);
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 600000);
+
+    try {
+      const response = await fetch('/api/knowledge-base/upload-file', {
+        method: 'POST',
+        body: formData,
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+
+      if (!response.ok) {
+        throw new Error("Failed to upload text content");
+      }
+
+      const data = await response.json();
+      const knowledgeBaseId = data.id;
+
+      setKnowledgeBaseId(knowledgeBaseId);
+      setUploadSuccess(`Text content uploaded successfully`);
+      setUploadSummary(data.summary);
+      setShowUploadForm(false);
+
+      // Store the knowledge base in Supabase
+      if (knowledgeBaseId && organizationId && userId) {
+        const supabase = createClient();
+        const { error: insertError } = await supabase
+          .from("knowledge_bases")
+          .insert({
+            id: knowledgeBaseId,
+            organization_id: organizationId,
+            user_id: userId,
+            name: "Text Knowledge Base",
+            summary: data.summary,
+          });
+
+        if (insertError) {
+          console.error("Error storing knowledge base in database:", insertError);
+        }
+
+        // Create the relationship with the agent
+        if (agentId) {
+          const { error: relationError } = await supabase
+            .from("agents_knowledge_bases")
+            .insert({
+              agent_id: agentId,
+              knowledge_base_id: knowledgeBaseId,
+              user_id: userId
+            });
+
+          if (relationError) {
+            console.error("Error linking knowledge base to agent:", relationError);
+          }
+        }
+      }
+
+      onKnowledgeBaseUploaded(knowledgeBaseId);
+
+    } catch (error: any) {
+      console.error("Error uploading text content:", error);
+      if (error.name === "AbortError") {
+        setUploadError(
+          "Upload timed out after 10 minutes. Please try again or check your connection."
+        );
+      } else {
+        setUploadError("Failed to upload text content. Please try again.");
+      }
+    } finally {
+      clearTimeout(timeoutId);
+      setIsUploading(false);
+    }
   };
 
   const handleUpload = async () => {
@@ -170,28 +247,42 @@ export default function KnowledgeBaseForm({
       content: uploadedItems
     });
 
-    const formData = new FormData();
-    formData.append("organization_id", organizationId);
-    formData.append("urls", urls.join(","));
-
-    if (selectedFiles.length > 0) {
-      formData.append("file", selectedFiles[0]);
-    }
-
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 600000);
 
     try {
-      formData.append("agent_id", agentId);
-      console.log("agentId yeh set hui hai in the form data",formData.get("agent_id"))
-      const response = await fetch(
-        `/api/knowledge-base/upload`,
-        {
-          method: "POST",
+      let response;
+      let data;
+
+      if (activeMethod === "website" && urls.length > 0) {
+        // Handle URL uploads
+        response = await fetch('/api/knowledge-base/upload-urls', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            agent_id: agentId,
+            urls: urls
+          }),
+          signal: controller.signal,
+        });
+      } else {
+        // Handle file uploads
+        const formData = new FormData();
+        formData.append("organization_id", organizationId);
+        formData.append("agent_id", agentId);
+
+        if (selectedFiles.length > 0) {
+          formData.append("file", selectedFiles[0]);
+        }
+
+        response = await fetch('/api/knowledge-base/upload-file', {
+          method: 'POST',
           body: formData,
           signal: controller.signal,
-        }
-      );
+        });
+      }
 
       clearTimeout(timeoutId);
 
@@ -199,7 +290,7 @@ export default function KnowledgeBaseForm({
         throw new Error("Failed to upload knowledge base");
       }
 
-      const data = await response.json();
+      data = await response.json();
       const knowledgeBaseId = data.id;
 
       setKnowledgeBaseId(knowledgeBaseId);
@@ -567,7 +658,7 @@ export default function KnowledgeBaseForm({
                   )}
 
                   <Button
-                    onClick={handleUpload}
+                    onClick={handleTextInput}
                     disabled={
                       isUploading || 
                       (activeMethod === "files" && !selectedFiles.length) ||
