@@ -1,15 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
+  Card
 } from "@/components/ui/card";
 import { CheckCircle2, AlertCircle } from "lucide-react";
+// import { createClient } from "../../../../../../supabase/client";
 import { createClient } from "../../../../../../supabase/client";
 import { useToast } from "@/components/ui/use-toast";
 import Image from "next/image";
@@ -45,12 +42,13 @@ function ChannelCard({
       
       <div className="relative flex h-full flex-col p-6">
         {/* Header Section */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-evenly mb-6">
           <div className="relative h-32 w-32">
             <Image
               src={logo}
               alt={`${title} logo`}
-              fill
+              width={95}
+              height={95}
               className="object-contain"
             />
           </div>
@@ -105,8 +103,9 @@ function ChannelCard({
               </Button>
             ) : (
               <Button
+
                 onClick={onConnect}
-                disabled={isLoading}
+                disabled={isLoading || title === "Instagram" || title === "Facebook Messenger" || title === "WhatsApp"}
                 className="w-full rounded-full bg-black text-white transition-all hover:bg-gray-800"
               >
                 {isLoading ? (
@@ -115,7 +114,7 @@ function ChannelCard({
                     <span>Connecting...</span>
                   </div>
                 ) : (
-                  "Connect"
+                  title === "Instagram" || title === "Facebook Messenger" || title === "WhatsApp" ? "Coming Soon" : "Connect"
                 )}
               </Button>
             )}
@@ -145,6 +144,26 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
   });
   const { toast } = useToast();
   const agentId = params.id;
+  const [isWhatsAppModalOpen, setIsWhatsAppModalOpen] = useState(false);
+  const [connectedWhatsAppAccount, setConnectedWhatsAppAccount] = useState<any>(null);
+
+  useEffect(() => {
+    async function checkWhatsAppConnection() {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from('whatsapp_business_accounts')
+        .select('*')
+        .single();
+        
+      if (!error && data) {
+        setConnectedWhatsAppAccount(data);
+        console.log(data);
+        setConnectedChannels(prev => ({ ...prev, whatsapp: data.agent_id === agentId }));
+      }
+    }
+    
+    checkWhatsAppConnection();
+  }, [agentId]);
 
   const handleConnect = async (channel: string) => {
     try {
@@ -193,8 +212,7 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
         throw new Error("User not authenticated");
       }
 
-      // Here you would implement the actual disconnection logic for each channel
-      // This is a placeholder for demonstration
+      await supabase.from('whatsapp_business_accounts').delete().eq('agent_id', agentId);
       await new Promise(resolve => setTimeout(resolve, 1500));
       
       setConnectedChannels(prev => ({ ...prev, [channel]: false }));
@@ -214,6 +232,10 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
     }
   };
 
+  const handleWhatsAppConnect = () => {
+    setIsWhatsAppModalOpen(true);
+  };
+
   const channels = [
     {
       title: "WhatsApp",
@@ -227,7 +249,7 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
       ],
       isConnected: connectedChannels.whatsapp,
       isLoading: loadingStates.whatsapp,
-      onConnect: () => handleConnect('whatsapp'),
+      onConnect: handleWhatsAppConnect,
       onDisconnect: () => handleDisconnect('whatsapp'),
       isAvailable: true
     },
@@ -284,6 +306,9 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
             ))}
           </div>
         </div>
+
+        {/* WhatsApp Connect Modal */}
+        
       </div>
     </DashboardLayout>
   );

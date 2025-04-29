@@ -30,8 +30,9 @@ export default function SourcesPage() {
   const [agent, setAgent] = useState<Agent | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showKnowledgeBaseForm, setShowKnowledgeBaseForm] = useState(false);
-  const [selectedKnowledgeBase, setSelectedKnowledgeBase] = useState<KnowledgeBase | null>(null);
+  // const [showKnowledgeBaseForm, setShowKnowledgeBaseForm] = useState(false);
+  const [showKnowledgeBaseForm, setShowKnowledgeBaseForm] = useState(true);
+  
 
   useEffect(() => {
     const fetchAgentAndKnowledgeBases = async () => {
@@ -82,17 +83,6 @@ export default function SourcesPage() {
   const handleKnowledgeBaseUploaded = async (knowledgeBaseId: string) => {
     try {
       const supabase = createClient();
-
-      // Create the relationship between agent and knowledge base
-      const { error: relationError } = await supabase
-        .from("agents_knowledge_bases")
-        .insert({
-          agent_id: agentId,
-          knowledge_base_id: knowledgeBaseId,
-          user_id: (await supabase.auth.getUser()).data.user?.id
-        });
-
-      if (relationError) throw relationError;
 
       // Refresh the data
       const { data: knowledgeBasesData, error: kbError } = await supabase
@@ -189,7 +179,7 @@ export default function SourcesPage() {
     <div className="container mx-auto py-6 space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Knowledge Bases for {agent?.name}</h1>
-        <Button 
+        {/* <Button 
           onClick={() => setShowKnowledgeBaseForm(!showKnowledgeBaseForm)}
           variant={showKnowledgeBaseForm ? "outline" : "default"}
         >
@@ -204,7 +194,7 @@ export default function SourcesPage() {
               Add Knowledge Base
             </>
           )}
-        </Button>
+        </Button> */}
       </div>
 
       <AnimatePresence>
@@ -225,7 +215,11 @@ export default function SourcesPage() {
           </motion.div>
         )}
       </AnimatePresence>
-
+<div className="flex-col">
+      <div className="flex items-center justify-between mb-4">
+        <h6 className=" font-bold">Current Knowledge Bases for {agent?.name}</h6>
+       
+      </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <AnimatePresence>
           {agent?.knowledge_bases.map((kb) => (
@@ -270,6 +264,7 @@ export default function SourcesPage() {
             </motion.div>
           ))}
         </AnimatePresence>
+      </div>
       </div>
     </div>
   );
