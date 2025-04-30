@@ -256,7 +256,7 @@ export default function ChatbotBuilder() {
                   }`}
                 >
                   <ChevronLeft className="h-4 w-4" />
-                  Back
+                  
                 </Button>
               </div>
             </div>
