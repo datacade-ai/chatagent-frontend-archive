@@ -24,7 +24,7 @@ export default function AISettingsPage() {
   const [agent, setAgent] = useState<Agent | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditing, setIsEditing] = useState(true);
   const [editedSettings, setEditedSettings] = useState({
     welcome_message: "",
     special_instructions: "",
