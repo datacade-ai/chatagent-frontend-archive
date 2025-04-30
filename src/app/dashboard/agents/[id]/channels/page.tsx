@@ -43,12 +43,12 @@ function ChannelCard({
       <div className="relative flex h-full flex-col p-6">
         {/* Header Section */}
         <div className="flex items-center justify-evenly mb-6">
-          <div className="relative h-32 w-32">
+          <div className="relative h-32 w-32 flex items-center justify-center">
             <Image
               src={logo}
               alt={`${title} logo`}
-              width={95}
-              height={95}
+              width={55}
+              height={55}
               className="object-contain"
             />
           </div>
