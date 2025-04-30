@@ -378,10 +378,28 @@ export default function AgentAnalytics({ params }: { params: { id: string } }) {
 
   return (
     <DashboardLayout>
-      <div className="w-full bg-gray-50">
-        <div className="container mx-auto px-4 py-8">
+            <div className="w-full bg-gray-50 relative min-h-screen">
+        {/* Coming Soon Overlay */}
+        <div className="fixed inset-0 left-[240px] bg-gray-50/80 backdrop-blur-md z-10 flex flex-col items-center justify-center">
+        <div className="max-w-md text-center p-8 bg-white rounded-lg shadow-lg">
+            <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 mb-4">
+              <Calendar className="h-6 w-6 text-gray-800" />
+            </div>
+            <h2 className="text-2xl font-bold mb-2">Analytics Coming Soon</h2>
+            <p className="text-gray-600 mb-6">
+              We're building powerful analytics tools to help you gain valuable insights about your agent's performance.
+            </p>
+            <div className="inline-block px-4 py-2 bg-gray-800 text-white rounded-md text-sm">
+              Check back soon for this exciting feature
+            </div>
+          </div>
+        </div>
+
+      
+
+        {/* <div className="filter blur-sm container mx-auto px-4 py-8"> */}
           {/* Header Section */}
-          <div className="mb-8 flex flex-col gap-4 border-b pb-6 md:flex-row md:items-center md:justify-between">
+          {/* <div className="mb-8 flex flex-col gap-4 border-b pb-6 md:flex-row md:items-center md:justify-between">
             <div className="space-y-1">
               <h1 className="text-3xl font-bold tracking-tight">Analytics</h1>
               <p className="text-gray-500">
@@ -405,10 +423,10 @@ export default function AgentAnalytics({ params }: { params: { id: string } }) {
                 Export Report
               </Button>
             </div>
-          </div>
+          </div> */}
 
           {/* Overview Section */}
-          <div className="mb-8">
+          {/* <div className="mb-8">
             <h2 className="mb-4 text-xl font-semibold">Overview</h2>
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
               <StatCard
@@ -442,10 +460,10 @@ export default function AgentAnalytics({ params }: { params: { id: string } }) {
                 isStatic
               />
             </div>
-          </div>
+          </div> */}
 
           {/* Charts Section */}
-          <div className="mb-8">
+          {/* <div className="mb-8">
             <h2 className="mb-4 text-xl font-semibold">Performance Metrics</h2>
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <BarChart
@@ -458,22 +476,22 @@ export default function AgentAnalytics({ params }: { params: { id: string } }) {
                 isStatic
               />
             </div>
-          </div>
+          </div> */}
 
           {/* Insights Section */}
-          <div className="mb-8">
+          {/* <div className="mb-8">
             <h2 className="mb-4 text-xl font-semibold">Insights</h2>
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <TopIntents data={analyticsData.topIntents} isStatic />
               <KnowledgeBaseUsage data={analyticsData.knowledgeBaseUsage} isStatic />
             </div>
-          </div>
+          </div> */}
 
           {/* Footer Note */}
-          <div className="mt-8 text-center text-sm text-gray-500">
+          {/* <div className="mt-8 text-center text-sm text-gray-500">
             <p>Last updated: {new Date().toLocaleString()}</p>
-          </div>
-        </div>
+          </div> */}
+        {/* </div> */}
       </div>
     </DashboardLayout>
   );

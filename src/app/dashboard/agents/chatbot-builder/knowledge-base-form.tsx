@@ -301,36 +301,75 @@ export default function KnowledgeBaseForm({
       // Store the knowledge base in Supabase
       if (knowledgeBaseId && organizationId && userId) {
         const supabase = createClient();
-        const { error: insertError } = await supabase
-          .from("knowledge_bases")
-          .insert({
-            id: knowledgeBaseId,
-            organization_id: organizationId,
-            user_id: userId,
-            name: selectedFiles.length > 0 
-              ? selectedFiles[0].name 
-              : urls.length > 0 
-                ? urls[0] 
-                : "Text Knowledge Base",
-            summary: data.summary,
-          });
+        
+        // Handle multiple documents for URL uploads
+        if (activeMethod === "website" && data.documents) {
+          // Insert all documents into knowledge_bases
+          const { error: insertError } = await supabase
+            .from("knowledge_bases")
+            .insert(
+              data.documents.map((doc: any) => ({
+                id: doc.id,
+                organization_id: organizationId,
+                user_id: userId,
+                name: doc.file_name,
+                summary: doc.message,
+              }))
+            );
 
-        if (insertError) {
-          console.error("Error storing knowledge base in database:", insertError);
-        }
+          if (insertError) {
+            console.error("Error storing knowledge bases in database:", insertError);
+          }
 
-        // Create the relationship with the agent
-        if (agentId) {
-          const { error: relationError } = await supabase
-            .from("agents_knowledge_bases")
+          // Create relationships with the agent for all documents
+          if (agentId) {
+            const { error: relationError } = await supabase
+              .from("agents_knowledge_bases")
+              .insert(
+                data.documents.map((doc: any) => ({
+                  agent_id: agentId,
+                  knowledge_base_id: doc.id,
+                  user_id: userId
+                }))
+              );
+
+            if (relationError) {
+              console.error("Error linking knowledge bases to agent:", relationError);
+            }
+          }
+        } else {
+          // Handle single document upload (file or text)
+          const { error: insertError } = await supabase
+            .from("knowledge_bases")
             .insert({
-              agent_id: agentId,
-              knowledge_base_id: knowledgeBaseId,
-              user_id: userId
+              id: knowledgeBaseId,
+              organization_id: organizationId,
+              user_id: userId,
+              name: selectedFiles.length > 0 
+                ? selectedFiles[0].name 
+                : urls.length > 0 
+                  ? urls[0] 
+                  : "Text Knowledge Base",
+              summary: data.summary,
             });
 
-          if (relationError) {
-            console.error("Error linking knowledge base to agent:", relationError);
+          if (insertError) {
+            console.error("Error storing knowledge base in database:", insertError);
+          }
+
+          // Create the relationship with the agent
+          if (agentId) {
+            const { error: relationError } = await supabase
+              .from("agents_knowledge_bases")
+              .insert({
+                agent_id: agentId,
+                knowledge_base_id: knowledgeBaseId,
+                user_id: userId
+              });
+
+            if (relationError) {
+              console.error("Error linking knowledge base to agent:", relationError);
+            }
           }
         }
       }
