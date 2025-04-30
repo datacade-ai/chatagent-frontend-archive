@@ -418,17 +418,18 @@ export default function AgentTalkPlayground({
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-zinc-400 hover:text-primary hover:bg-transparent flex items-center gap-2"
+                className="text-zinc-400 hover:text-white transition-all duration-100 hover:bg-transparent flex items-center gap-2"
               >
                 <Code className="h-4 w-4" />
-                <span className="text-xs">Export Widget</span>
+                <span className="text-xs ">Export Widget</span>
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-auto p-3" align="end">
+            <PopoverContent className="w-96 p-3" align="end">
               <div className="space-y-2">
                 <p className="text-xs text-muted-foreground">
                   Add this code to your website:
                 </p>
+                {/* <pre className="text-xs font-mono bg-zinc-950 text-zinc-100 p-2 rounded-md overflow-x-auto"> */}
                 <pre className="text-xs font-mono bg-zinc-950 text-zinc-100 p-2 rounded-md overflow-x-auto">
 {`<script 
   src="${window.location.origin}/api/chatbot/widget.js"
@@ -443,9 +444,9 @@ export default function AgentTalkPlayground({
 ></script>`}
                 </pre>
                 <Button 
-                  variant="secondary" 
+                  // variant="secondary" 
                   size="sm" 
-                  className="w-full text-xs"
+                  className="w-full text-xs bg-gray-500"
                   onClick={() => {
                     const embedCode = `<script 
   src="${window.location.origin}/api/chatbot/widget.js"
@@ -478,7 +479,8 @@ export default function AgentTalkPlayground({
       </div>
 
       {/* Chat messages */}
-      <div className="flex-1 p-4 space-y-4 overflow-y-auto bg-gradient-to-b from-zinc-50/50 to-white dark:from-zinc-900/50 dark:to-background">
+      <div style={{ scrollbarWidth: 'none' }} className="flex-1 p-4 space-y-4 scroll-smooth overflow-y-auto bg-gradient-to-b from-zinc-50/50 to-white dark:from-zinc-900/50 dark:to-background">
+      
         {isInitialLoading ? (
           <div className="h-full flex items-center justify-center">
             <div className="flex flex-col items-center gap-2">
