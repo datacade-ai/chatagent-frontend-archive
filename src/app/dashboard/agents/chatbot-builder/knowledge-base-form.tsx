@@ -811,12 +811,13 @@ export default function KnowledgeBaseForm({
                       >
                         Upload Another
                       </Button>
-                      <Button
+                      { !window.location.pathname.includes('sources') &&
+                        <Button
                         onClick={() => onKnowledgeBaseUploaded(knowledgeBaseId)}
                         className="ml-auto bg-primary hover:bg-primary/90"
                       >
                         Continue to Next Step
-                      </Button>
+                      </Button>}
                     </div>
                   </div>
                 </motion.div>

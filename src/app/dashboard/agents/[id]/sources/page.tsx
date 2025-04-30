@@ -104,7 +104,7 @@ export default function SourcesPage() {
         knowledge_bases: knowledgeBasesData.map((kb: any) => kb.knowledge_bases)
       } : null);
 
-      setShowKnowledgeBaseForm(false);
+      setShowKnowledgeBaseForm(true);
     } catch (err) {
       console.error("Error refreshing knowledge bases:", err);
       setError("Failed to refresh knowledge bases");
