@@ -166,13 +166,70 @@ export default function AgentActivity({ params }: AgentActivityProps) {
   }, [organizationId, agentId]);
 
   // Filter tickets based on active tab
-  const filteredTickets = tickets.filter((ticket) => {
-    if (activeTab === "all") return true;
-    if (activeTab === "open") return ticket.status === "AI";
-    if (activeTab === "pending") return ticket.status === "human";
-    if (activeTab === "closed") return ticket.status === "complete";
-    return true;
-  });
+  const filteredTickets = tickets
+    .filter((ticket) => {
+      if (activeTab === "all") return true;
+      if (activeTab === "open") return ticket.status === "AI";
+      if (activeTab === "pending") return ticket.status === "human";
+      if (activeTab === "closed") return ticket.status === "complete";
+      return true;
+    })
+    .sort((a, b) => {
+      const dateA = new Date(a.updated_at || a.created_at || 0);
+      const dateB = new Date(b.updated_at || b.created_at || 0);
+      return dateB.getTime() - dateA.getTime();
+    });
+
+  // Function to group conversations by date
+  const groupConversationsByDate = (conversations: Conversation[]) => {
+    const groups: { [key: string]: Conversation[] } = {};
+    
+    conversations.forEach((conversation) => {
+      const date = new Date(conversation.updated_at || conversation.created_at || 0);
+      const today = new Date();
+      const yesterday = new Date(today);
+      yesterday.setDate(yesterday.getDate() - 1);
+      
+      let groupKey: string;
+      if (date.toDateString() === today.toDateString()) {
+        groupKey = 'Today';
+      } else if (date.toDateString() === yesterday.toDateString()) {
+        groupKey = 'Yesterday';
+      } else {
+        groupKey = date.toLocaleDateString('en-US', { 
+          month: 'long', 
+          day: 'numeric',
+          year: date.getFullYear() !== today.getFullYear() ? 'numeric' : undefined
+        });
+      }
+      
+      if (!groups[groupKey]) {
+        groups[groupKey] = [];
+      }
+      groups[groupKey].push(conversation);
+    });
+    
+    return groups;
+  };
+
+  // Function to format relative time
+  const formatRelativeTime = (date: string | null) => {
+    if (!date) return 'Recently';
+    
+    const now = new Date();
+    const messageDate = new Date(date);
+    const diffInMinutes = Math.floor((now.getTime() - messageDate.getTime()) / (1000 * 60));
+    
+    if (diffInMinutes < 1) return 'Just now';
+    if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
+    if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)}h ago`;
+    return messageDate.toLocaleDateString('en-US', { 
+      month: 'short', 
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric'
+    });
+  };
 
   // Function to get priority badge based on status
   const getPriorityBadge = (status: string) => {
@@ -409,68 +466,70 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                   </div>
                 ) : (
                   <div className="divide-y divide-gray-100">
-                    {filteredTickets.map((ticket) => (
-                      <div
-                        key={ticket.id}
-                        className={`relative transition-all duration-200 ${
-                          selectedTicket?.id === ticket.id 
-                            ? 'bg-gray-50' 
-                            : 'hover:bg-gray-50'
-                        }`}
-                        onClick={() => handleTicketClick(ticket)}
-                      >
-                        <div className="p-4 cursor-pointer">
-                          <div className="flex items-start space-x-4">
-                            <div className="relative">
-                              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center flex-shrink-0 shadow-sm">
-                                <span className="text-gray-600 text-lg">👤</span>
-                              </div>
-                              {ticket.status === 'AI' && (
-                                <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white"></div>
-                              )}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center justify-between mb-1">
-                                <h3 className="text-sm font-semibold text-gray-900 truncate">
-                                  User #{ticket.id.substring(0, 8)}
-                                </h3>
-                                <span className="text-xs text-gray-500 flex items-center">
-                                  {ticket.updated_at
-                                    ? new Date(ticket.updated_at).toLocaleString([], {
-                                        hour: 'numeric',
-                                        minute: 'numeric',
-                                      })
-                                    : 'Recently'}
-                                </span>
-                              </div>
-                              <p className="text-sm text-gray-600 truncate">
-                                {ticket.last_message || 'No message content available'}
-                              </p>
-                              <div className="flex items-center mt-2 space-x-2">
-                                {ticket.status === 'AI' && (
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleTakeOver(ticket.id, e);
-                                    }}
-                                    className="inline-flex items-center px-2.5 py-1.5 text-xs font-medium text-white bg-black rounded-full hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-black transition-colors duration-200"
-                                  >
-                                    Take Over
-                                  </button>
-                                )}
-                                <span className={`inline-flex items-center px-2.5 py-1 text-xs rounded-full ${
-                                  ticket.status === 'AI' 
-                                    ? 'bg-green-100 text-green-800'
-                                    : ticket.status === 'human'
-                                    ? 'bg-blue-100 text-blue-800'
-                                    : 'bg-gray-100 text-gray-800'
-                                }`}>
-                                  {ticket.status}
-                                </span>
+                    {Object.entries(groupConversationsByDate(filteredTickets)).map(([date, conversations]) => (
+                      <div key={date}>
+                        <div className="sticky top-0 bg-white px-4 py-2 border-b border-gray-100">
+                          <h3 className="text-xs font-medium text-gray-500">{date}</h3>
+                        </div>
+                        {conversations.map((ticket) => (
+                          <div
+                            key={ticket.id}
+                            className={`relative transition-all duration-200 ${
+                              selectedTicket?.id === ticket.id 
+                                ? 'bg-gray-50' 
+                                : 'hover:bg-gray-50'
+                            }`}
+                            onClick={() => handleTicketClick(ticket)}
+                          >
+                            <div className="p-4 cursor-pointer">
+                              <div className="flex items-start space-x-4">
+                                <div className="relative">
+                                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center flex-shrink-0 shadow-sm">
+                                    <span className="text-gray-600 text-lg">👤</span>
+                                  </div>
+                                  {ticket.status === 'AI' && (
+                                    <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white"></div>
+                                  )}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center justify-between mb-1">
+                                    <h3 className="text-sm font-semibold text-gray-900 truncate">
+                                      User #{ticket.id.substring(0, 8)}
+                                    </h3>
+                                    <span className="text-xs text-gray-500 flex items-center">
+                                      {formatRelativeTime(ticket.updated_at)}
+                                    </span>
+                                  </div>
+                                  <p className="text-sm text-gray-600 truncate">
+                                    {ticket.last_message || 'No message content available'}
+                                  </p>
+                                  <div className="flex items-center mt-2 space-x-2">
+                                    {ticket.status === 'AI' && (
+                                      <button
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleTakeOver(ticket.id, e);
+                                        }}
+                                        className="inline-flex items-center px-2.5 py-1.5 text-xs font-medium text-white bg-black rounded-full hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-black transition-colors duration-200"
+                                      >
+                                        Take Over
+                                      </button>
+                                    )}
+                                    <span className={`inline-flex items-center px-2.5 py-1 text-xs rounded-full ${
+                                      ticket.status === 'AI' 
+                                        ? 'bg-green-100 text-green-800'
+                                        : ticket.status === 'human'
+                                        ? 'bg-blue-100 text-blue-800'
+                                        : 'bg-gray-100 text-gray-800'
+                                    }`}>
+                                      {ticket.status}
+                                    </span>
+                                  </div>
+                                </div>
                               </div>
                             </div>
                           </div>
-                        </div>
+                        ))}
                       </div>
                     ))}
                   </div>
