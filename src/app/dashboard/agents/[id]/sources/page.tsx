@@ -131,6 +131,20 @@ export default function SourcesPage() {
 
       if (kbError) throw kbError;
 
+      // Call the delete API endpoint
+      const response = await fetch(`/api/knowledge-base/delete`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ id: knowledgeBaseId }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to delete knowledge base');
+      }
+
       // Refresh the data
       const { data: knowledgeBasesData, error: refreshError } = await supabase
         .from("agents_knowledge_bases")
