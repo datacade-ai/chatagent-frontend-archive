@@ -431,7 +431,7 @@ export default function KnowledgeBaseForm({
           const combined = [...prev, ...data.urls].filter((url, index, self) => 
             self.indexOf(url) === index
           );
-          return combined.slice(0, 10); // Keep max 10 URLs
+          return combined.slice(0, 5); // Keep max 5 URLs
         });
       } else {
         setParseError("No URLs found in sitemap or robots.txt");
@@ -641,7 +641,7 @@ export default function KnowledgeBaseForm({
                       {urls.length > 0 && (
                         <motion.div className="space-y-2">
                           <div className="flex items-center justify-between text-sm text-muted-foreground">
-                            <span>Found URLs ({urls.length}/10)</span>
+                            <span>Found URLs ({urls.length}/5)</span>
                             {urls.length > 0 && (
                               <Button
                                 variant="ghost"
