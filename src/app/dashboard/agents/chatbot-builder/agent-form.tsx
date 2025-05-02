@@ -13,9 +13,7 @@ import { Check, ChevronDown, ChevronUp, AlertCircle } from "lucide-react";
 
 interface FormErrors {
   name?: string;
-  welcomeMessage?: string;
   mainPrompt?: string;
-  specialInstructions?: string;
   knowledgeBase?: string;
 }
 
@@ -29,9 +27,7 @@ interface AgentFormProps {
     agent: {
       id: string;
       name: string;
-      welcomeMessage: string;
       mainPrompt: string;
-      specialInstructions: string;
       knowledgeBaseId: string;
     } | null;
   } | null;
@@ -45,9 +41,7 @@ export default function AgentForm({
   onStateChange 
 }: AgentFormProps) {
   const [name, setName] = useState(savedState?.agent?.name || "");
-  const [welcomeMessage, setWelcomeMessage] = useState(savedState?.agent?.welcomeMessage || "Hello! I'm your AI assistant. How can I help you today?");
   const [mainPrompt, setMainPrompt] = useState(savedState?.agent?.mainPrompt || "You are a helpful customer support agent for our e-commerce store...");
-  const [specialInstructions, setSpecialInstructions] = useState(savedState?.agent?.specialInstructions || "Always maintain a friendly tone. Refer users to human support for order issues...");
   const [selectedKnowledgeBase, setSelectedKnowledgeBase] = useState<string>(savedState?.agent?.knowledgeBaseId || initialKnowledgeBaseId || "");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
@@ -107,20 +101,12 @@ export default function AgentForm({
       isValid = false;
     }
 
-    if (!welcomeMessage.trim()) {
-      newErrors.welcomeMessage = "Welcome message is required";
-      isValid = false;
-    }
 
     if (!mainPrompt.trim()) {
       newErrors.mainPrompt = "Main prompt is required";
       isValid = false;
     }
 
-    if (!specialInstructions.trim()) {
-      newErrors.specialInstructions = "Special instructions are required";
-      isValid = false;
-    }
 
     setErrors(newErrors);
     return isValid;
@@ -151,9 +137,7 @@ export default function AgentForm({
         .insert({
           user_id: user.id,
           name: name,
-          welcome_message: welcomeMessage,
           main_prompt: mainPrompt,
-          special_instructions: specialInstructions,
           // organization_id: organizationId,
         })
         .select()
@@ -169,9 +153,7 @@ export default function AgentForm({
         agent: {
           id: insertedAgent.id,
           name,
-          welcomeMessage,
           mainPrompt,
-          specialInstructions,
           knowledgeBaseId: selectedKnowledgeBase
         }
       };
@@ -191,9 +173,7 @@ export default function AgentForm({
 
   const clearForm = () => {
     setName("");
-    setWelcomeMessage("Hello! I'm your AI assistant. How can I help you today?");
     setMainPrompt("You are a helpful customer support agent for our e-commerce store...");
-    setSpecialInstructions("Always maintain a friendly tone. Refer users to human support for order issues...");
     setErrors({});
     setErrorMessage("");
     onStateChange(null);
@@ -245,26 +225,6 @@ export default function AgentForm({
                 </div>
 
                 <div>
-                  <Label htmlFor="welcomeMessage" className="text-base font-medium">
-                    Welcome Message
-                  </Label>
-                  <Textarea
-                    id="welcomeMessage"
-                    value={welcomeMessage}
-                    onChange={(e) => setWelcomeMessage(e.target.value)}
-                    placeholder="Hello! I'm your AI assistant. How can I help you today?"
-                    className={`mt-2 ${errors.welcomeMessage ? "border-red-500" : ""}`}
-                    rows={3}
-                  />
-                  {errors.welcomeMessage && (
-                    <p className="text-red-500 text-sm mt-1">{errors.welcomeMessage}</p>
-                  )}
-                  <p className="text-sm text-muted-foreground mt-1">
-                    This is the first message users will see when they start a conversation.
-                  </p>
-                </div>
-
-                <div>
                   <Label htmlFor="mainPrompt" className="text-base font-medium">
                     Main Prompt
                   </Label>
@@ -284,26 +244,10 @@ export default function AgentForm({
                   </p>
                 </div>
 
-                <div>
-                  <Label htmlFor="specialInstructions" className="text-base font-medium">
-                    Special Instructions
-                  </Label>
-                  <Textarea
-                    id="specialInstructions"
-                    value={specialInstructions}
-                    onChange={(e) => setSpecialInstructions(e.target.value)}
-                    placeholder="Always maintain a friendly tone. Refer users to human support for order issues..."
-                    className={`mt-2 ${errors.specialInstructions ? "border-red-500" : ""}`}
-                    rows={4}
-                  />
-                  {errors.specialInstructions && (
-                    <p className="text-red-500 text-sm mt-1">{errors.specialInstructions}</p>
-                  )}
                   <p className="text-sm text-muted-foreground mt-1">
                     Additional instructions to guide your agent's behavior in specific situations.
                   </p>
                 </div>
-              </div>
 
               <div className="flex justify-end">
                 <Button type="submit" disabled={isSubmitting}>
@@ -362,16 +306,8 @@ export default function AgentForm({
                           <p className="text-sm text-muted-foreground">{savedState.agent.name}</p>
                         </div>
                         <div className="bg-muted/10 p-3 rounded">
-                          <p className="text-sm font-medium">Welcome Message</p>
-                          <p className="text-sm text-muted-foreground">{savedState.agent.welcomeMessage}</p>
-                        </div>
-                        <div className="bg-muted/10 p-3 rounded">
                           <p className="text-sm font-medium">Main Prompt</p>
                           <p className="text-sm text-muted-foreground">{savedState.agent.mainPrompt}</p>
-                        </div>
-                        <div className="bg-muted/10 p-3 rounded">
-                          <p className="text-sm font-medium">Special Instructions</p>
-                          <p className="text-sm text-muted-foreground">{savedState.agent.specialInstructions}</p>
                         </div>
                       </div>
                     </div>

@@ -13,8 +13,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 interface Agent {
   id: string;
   name: string;
-  welcome_message: string;
-  special_instructions: string;
   main_prompt: string;
 }
 
@@ -26,8 +24,6 @@ export default function AISettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(true);
   const [editedSettings, setEditedSettings] = useState({
-    welcome_message: "",
-    special_instructions: "",
     main_prompt: ""
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -48,8 +44,6 @@ export default function AISettingsPage() {
 
         setAgent(agentData);
         setEditedSettings({
-          welcome_message: agentData.welcome_message || "",
-          special_instructions: agentData.special_instructions || "",
           main_prompt: agentData.main_prompt || ""
         });
       } catch (err) {
@@ -71,8 +65,6 @@ export default function AISettingsPage() {
       const { error: updateError } = await supabase
         .from("agents")
         .update({
-          welcome_message: editedSettings.welcome_message,
-          special_instructions: editedSettings.special_instructions,
           main_prompt: editedSettings.main_prompt
         })
         .eq("id", agentId);
@@ -124,8 +116,6 @@ export default function AISettingsPage() {
               onClick={() => {
                 setIsEditing(false);
                 setEditedSettings({
-                  welcome_message: agent?.welcome_message || "",
-                  special_instructions: agent?.special_instructions || "",
                   main_prompt: agent?.main_prompt || ""
                 });
               }}
@@ -165,45 +155,7 @@ export default function AISettingsPage() {
         >
           {isEditing ? (
             <>
-              <Card className="mb-6">
-                <CardHeader>
-                  <CardTitle>Welcome Message</CardTitle>
-                  <CardDescription>
-                    The initial message shown to users when they start a conversation
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Textarea
-                    value={editedSettings.welcome_message}
-                    onChange={(e) => setEditedSettings(prev => ({
-                      ...prev,
-                      welcome_message: e.target.value
-                    }))}
-                    placeholder="Hello! I'm your AI assistant. How can I help you today?"
-                    className="min-h-[100px] resize-none"
-                  />
-                </CardContent>
-              </Card>
 
-              <Card className="mb-6">
-                <CardHeader>
-                  <CardTitle>Special Instructions</CardTitle>
-                  <CardDescription>
-                    Specific guidelines for how the agent should behave
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Textarea
-                    value={editedSettings.special_instructions}
-                    onChange={(e) => setEditedSettings(prev => ({
-                      ...prev,
-                      special_instructions: e.target.value
-                    }))}
-                    placeholder="Always maintain a friendly tone. Refer users to human support for order issues..."
-                    className="min-h-[150px] resize-none"
-                  />
-                </CardContent>
-              </Card>
 
               <Card className="mb-6">
                 <CardHeader>
@@ -227,37 +179,6 @@ export default function AISettingsPage() {
             </>
           ) : (
             <>
-              <Card className="mb-6">
-                <CardHeader>
-                  <CardTitle>Welcome Message</CardTitle>
-                  <CardDescription>
-                    The initial message shown to users when they start a conversation
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="bg-muted/10 p-4 rounded-lg">
-                    <p className="text-sm whitespace-pre-wrap">
-                      {agent?.welcome_message || "No welcome message set"}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="mb-6">
-                <CardHeader>
-                  <CardTitle>Special Instructions</CardTitle>
-                  <CardDescription>
-                    Specific guidelines for how the agent should behave
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="bg-muted/10 p-4 rounded-lg">
-                    <p className="text-sm whitespace-pre-wrap">
-                      {agent?.special_instructions || "No special instructions set"}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
 
               <Card className="mb-6">
                 <CardHeader>
