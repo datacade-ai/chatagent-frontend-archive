@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-
+import { redirect } from "next/navigation";
 type Agent = Tables<"agents"> & {
   name: string;
 };
@@ -31,7 +31,7 @@ export default function AgentDetailsPage({ params }: { params: { id: string } })
 
         if (!user) {
           setIsLoading(false);
-          return;
+          return redirect("/sign-in");
         }
 
         // Fetch agent details
