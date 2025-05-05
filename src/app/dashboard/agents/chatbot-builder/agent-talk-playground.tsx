@@ -2,10 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { Card } from "@/components/ui/card";
 import { MessageSquare, Send, RefreshCw, Trash2, Loader2, Code, Copy } from "lucide-react";
 import { createClient } from "../../../../../supabase/client";
 import { format } from "date-fns";
@@ -19,11 +16,8 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
-import type { Components } from 'react-markdown';
 import { marked } from 'marked';
 import MarkdownIt from 'markdown-it';
-import Markdown from 'markdown-to-jsx';
-import type { DetailedHTMLProps, HTMLAttributes } from 'react';
 
 interface Message {
   content: string;
@@ -60,29 +54,6 @@ const md = new MarkdownIt({
   }
 });
 
-// Add custom styles for markdown
-const markdownStyles = {
-  wrapper: "prose prose-sm dark:prose-invert max-w-none",
-  paragraph: "text-sm leading-relaxed mb-4",
-  heading: "font-semibold mb-4",
-  h1: "text-2xl",
-  h2: "text-xl",
-  h3: "text-lg",
-  h4: "text-base",
-  h5: "text-sm",
-  h6: "text-xs",
-  list: "list-disc pl-6 mb-4",
-  listItem: "mb-2",
-  blockquote: "border-l-4 border-primary/20 pl-4 py-2 my-4 bg-primary/5 rounded-r-lg",
-  code: "bg-muted px-1.5 py-0.5 rounded text-sm font-mono",
-  link: "text-primary hover:underline",
-  table: "w-full border-collapse mb-4",
-  th: "border border-border p-2 bg-muted font-semibold",
-  td: "border border-border p-2",
-  hr: "my-4 border-border",
-  image: "rounded-lg max-w-full h-auto",
-};
-
 // Define type for code component props
 interface CodeComponentProps {
   node?: any;
@@ -91,36 +62,6 @@ interface CodeComponentProps {
   children?: React.ReactNode;
 }
 
-// Add this component for code block rendering
-const CodeBlock = ({ language, value }: { language: string; value: string }) => {
-  return (
-    <div className="relative group">
-      <div className="absolute right-2 top-2 opacity-0 group-hover:opacity-100 transition-opacity">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-6 w-6 p-0"
-          onClick={() => navigator.clipboard.writeText(value)}
-        >
-          <Copy className="h-4 w-4" />
-        </Button>
-      </div>
-      <SyntaxHighlighter
-        language={language}
-        style={vscDarkPlus}
-        customStyle={{
-          margin: 0,
-          borderRadius: '0.5rem',
-          padding: '1rem',
-          fontSize: '0.875rem',
-          lineHeight: '1.5',
-        }}
-      >
-        {value}
-      </SyntaxHighlighter>
-    </div>
-  );
-};
 
 // Define types for markdown components
 type MarkdownComponentProps = {
