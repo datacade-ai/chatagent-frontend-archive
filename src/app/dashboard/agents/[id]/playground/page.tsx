@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "../../../../../../supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -153,18 +152,11 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
           </div>
         </div>
 
-        {/* <Card>
-          <CardHeader>
-            <CardTitle>Chat Interface</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0"> */}
             <AgentTalkPlayground
               agentId={agent.id}
               knowledgeBaseId={knowledgeBases[0]?.id}
               organizationId={userData?.organization_id}
             />
-          {/* </CardContent>
-        </Card> */}
       </div>
     </div>
   );
