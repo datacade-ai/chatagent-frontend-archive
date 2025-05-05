@@ -1,18 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Ticket } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createClient } from "../../../../../../supabase/client";
-import { Tables } from "@/types/supabase";
 import ChatView from "@/components/ChatView";
 import { SubscriptionCheck } from "@/components/subscription-check";
 import DashboardLayout from "@/components/dashboard-layout";
@@ -21,12 +10,13 @@ import { RealtimeChannel } from "@supabase/supabase-js";
 type Conversation = {
   id: string;
   thread_id: string;
-  status: "AI" | "human" | "complete";
+  status: "AI" | "human";
   organization_id: string;
   agent_id: string;
   last_message: string;
   created_at: string | null;
   updated_at: string | null;
+  is_resolved: boolean;
 };
 
 interface AgentActivityProps {
@@ -138,9 +128,15 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                 setTickets((prev) => [payload.new as Conversation, ...prev]);
               }
             } else if (payload.eventType === "UPDATE") {
+              // Handle both status and is_resolved updates
               setTickets((prev) =>
                 prev.map((ticket) =>
-                  ticket.id === payload.new.id ? payload.new as Conversation : ticket
+                  ticket.id === payload.new.id ? {
+                    ...ticket,
+                    ...payload.new,
+                    // If is_resolved is true, we don't need to show the status
+                    status: payload.new.is_resolved ? "complete" : payload.new.status
+                  } as Conversation : ticket
                 )
               );
             } else if (payload.eventType === "DELETE") {
@@ -171,7 +167,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
       if (activeTab === "all") return true;
       if (activeTab === "open") return ticket.status === "AI";
       if (activeTab === "pending") return ticket.status === "human";
-      if (activeTab === "closed") return ticket.status === "complete";
+      if (activeTab === "closed") return ticket.is_resolved;
       return true;
     })
     .sort((a, b) => {
@@ -232,10 +228,10 @@ export default function AgentActivity({ params }: AgentActivityProps) {
   };
 
   // Function to get priority badge based on status
-  const getPriorityBadge = (status: string) => {
+  const getPriorityBadge = (status: string, isResolved: boolean) => {
+    if (isResolved) return "Resolved";
     if (status === "AI") return "High";
     if (status === "human") return "Medium";
-    if (status === "complete") return "Low";
     return "Medium";
   };
 
@@ -408,7 +404,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                     {ticket.last_message || 'No message content available'}
                                   </p>
                                   <div className="flex items-center mt-2 space-x-2">
-                                    {ticket.status === 'AI' && (
+                                    {ticket.status === 'AI' && !ticket.is_resolved && (
                                       <button
                                         onClick={(e) => {
                                           e.stopPropagation();
@@ -420,13 +416,15 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                       </button>
                                     )}
                                     <span className={`inline-flex items-center px-2.5 py-1 text-xs rounded-full ${
-                                      ticket.status === 'AI' 
+                                      ticket.is_resolved
+                                        ? 'bg-purple-100 text-purple-800'
+                                        : ticket.status === 'AI' 
                                         ? 'bg-green-100 text-green-800'
                                         : ticket.status === 'human'
                                         ? 'bg-blue-100 text-blue-800'
                                         : 'bg-gray-100 text-gray-800'
                                     }`}>
-                                      {ticket.status}
+                                      {ticket.is_resolved ? 'Resolved' : ticket.status}
                                     </span>
                                   </div>
                                 </div>
