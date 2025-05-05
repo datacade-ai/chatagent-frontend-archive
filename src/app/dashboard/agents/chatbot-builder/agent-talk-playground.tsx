@@ -2,10 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { Card } from "@/components/ui/card";
 import { MessageSquare, Send, RefreshCw, Trash2, Loader2, Code, Copy } from "lucide-react";
 import { createClient } from "../../../../../supabase/client";
 import { format } from "date-fns";
@@ -19,11 +16,6 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
-import type { Components } from 'react-markdown';
-import { marked } from 'marked';
-import MarkdownIt from 'markdown-it';
-import Markdown from 'markdown-to-jsx';
-import type { DetailedHTMLProps, HTMLAttributes } from 'react';
 
 interface Message {
   content: string;
@@ -41,48 +33,6 @@ interface AgentTalkPlaygroundProps {
   organizationId?: string;
 }
 
-// Configure marked options
-marked.setOptions({
-  gfm: true,
-  breaks: true
-});
-
-// Initialize markdown-it
-const md = new MarkdownIt({
-  html: true,
-  linkify: true,
-  typographer: true,
-  highlight: (str, lang) => {
-    if (lang) {
-      return `<pre class="language-${lang}"><code>${str}</code></pre>`;
-    }
-    return `<pre><code>${str}</code></pre>`;
-  }
-});
-
-// Add custom styles for markdown
-const markdownStyles = {
-  wrapper: "prose prose-sm dark:prose-invert max-w-none",
-  paragraph: "text-sm leading-relaxed mb-4",
-  heading: "font-semibold mb-4",
-  h1: "text-2xl",
-  h2: "text-xl",
-  h3: "text-lg",
-  h4: "text-base",
-  h5: "text-sm",
-  h6: "text-xs",
-  list: "list-disc pl-6 mb-4",
-  listItem: "mb-2",
-  blockquote: "border-l-4 border-primary/20 pl-4 py-2 my-4 bg-primary/5 rounded-r-lg",
-  code: "bg-muted px-1.5 py-0.5 rounded text-sm font-mono",
-  link: "text-primary hover:underline",
-  table: "w-full border-collapse mb-4",
-  th: "border border-border p-2 bg-muted font-semibold",
-  td: "border border-border p-2",
-  hr: "my-4 border-border",
-  image: "rounded-lg max-w-full h-auto",
-};
-
 // Define type for code component props
 interface CodeComponentProps {
   node?: any;
@@ -91,36 +41,6 @@ interface CodeComponentProps {
   children?: React.ReactNode;
 }
 
-// Add this component for code block rendering
-const CodeBlock = ({ language, value }: { language: string; value: string }) => {
-  return (
-    <div className="relative group">
-      <div className="absolute right-2 top-2 opacity-0 group-hover:opacity-100 transition-opacity">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-6 w-6 p-0"
-          onClick={() => navigator.clipboard.writeText(value)}
-        >
-          <Copy className="h-4 w-4" />
-        </Button>
-      </div>
-      <SyntaxHighlighter
-        language={language}
-        style={vscDarkPlus}
-        customStyle={{
-          margin: 0,
-          borderRadius: '0.5rem',
-          padding: '1rem',
-          fontSize: '0.875rem',
-          lineHeight: '1.5',
-        }}
-      >
-        {value}
-      </SyntaxHighlighter>
-    </div>
-  );
-};
 
 // Define types for markdown components
 type MarkdownComponentProps = {
@@ -538,121 +458,113 @@ export default function AgentTalkPlayground({
                     {message.role === "user" ? (
                       message.content
                     ) : (
-                      <div className="prose prose-sm dark:prose-invert max-w-none">
+                      <div className="prose prose-sm dark:prose-invert max-w-none prose-headings:text-primary prose-a:text-primary prose-strong:text-primary/90 prose-code:text-primary prose-pre:bg-zinc-950 prose-pre:border prose-pre:border-border prose-pre:rounded-lg prose-pre:p-0 prose-blockquote:border-l-primary prose-blockquote:bg-muted/50 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg prose-table:border prose-table:border-border prose-th:bg-muted prose-th:border-border prose-td:border-border prose-p:my-2 prose-headings:my-3 prose-ul:my-2 prose-ol:my-2 prose-blockquote:my-3 prose-pre:my-3 prose-table:my-3">
                         <ReactMarkdown
                           remarkPlugins={[remarkGfm]}
                           components={{
-                            h1: ({ children, ...props }: MarkdownComponentProps) => (
-                              <h1 className="text-2xl font-bold mb-4 mt-6 text-primary" {...props}>{children}</h1>
-                            ),
-                            h2: ({ children, ...props }: MarkdownComponentProps) => (
-                              <h2 className="text-xl font-bold mb-3 mt-5 text-primary/90" {...props}>{children}</h2>
-                            ),
-                            h3: ({ children, ...props }: MarkdownComponentProps) => (
-                              <h3 className="text-lg font-bold mb-3 mt-4 text-primary/80" {...props}>{children}</h3>
-                            ),
-                            h4: ({ children, ...props }: MarkdownComponentProps) => (
-                              <h4 className="text-base font-bold mb-2 mt-4" {...props}>{children}</h4>
-                            ),
-                            h5: ({ children, ...props }: MarkdownComponentProps) => (
-                              <h5 className="text-sm font-bold mb-2 mt-3" {...props}>{children}</h5>
-                            ),
-                            h6: ({ children, ...props }: MarkdownComponentProps) => (
-                              <h6 className="text-xs font-bold mb-2 mt-3" {...props}>{children}</h6>
-                            ),
-                            p: ({ children, ...props }: MarkdownComponentProps) => (
-                              <p className="text-sm leading-relaxed mb-4" {...props}>{children}</p>
-                            ),
-                            ul: ({ children, ...props }: MarkdownComponentProps) => (
-                              <ul className="list-disc pl-6 mb-4 space-y-2" {...props}>{children}</ul>
-                            ),
-                            ol: ({ children, ...props }: MarkdownComponentProps) => (
-                              <ol className="list-decimal pl-6 mb-4 space-y-2" {...props}>{children}</ol>
-                            ),
-                            li: ({ children, ...props }: MarkdownComponentProps) => (
-                              <li className="mb-1" {...props}>{children}</li>
-                            ),
-                            blockquote: ({ children, ...props }: MarkdownComponentProps) => (
-                              <div className="pl-4 border-l-4 border-primary/20 my-4">
-                                <blockquote className="text-sm italic text-muted-foreground" {...props}>
-                                  {children}
-                                </blockquote>
-                              </div>
-                            ),
-                            code: ({ node, inline, className, children, ...props }: CodeComponentProps) => {
+                            code({ node, inline, className, children, ...props }) {
                               const match = /language-(\w+)/.exec(className || '');
-                              // Special handling for markdown code blocks
-                              if (!inline && match && match[1] === 'markdown') {
-                                return (
-                                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                    {String(children).replace(/\n$/, '')}
-                                  </ReactMarkdown>
-                                );
-                              }
-                              // Regular code block handling
-                              if (!inline && match) {
-                                return (
-                                  <div className="relative my-4 rounded-lg overflow-hidden bg-zinc-950">
-                                    <div className="absolute right-2 top-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-6 w-6 p-0 hover:bg-zinc-700"
-                                        onClick={() => navigator.clipboard.writeText(String(children))}
-                                      >
-                                        <Copy className="h-3 w-3" />
-                                      </Button>
-                                    </div>
-                                    <SyntaxHighlighter
-                                      language={match[1]}
-                                      style={vscDarkPlus}
-                                      customStyle={{
-                                        margin: 0,
-                                        padding: '1rem',
-                                        fontSize: '0.875rem',
-                                        lineHeight: '1.5',
-                                        background: 'transparent'
-                                      }}
+                              return !inline && match ? (
+                                <div className="relative group">
+                                  <div className="absolute right-2 top-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-6 w-6 p-0 hover:bg-zinc-700"
+                                      onClick={() => navigator.clipboard.writeText(String(children))}
                                     >
-                                      {String(children).replace(/\n$/, '')}
-                                    </SyntaxHighlighter>
+                                      <Copy className="h-3 w-3" />
+                                    </Button>
                                   </div>
-                                );
-                              }
-                              // Inline code handling
-                              return (
-                                <code className="bg-muted px-1.5 py-0.5 rounded text-sm font-mono" {...props}>
+                                  <SyntaxHighlighter
+                                    language={match[1]}
+                                    style={vscDarkPlus}
+                                    PreTag="div"
+                                    customStyle={{
+                                      margin: 0,
+                                      padding: '1rem',
+                                      fontSize: '0.875rem',
+                                      lineHeight: '1.5',
+                                      background: '#C9C9C9'
+                                    }}
+                                  >
+                                    {String(children).trim()}
+                                  </SyntaxHighlighter>
+                                </div>
+                              ) : (
+                                <code className="bg-[#C9C9C9] text-zinc-900 px-1.5 py-0.5 rounded text-sm font-mono" {...props}>
                                   {children}
                                 </code>
                               );
                             },
-                            a: ({ children, href, ...props }: MarkdownComponentProps & { href?: string }) => (
-                              <a href={href} className="text-primary hover:underline" target="_blank" rel="noopener noreferrer" {...props}>{children}</a>
-                            ),
-                            table: ({ children, ...props }: MarkdownComponentProps) => (
-                              <div className="overflow-x-auto">
-                                <table className="w-full border-collapse mb-4" {...props}>{children}</table>
+                            table: ({ children, ...props }) => (
+                              <div className="overflow-x-auto my-2">
+                                <table className="w-full border-collapse" {...props}>{children}</table>
                               </div>
                             ),
-                            th: ({ children, ...props }: MarkdownComponentProps) => (
-                              <th className="border border-border p-2 bg-muted font-semibold" {...props}>{children}</th>
+                            th: ({ children, ...props }) => (
+                              <th className="border p-2 font-semibold text-left" {...props}>{children}</th>
                             ),
-                            td: ({ children, ...props }: MarkdownComponentProps) => (
-                              <td className="border border-border p-2" {...props}>{children}</td>
+                            td: ({ children, ...props }) => (
+                              <td className="border p-2" {...props}>{children}</td>
                             ),
-                            hr: () => <hr className="my-4 border-border" />,
-                            img: ({ src, alt, ...props }: MarkdownComponentProps & { src?: string, alt?: string }) => (
-                              <img src={src} alt={alt} className="rounded-lg max-w-full h-auto" {...props} />
+                            blockquote: ({ children, ...props }) => (
+                              <blockquote className="border-l-4 border-primary/20 pl-4 my-2" {...props}>
+                                {children}
+                              </blockquote>
                             ),
-                            strong: ({ children, ...props }: MarkdownComponentProps) => (
-                              <strong className="font-bold" {...props}>{children}</strong>
+                            a: ({ href, children, ...props }) => (
+                              <a 
+                                href={href} 
+                                className="text-primary hover:underline" 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                {...props}
+                              >
+                                {children}
+                              </a>
                             ),
-                            em: ({ children, ...props }: MarkdownComponentProps) => (
-                              <em className="italic" {...props}>{children}</em>
+                            img: ({ src, alt, ...props }) => (
+                              <img 
+                                src={src} 
+                                alt={alt} 
+                                className="rounded-lg max-w-full h-auto my-2" 
+                                {...props} 
+                              />
                             ),
+                            ul: ({ children, ...props }) => (
+                              <ul className="list-disc pl-6 space-y-1 my-2" {...props}>{children}</ul>
+                            ),
+                            ol: ({ children, ...props }) => (
+                              <ol className="list-decimal pl-6 space-y-1 my-2" {...props}>{children}</ol>
+                            ),
+                            li: ({ children, ...props }) => (
+                              <li className="mb-0.5" {...props}>{children}</li>
+                            ),
+                            p: ({ children, ...props }) => (
+                              <p className="my-2 leading-relaxed" {...props}>{children}</p>
+                            ),
+                            h1: ({ children, ...props }) => (
+                              <h1 className="text-2xl font-bold mb-2 mt-3 text-primary" {...props}>{children}</h1>
+                            ),
+                            h2: ({ children, ...props }) => (
+                              <h2 className="text-xl font-bold mb-2 mt-3 text-primary/90" {...props}>{children}</h2>
+                            ),
+                            h3: ({ children, ...props }) => (
+                              <h3 className="text-lg font-bold mb-2 mt-3 text-primary/80" {...props}>{children}</h3>
+                            ),
+                            h4: ({ children, ...props }) => (
+                              <h4 className="text-base font-bold mb-2 mt-3" {...props}>{children}</h4>
+                            ),
+                            h5: ({ children, ...props }) => (
+                              <h5 className="text-sm font-bold mb-2 mt-3" {...props}>{children}</h5>
+                            ),
+                            h6: ({ children, ...props }) => (
+                              <h6 className="text-xs font-bold mb-2 mt-3" {...props}>{children}</h6>
+                            )
                           }}
                         >
-                          {message.content.replace(/```markdown\n([\s\S]*?)```/g, '$1')}
+                          {message.content.trim()}
                         </ReactMarkdown>
                       </div>
                     )}
