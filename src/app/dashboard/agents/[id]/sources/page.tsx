@@ -219,11 +219,30 @@ export default function SourcesPage() {
   const [agent, setAgent] = useState<Agent | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // const [showKnowledgeBaseForm, setShowKnowledgeBaseForm] = useState(false);
   const [showKnowledgeBaseForm, setShowKnowledgeBaseForm] = useState(true);
   const [currentKnowledgeBases, setCurrentKnowledgeBases] = useState<KnowledgeBase[]>([]);
   const [deletingKnowledgeBaseId, setDeletingKnowledgeBaseId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("all");
   
+  // Function to map between form input types and tab values
+  const mapInputMethodToTab = (method: string) => {
+    switch(method) {
+      case "files": return "files";
+      case "text": return "text";
+      case "website": return "url";
+      default: return "all";
+    }
+  };
+  
+  // Function to map tab values to form input types
+  const mapTabToInputMethod = (tab: string) => {
+    switch(tab) {
+      case "files": return "files";
+      case "text": return "text";
+      case "url": return "website";
+      default: return "files";
+    }
+  };
 
   useEffect(() => {
     const fetchAgentAndKnowledgeBases = async () => {
@@ -374,6 +393,14 @@ export default function SourcesPage() {
     }
   };
 
+  // Add this handler for when the form input method changes
+  const handleInputMethodChange = (method: string) => {
+    // Only change tab if not "all"
+    if (method !== "all") {
+      setActiveTab(mapInputMethodToTab(method));
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-[calc(100vh-4rem)]">
@@ -396,12 +423,9 @@ export default function SourcesPage() {
     <div className="container mx-auto py-6 space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Knowledge Bases for {agent?.name}</h1>
-       
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Show sources card if there are knowledge bases */}
-        {/* Knowledge base form takes remaining space */}
         <div className={`${agent?.knowledge_bases && agent.knowledge_bases.length > 0 ? 'md:col-span-2' : 'md:col-span-3'}`}>
           <AnimatePresence>
             {showKnowledgeBaseForm && (
@@ -417,6 +441,8 @@ export default function SourcesPage() {
                   onStateChange={() => {}}
                   isSourcesPage={true}
                   agentId={agentId}
+                  activeInputMethod={mapTabToInputMethod(activeTab)}
+                  onInputMethodChange={handleInputMethodChange}
                 />
               </motion.div>
             )}
@@ -432,13 +458,17 @@ export default function SourcesPage() {
           <h6 className="font-bold">Current Knowledge Bases for {agent?.name}</h6>
         </div>
         
-        <Tabs defaultValue="all" className="w-full">
-          <TabsList className="mb-4">
+        <Tabs 
+          value={activeTab} 
+          onValueChange={setActiveTab} 
+          className="w-full"
+        >
+          {/* <TabsList className="mb-4">
             <TabsTrigger value="all">All</TabsTrigger>
             <TabsTrigger value="files">Files</TabsTrigger>
             <TabsTrigger value="text">Text</TabsTrigger>
             <TabsTrigger value="url">URL</TabsTrigger>
-          </TabsList>
+          </TabsList> */}
           
           <TabsContent value="all" className="mt-0">
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

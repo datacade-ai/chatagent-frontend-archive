@@ -230,8 +230,10 @@ export default function AgentAnalytics({ params }: { params: { id: string } }) {
   const [timeRange, setTimeRange] = useState("7d");
   const [analyticsData, setAnalyticsData] = useState<AnalyticsData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [agentConversations, setAgentConversations] = useState<number>(0);
   const { toast } = useToast();
   const agentId = params.id;
+  console.log(agentId);
 
   useEffect(() => {
     async function fetchAnalyticsData() {
@@ -258,6 +260,8 @@ export default function AgentAnalytics({ params }: { params: { id: string } }) {
         if (userError || !userData) {
           throw new Error("Failed to fetch user data");
         }
+
+      
 
         // Calculate date range based on selected time range
         const now = new Date();
@@ -296,6 +300,8 @@ export default function AgentAnalytics({ params }: { params: { id: string } }) {
 
         if (conversationsError) throw conversationsError;
 
+        console.log(conversations);
+
         // Calculate metrics
         const totalConversations = conversations.length;
         const totalMessages = conversations.reduce((acc, conv) => 
@@ -328,6 +334,9 @@ export default function AgentAnalytics({ params }: { params: { id: string } }) {
           { intent: 'Technical Support', count: 25 } // Static value
         ];
 
+        const {data: agentConversations, error: agentConversationsError} = await supabase.from('conversations').select('*').eq('agent_id', agentId);
+        console.log('agentConversations', agentConversations);
+        setAgentConversations(agentConversations?.length || 0);
         // Calculate knowledge base usage
         const { data: knowledgeBases, error: kbError } = await supabase
           .from('knowledge_bases')
@@ -381,117 +390,11 @@ export default function AgentAnalytics({ params }: { params: { id: string } }) {
             <div className="w-full bg-gray-50 relative min-h-screen">
         {/* Coming Soon Overlay */}
         <div className="fixed inset-0 left-[240px] bg-gray-50/80 backdrop-blur-md z-10 flex flex-col items-center justify-center">
-        <div className="max-w-md text-center p-8 bg-white rounded-lg shadow-lg">
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 mb-4">
-              <Calendar className="h-6 w-6 text-gray-800" />
-            </div>
-            <h2 className="text-2xl font-bold mb-2">Analytics Coming Soon</h2>
-            <p className="text-gray-600 mb-6">
-              We're building powerful analytics tools to help you gain valuable insights about your agent's performance.
-            </p>
-            <div className="inline-block px-4 py-2 bg-gray-800 text-white rounded-md text-sm">
-              Check back soon for this exciting feature
-            </div>
-          </div>
+        <div className="text-center">
+          <h1 className="text-2xl font-bold">AGENT CONVERSATIONS: {agentConversations}</h1>
+          <p className="text-gray-500"></p>
         </div>
-
-      
-
-        {/* <div className="filter blur-sm container mx-auto px-4 py-8"> */}
-          {/* Header Section */}
-          {/* <div className="mb-8 flex flex-col gap-4 border-b pb-6 md:flex-row md:items-center md:justify-between">
-            <div className="space-y-1">
-              <h1 className="text-3xl font-bold tracking-tight">Analytics</h1>
-              <p className="text-gray-500">
-                Monitor your agent's performance and user interactions
-              </p>
-            </div>
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <Select value={timeRange} onValueChange={setTimeRange}>
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="Select time range" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="24h">Last 24 hours</SelectItem>
-                  <SelectItem value="7d">Last 7 days</SelectItem>
-                  <SelectItem value="30d">Last 30 days</SelectItem>
-                  <SelectItem value="90d">Last 90 days</SelectItem>
-                </SelectContent>
-              </Select>
-              <Button variant="outline" className="border-gray-200 hover:bg-gray-50">
-                <Calendar className="mr-2 h-4 w-4 text-gray-500" />
-                Export Report
-              </Button>
-            </div>
-          </div> */}
-
-          {/* Overview Section */}
-          {/* <div className="mb-8">
-            <h2 className="mb-4 text-xl font-semibold">Overview</h2>
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              <StatCard
-                title="Total Conversations"
-                value={analyticsData.totalConversations}
-                icon={MessageSquare}
-                trend="up"
-                trendValue="12% from last week"
-              />
-              <StatCard
-                title="Total Messages"
-                value={analyticsData.totalMessages}
-                icon={MessageSquare}
-                trend="up"
-                trendValue="8% from last week"
-              />
-              <StatCard
-                title="Avg. Response Time"
-                value={`${analyticsData.averageResponseTime}s`}
-                icon={Clock}
-                trend="down"
-                trendValue="15% faster"
-                isStatic
-              />
-              <StatCard
-                title="Satisfaction Rate"
-                value={`${analyticsData.satisfactionRate}%`}
-                icon={MessageSquare}
-                trend="up"
-                trendValue="5% from last week"
-                isStatic
-              />
-            </div>
-          </div> */}
-
-          {/* Charts Section */}
-          {/* <div className="mb-8">
-            <h2 className="mb-4 text-xl font-semibold">Performance Metrics</h2>
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <BarChart
-                data={analyticsData.conversationsByDay}
-                title="Conversations by Day"
-              />
-              <PieChart
-                data={analyticsData.channelDistribution}
-                title="Channel Distribution"
-                isStatic
-              />
-            </div>
-          </div> */}
-
-          {/* Insights Section */}
-          {/* <div className="mb-8">
-            <h2 className="mb-4 text-xl font-semibold">Insights</h2>
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <TopIntents data={analyticsData.topIntents} isStatic />
-              <KnowledgeBaseUsage data={analyticsData.knowledgeBaseUsage} isStatic />
-            </div>
-          </div> */}
-
-          {/* Footer Note */}
-          {/* <div className="mt-8 text-center text-sm text-gray-500">
-            <p>Last updated: {new Date().toLocaleString()}</p>
-          </div> */}
-        {/* </div> */}
+        </div>
       </div>
     </DashboardLayout>
   );

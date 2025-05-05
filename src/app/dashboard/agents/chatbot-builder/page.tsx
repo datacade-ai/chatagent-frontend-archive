@@ -32,7 +32,7 @@ import ChatWidgetEmbedCode from "@/components/chat-widget-embed-code";
 import { createClient } from "../../../../../supabase/client";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
-
+import DashboardNavbar from "@/components/dashboard-navbar";
 type BuilderStep = "agent" | "knowledge" | "playground" | "integrations";
 
 export default function ChatbotBuilder() {
@@ -130,9 +130,13 @@ export default function ChatbotBuilder() {
 
   return (
     <SubscriptionCheck bypassCheck={true}>
+      <DashboardNavbar />
       <DashboardLayout>
-        <div className="w-full">
-          <div className="container mx-auto px-4 py-8 flex flex-col gap-8">
+        {/* <div className="w-full"> */}
+        <div className="flex-1 overflow-auto">
+      <div className="max-w-5xl mx-auto space-y-6 p-6">
+        <div className="flex items-center justify-between">
+          <div className="container mx-auto flex flex-col gap-8">
             {/* Header Section */}
             <header className="flex flex-col gap-4">
               <h1 className="text-3xl font-bold">Chatbot Builder</h1>
@@ -259,6 +263,8 @@ export default function ChatbotBuilder() {
               </div>
             </div>
           </div>
+        </div>
+        </div>
         </div>
       </DashboardLayout>
     </SubscriptionCheck>
