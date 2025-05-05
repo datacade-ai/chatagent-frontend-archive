@@ -56,9 +56,7 @@ export default function ChatbotBuilder() {
     agent: {
       id: string;
       name: string;
-      welcomeMessage: string;
       mainPrompt: string;
-      specialInstructions: string;
       knowledgeBaseId: string;
     } | null;
   } | null>(null);
