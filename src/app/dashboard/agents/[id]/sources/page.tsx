@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { createClient } from "../../../../../../supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Plus, Trash2, AlertCircle, AlignLeft, FileText, Globe } from "lucide-react";
+import { Loader2, Plus, Trash2, AlertCircle, AlignLeft, FileText, Globe, FileArchive, FileSpreadsheet, FileCode, File } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import KnowledgeBaseForm from "../../chatbot-builder/knowledge-base-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -126,6 +126,93 @@ const SourcesCard = ({ knowledgeBases }: { knowledgeBases: KnowledgeBase[] }) =>
   );
 };
 
+// Add this function to get the appropriate file icon based on extension
+const getFileIcon = (fileName: string) => {
+  const extension = fileName.split('.').pop()?.toLowerCase() || '';
+  
+  switch(extension) {
+    case 'pdf':
+      return <FileText className="h-5 w-5 text-red-500" />;
+    case 'docx':
+    case 'doc':
+      return <FileText className="h-5 w-5 text-blue-500" />;
+    case 'xlsx':
+    case 'xls':
+    case 'csv':
+      return <FileSpreadsheet className="h-5 w-5 text-green-500" />;
+    case 'zip':
+    case 'rar':
+      return <FileArchive className="h-5 w-5 text-yellow-500" />;
+    case 'js':
+    case 'ts':
+    case 'html':
+    case 'css':
+      return <FileCode className="h-5 w-5 text-purple-500" />;
+    case 'txt':
+    case 'md':
+      return <AlignLeft className="h-5 w-5 text-gray-500" />;
+    default:
+      if (fileName === 'Text Knowledge Base') {
+        return <AlignLeft className="h-5 w-5 text-indigo-500" />;
+      } else if (fileName.startsWith('http') || fileName.includes('https://example.invalid') || fileName.includes('://')) {
+        return <Globe className="h-5 w-5 text-sky-500" />;
+      }
+      return <File className="h-5 w-5 text-gray-500" />;
+  }
+};
+
+// Now, update the card component across all tabs
+const KnowledgeBaseCard = ({ kb, onRemove, deletingId }: { kb: KnowledgeBase, onRemove: (id: string) => void, deletingId: string | null }) => {
+  const isDeleting = deletingId === kb.id;
+  
+  return (
+    <motion.div
+      key={kb.id}
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.95 }}
+    >
+      <Card className="overflow-hidden hover:shadow-md transition-shadow duration-300 border-gray-200">
+        <div className="p-5 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            {getFileIcon(kb.name)}
+            <div>
+              <h3 className="font-medium text-base truncate max-w-[180px]">
+                {kb.name}
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Created: {new Date(kb.created_at).toLocaleDateString()}
+              </p>
+            </div>
+          </div>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => onRemove(kb.id)}
+                  className="h-8 w-8 rounded-full hover:bg-red-50 hover:text-red-500 transition-colors"
+                  disabled={isDeleting}
+                >
+                  {isDeleting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-4 w-4" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>{isDeleting ? "Deleting..." : "Remove knowledge base"}</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
+      </Card>
+    </motion.div>
+  );
+};
+
 export default function SourcesPage() {
   const params = useParams();
   const agentId = params.id as string;
@@ -135,6 +222,7 @@ export default function SourcesPage() {
   // const [showKnowledgeBaseForm, setShowKnowledgeBaseForm] = useState(false);
   const [showKnowledgeBaseForm, setShowKnowledgeBaseForm] = useState(true);
   const [currentKnowledgeBases, setCurrentKnowledgeBases] = useState<KnowledgeBase[]>([]);
+  const [deletingKnowledgeBaseId, setDeletingKnowledgeBaseId] = useState<string | null>(null);
   
 
   useEffect(() => {
@@ -219,7 +307,11 @@ export default function SourcesPage() {
 
   const handleRemoveKnowledgeBase = async (knowledgeBaseId: string) => {
     try {
+      // Set the ID of the knowledge base being deleted
+      setDeletingKnowledgeBaseId(knowledgeBaseId);
+      
       const supabase = createClient();
+      console.log('knowledgeBaseId for remove', knowledgeBaseId);
 
       // First remove the relationship from agents_knowledge_bases table
       const { error: relationError } = await supabase
@@ -260,7 +352,7 @@ export default function SourcesPage() {
             id,
             name,
             summary,
-            created_at,
+            created_at
           )
         `)
         .eq("agent_id", agentId);
@@ -271,9 +363,14 @@ export default function SourcesPage() {
         ...prev,
         knowledge_bases: knowledgeBasesData.map((kb: any) => kb.knowledge_bases)
       } : null);
+
+      // After everything is done, reset the deleting state
+      setDeletingKnowledgeBaseId(null);
     } catch (err) {
       console.error("Error removing knowledge base:", err);
       setError("Failed to remove knowledge base");
+      // Make sure to reset the deleting state on error too
+      setDeletingKnowledgeBaseId(null);
     }
   };
 
@@ -347,45 +444,12 @@ export default function SourcesPage() {
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               <AnimatePresence>
                 {agent?.knowledge_bases.map((kb) => (
-                  <motion.div
-                    key={kb.id}
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                  >
-                    <Card>
-                      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">
-                          {kb.name}
-                        </CardTitle>
-                        <TooltipProvider>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleRemoveKnowledgeBase(kb.id)}
-                                className="h-8 w-8 p-0"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p>Remove knowledge base</p>
-                            </TooltipContent>
-                          </Tooltip>
-                        </TooltipProvider>
-                      </CardHeader>
-                      <CardContent>
-                        <p className="text-xs text-muted-foreground line-clamp-3">
-                          {kb.summary}
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-2">
-                          Created: {new Date(kb.created_at).toLocaleDateString()}
-                        </p>
-                      </CardContent>
-                    </Card>
-                  </motion.div>
+                  <KnowledgeBaseCard 
+                    key={kb.id} 
+                    kb={kb} 
+                    onRemove={handleRemoveKnowledgeBase}
+                    deletingId={deletingKnowledgeBaseId}
+                  />
                 ))}
               </AnimatePresence>
             </div>
@@ -400,45 +464,12 @@ export default function SourcesPage() {
                     return extension && ['pdf', 'docx', 'doc', 'xlsx', 'xls', 'csv', 'txt', 'md'].includes(extension);
                   })
                   .map((kb) => (
-                    <motion.div
-                      key={kb.id}
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.95 }}
-                    >
-                      <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                          <CardTitle className="text-sm font-medium">
-                            {kb.name}
-                          </CardTitle>
-                          <TooltipProvider>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => handleRemoveKnowledgeBase(kb.id)}
-                                  className="h-8 w-8 p-0"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                <p>Remove knowledge base</p>
-                              </TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
-                        </CardHeader>
-                        <CardContent>
-                          <p className="text-xs text-muted-foreground line-clamp-3">
-                            {kb.summary}
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-2">
-                            Created: {new Date(kb.created_at).toLocaleDateString()}
-                          </p>
-                        </CardContent>
-                      </Card>
-                    </motion.div>
+                    <KnowledgeBaseCard 
+                      key={kb.id} 
+                      kb={kb} 
+                      onRemove={handleRemoveKnowledgeBase}
+                      deletingId={deletingKnowledgeBaseId}
+                    />
                   ))}
               </AnimatePresence>
             </div>
@@ -450,45 +481,12 @@ export default function SourcesPage() {
                 {agent?.knowledge_bases
                   .filter(kb => kb.name === 'Text Knowledge Base')
                   .map((kb) => (
-                    <motion.div
-                      key={kb.id}
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.95 }}
-                    >
-                      <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                          <CardTitle className="text-sm font-medium">
-                            {kb.name}
-                          </CardTitle>
-                          <TooltipProvider>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => handleRemoveKnowledgeBase(kb.id)}
-                                  className="h-8 w-8 p-0"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                <p>Remove knowledge base</p>
-                              </TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
-                        </CardHeader>
-                        <CardContent>
-                          <p className="text-xs text-muted-foreground line-clamp-3">
-                            {kb.summary}
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-2">
-                            Created: {new Date(kb.created_at).toLocaleDateString()}
-                          </p>
-                        </CardContent>
-                      </Card>
-                    </motion.div>
+                    <KnowledgeBaseCard 
+                      key={kb.id} 
+                      kb={kb} 
+                      onRemove={handleRemoveKnowledgeBase}
+                      deletingId={deletingKnowledgeBaseId}
+                    />
                   ))}
               </AnimatePresence>
             </div>
@@ -500,45 +498,12 @@ export default function SourcesPage() {
                 {agent?.knowledge_bases
                   .filter(kb => kb.name.startsWith('http') || kb.name.includes('https://example.invalid') || kb.name.includes('://'))
                   .map((kb) => (
-                    <motion.div
-                      key={kb.id}
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.95 }}
-                    >
-                      <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                          <CardTitle className="text-sm font-medium">
-                            {kb.name}
-                          </CardTitle>
-                          <TooltipProvider>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => handleRemoveKnowledgeBase(kb.id)}
-                                  className="h-8 w-8 p-0"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                <p>Remove knowledge base</p>
-                              </TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
-                        </CardHeader>
-                        <CardContent>
-                          <p className="text-xs text-muted-foreground line-clamp-3">
-                            {kb.summary}
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-2">
-                            Created: {new Date(kb.created_at).toLocaleDateString()}
-                          </p>
-                        </CardContent>
-                      </Card>
-                    </motion.div>
+                    <KnowledgeBaseCard 
+                      key={kb.id} 
+                      kb={kb} 
+                      onRemove={handleRemoveKnowledgeBase}
+                      deletingId={deletingKnowledgeBaseId}
+                    />
                   ))}
               </AnimatePresence>
             </div>

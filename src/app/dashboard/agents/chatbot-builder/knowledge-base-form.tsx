@@ -444,6 +444,9 @@ export default function KnowledgeBaseForm({
     }
   };
 
+  
+
+
   return (
     <div className="space-y-6">
       {isLoading ? (
@@ -736,9 +739,13 @@ export default function KnowledgeBaseForm({
                   animate={{ opacity: 1, y: 0 }}
                   className="mt-8"
                 >
-                  <div className="bg-card border rounded-lg overflow-hidden shadow-sm">
+                  {/* <div className="bg-card border rounded-lg overflow-hidden shadow-sm "> */}
+                  <div className={`${!isSourcesPage ? 'bg-card border rounded-lg overflow-hidden shadow-sm' : 'bg-card border rounded-lg overflow-hidden shadow-sm w-[620px]'}`}>
+                    
                     <div className="bg-primary/5 border-b px-6 py-4">
+                    h
                       <div className="flex items-center justify-between">
+                        a
                         <div className="flex items-center gap-3">
                           <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
                             <Check className="h-5 w-5 text-primary" />
