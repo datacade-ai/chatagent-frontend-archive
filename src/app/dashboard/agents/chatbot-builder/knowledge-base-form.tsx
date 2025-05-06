@@ -7,7 +7,6 @@ import { createClient } from "../../../../../supabase/client";
 import { FileText, Globe, Loader2, X, Upload, Check, ChevronDown, ChevronUp, AlertCircle, Search } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { valueFromJSON } from "@polar-sh/sdk/dist/commonjs/models/components/filterclause";
 import { motion, AnimatePresence } from "framer-motion";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -757,16 +756,16 @@ export default function KnowledgeBaseForm({
                   <div className={`${!isSourcesPage ? 'bg-card border rounded-lg overflow-hidden shadow-sm' : 'bg-card border rounded-lg overflow-hidden shadow-sm w-[620px]'}`}>
                     
                     <div className="bg-primary/5 border-b px-6 py-4">
-                    h
+                    
                       <div className="flex items-center justify-between">
-                        a
+                        
                         <div className="flex items-center gap-3">
                           <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
                             <Check className="h-5 w-5 text-primary" />
                           </div>
                           <div>
                             <h3 className="font-medium">Knowledge Base Created</h3>
-                            <p className="text-sm text-muted-foreground">ID: {knowledgeBaseId}</p>
+                           
                           </div>
                         </div>
                         <Button

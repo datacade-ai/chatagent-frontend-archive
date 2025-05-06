@@ -6,7 +6,6 @@ import {
   Card
 } from "@/components/ui/card";
 import { CheckCircle2, AlertCircle } from "lucide-react";
-// import { createClient } from "../../../../../../supabase/client";
 import { createClient } from "../../../../../../supabase/client";
 import { useToast } from "@/components/ui/use-toast";
 import Image from "next/image";

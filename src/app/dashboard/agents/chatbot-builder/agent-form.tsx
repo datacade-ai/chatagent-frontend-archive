@@ -5,9 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "../../../../../supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
 import { Tables } from "@/types/supabase";
-import { Database } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, ChevronDown, ChevronUp, AlertCircle } from "lucide-react";
 
