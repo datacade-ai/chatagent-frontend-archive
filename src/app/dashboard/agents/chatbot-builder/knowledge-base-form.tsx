@@ -877,22 +877,23 @@ export default function KnowledgeBaseForm({
                   animate={{ opacity: 1, y: 0 }}
                   className="bg-card border rounded-lg overflow-hidden shadow-sm h-fit"
                 >
-                  <div className="bg-primary/5 border-b px-6 py-4">
+                  {/* <div className="bg-primary/5 border-b px-6 py-4"> */}
+                  <div className=" px-6 pt-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
+                        {/* <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
                           {currentKnowledgeBaseData && currentKnowledgeBaseData.length > 0 ? (
                             <Check className="h-5 w-5 text-primary" />
                           ) : (
                             <AlertCircle className="h-5 w-5 text-muted-foreground" />
                           )}
-                        </div>
+                        </div> */}
                         <div>
-                          <h3 className="font-medium">
+                          <p className="text-sm font-bold">
                             {currentKnowledgeBaseData && currentKnowledgeBaseData.length > 0 
-                              ? "Sources" 
+                              ? "SOURCES" 
                               : "No Sources Uploaded"}
-                          </h3>
+                          </p>
                         </div>
                       </div>
                     </div>
