@@ -31,6 +31,7 @@ interface Agent {
 const SourcesCard = ({ knowledgeBases }: { knowledgeBases: KnowledgeBase[] }) => {
   // Group sources by file type
   const groupedSources: Record<string, KnowledgeBase[]> = {};
+
   
   knowledgeBases.forEach(kb => {
     let fileType = 'Document';
@@ -85,7 +86,7 @@ const SourcesCard = ({ knowledgeBases }: { knowledgeBases: KnowledgeBase[] }) =>
       <CardHeader>
         <CardTitle className="text-lg uppercase">SOURCES</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 max-h-[300px] overflow-y-auto">
         {/* List of sources grouped by type */}
         {Object.entries(groupedSources).map(([type, sources]) => (
           <div key={type} className="space-y-2">
@@ -116,12 +117,14 @@ const SourcesCard = ({ knowledgeBases }: { knowledgeBases: KnowledgeBase[] }) =>
         )}
       </CardContent>
       
-      {/* Optional button for retraining - add if needed */}
-      {/* <div className="p-4 pt-0">
-        <Button className="w-full" variant="default">
-          Retrain agent
-        </Button>
-      </div> */}
+      {/* Add the upload/retrain button */}
+      {knowledgeBases.length > 0 && (
+        <div className="p-4 pt-0">
+          <Button className="w-full" variant="default">
+            Upload new sources
+          </Button>
+        </div>
+      )}
     </Card>
   );
 };
@@ -425,8 +428,9 @@ export default function SourcesPage() {
         <h1 className="text-2xl font-bold">Knowledge Bases for {agent?.name}</h1>
       </div>
 
+      {/* Update the grid to use 2 columns and fix col spans */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className={`${agent?.knowledge_bases && agent.knowledge_bases.length > 0 ? 'md:col-span-2' : 'md:col-span-3'}`}>
+        <div className="md:col-span-2">
           <AnimatePresence>
             {showKnowledgeBaseForm && (
               <motion.div
@@ -448,9 +452,8 @@ export default function SourcesPage() {
             )}
           </AnimatePresence>
         </div>
-        {agent?.knowledge_bases && agent.knowledge_bases.length > 0 && (
-          <SourcesCard knowledgeBases={agent.knowledge_bases} />
-        )}
+        
+        <SourcesCard knowledgeBases={agent?.knowledge_bases || []} />
       </div>
 
       <div className="flex-col">
