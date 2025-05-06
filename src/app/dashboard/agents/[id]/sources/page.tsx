@@ -12,6 +12,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useRouter } from "next/navigation";
+import { FileIcon, defaultStyles } from 'react-file-icon';
 
 interface KnowledgeBase {
   id: string;
@@ -28,40 +29,60 @@ interface Agent {
   knowledge_bases: KnowledgeBase[];
 }
 
-
 // Add this function to get the appropriate file icon based on extension
 const getFileIcon = (fileName: string) => {
   const extension = fileName.split('.').pop()?.toLowerCase() || '';
   
-  switch(extension) {
-    case 'pdf':
-      return <FileText className="h-5 w-5 text-red-500" />;
-    case 'docx':
-    case 'doc':
-      return <FileText className="h-5 w-5 text-blue-500" />;
-    case 'xlsx':
-    case 'xls':
-    case 'csv':
-      return <FileSpreadsheet className="h-5 w-5 text-green-500" />;
-    case 'zip':
-    case 'rar':
-      return <FileArchive className="h-5 w-5 text-yellow-500" />;
-    case 'js':
-    case 'ts':
-    case 'html':
-    case 'css':
-      return <FileCode className="h-5 w-5 text-purple-500" />;
-    case 'txt':
-    case 'md':
-      return <AlignLeft className="h-5 w-5 text-gray-500" />;
-    default:
-      if (fileName === 'Text Knowledge Base') {
-        return <AlignLeft className="h-5 w-5 text-indigo-500" />;
-      } else if (fileName.startsWith('http') || fileName.includes('https://example.invalid') || fileName.includes('://')) {
-        return <Globe className="h-5 w-5 text-sky-500" />;
-      }
-      return <File className="h-5 w-5 text-gray-500" />;
+  // Return the appropriate file icon based on extension
+  return (
+    <div className="h-6 w-6">
+      <FileIcon 
+        extension={extension} 
+        {...defaultStyles[extension as keyof typeof defaultStyles]} 
+      />      
+    </div>
+  );
+};
+
+// Add this function somewhere before your component
+const formatRelativeTime = (dateString: string): string => {
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffTime = Math.abs(now.getTime() - date.getTime());
+  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+  
+  // Check if it's today
+  if (date.toDateString() === now.toDateString()) {
+    return 'Today';
   }
+  
+  // Check if it's yesterday
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) {
+    return 'Yesterday';
+  }
+  
+  // Less than a week
+  if (diffDays < 7) {
+    return `${diffDays} day${diffDays !== 1 ? 's' : ''} ago`;
+  }
+  
+  // Less than a month
+  if (diffDays < 30) {
+    const diffWeeks = Math.floor(diffDays / 7);
+    return `${diffWeeks} week${diffWeeks !== 1 ? 's' : ''} ago`;
+  }
+  
+  // Less than a year
+  if (diffDays < 365) {
+    const diffMonths = Math.floor(diffDays / 30);
+    return `${diffMonths} month${diffMonths !== 1 ? 's' : ''} ago`;
+  }
+  
+  // More than a year
+  const diffYears = Math.floor(diffDays / 365);
+  return `${diffYears} year${diffYears !== 1 ? 's' : ''} ago`;
 };
 
 // Now, update the card component across all tabs
@@ -75,16 +96,17 @@ const KnowledgeBaseCard = ({ kb, onRemove, deletingId }: { kb: KnowledgeBase, on
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.95 }}
     >
-      <Card className="overflow-hidden hover:shadow-md transition-shadow duration-300 border-gray-200">
+      <Card className="overflow-hidden shadow-none hover:shadow-md transition-shadow duration-300 border-gray-200">
         <div className="p-5 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            {getFileIcon(kb.name)}
+          <div className="flex justify-center items-center gap-3">
+            {getFileIcon(kb.name)} 
+            
             <div>
               <h3 className="font-medium text-base truncate max-w-[180px]">
                 {kb.name}
               </h3>
               <p className="text-xs text-muted-foreground">
-                Created: {new Date(kb.created_at).toLocaleDateString()}
+                Created: {formatRelativeTime(kb.created_at)}
               </p>
             </div>
           </div>
@@ -330,7 +352,7 @@ export default function SourcesPage() {
   return (
     <div className="container mx-auto py-6 space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Knowledge Bases for {agent?.name}</h1>
+        <h1 className="text-2xl font-bold">Knowledge Bases </h1>
       </div>
 
       {/* Update the grid to use 2 columns and fix col spans */}
@@ -364,7 +386,7 @@ export default function SourcesPage() {
 
       <div className="flex-col">
         <div className="flex items-center justify-between mb-4">
-          <h6 className="font-bold">Current Knowledge Bases for {agent?.name}</h6>
+          <h6 className="font-bold">Current Knowledge Bases for <span className="text-primary">{agent?.name}</span></h6>
         </div>
         
         <Tabs 
