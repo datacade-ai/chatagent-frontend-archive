@@ -1,13 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
-// import { agentData } from "@/data/mockData";
-import Header from "@/components/dashboard-navbar";
 import MetricCard from "@/components/analytics/MetricCard";
 import AgentPerformanceChart from "@/components/analytics/AgentPerformanceChart";
-// import ConversationStats from "@/components/analytics/ConversationStats";
 import HandoffRatioChart from "@/components/analytics/HandoffRatioChart";
 import MessageVolumeChart from "@/components/analytics/MessageVolumeChart";
-// import DataTable from "@/components/analytics/DataTable";
 import { createClient } from "../../../../../../supabase/client";
 
 import { 
