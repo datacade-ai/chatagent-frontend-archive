@@ -11,6 +11,7 @@ import KnowledgeBaseForm from "../../chatbot-builder/knowledge-base-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { useRouter } from "next/navigation";
 
 interface KnowledgeBase {
   id: string;
@@ -27,107 +28,6 @@ interface Agent {
   knowledge_bases: KnowledgeBase[];
 }
 
-// Updated SourcesCard Component
-const SourcesCard = ({ knowledgeBases }: { knowledgeBases: KnowledgeBase[] }) => {
-  // Group sources by file type
-  const groupedSources: Record<string, KnowledgeBase[]> = {};
-
-  
-  knowledgeBases.forEach(kb => {
-    let fileType = 'Document';
-    
-    // Check if it's Text Knowledge Base
-    if (kb.name === 'Text Knowledge Base') {
-      fileType = 'Text';
-    } 
-    // Check if it's a URL
-    else if (kb.name.startsWith('http') || kb.name.includes('https://example.invalid') || kb.name.includes('://')) {
-      fileType = 'Website';
-    } 
-    // Otherwise, determine by file extension
-    else {
-      const extension = kb.name.split('.').pop()?.toLowerCase() || '';
-      
-      if (['pdf'].includes(extension)) fileType = 'PDF';
-      if (['docx', 'doc'].includes(extension)) fileType = 'Word';
-      if (['xlsx', 'xls', 'csv'].includes(extension)) fileType = 'Spreadsheet';
-      if (['txt', 'md'].includes(extension)) fileType = 'Text';
-    }
-    
-    if (!groupedSources[fileType]) {
-      groupedSources[fileType] = [];
-    }
-    
-    groupedSources[fileType].push(kb);
-  });
-  
-  // Get appropriate icon for file type
-  const getIconForType = (type: string) => {
-    switch (type) {
-      case 'Website':
-        return <Globe className="h-5 w-5 mr-2" />;
-      case 'PDF':
-        return <FileText className="h-5 w-5 mr-2" />;
-      case 'Word':
-        return <FileText className="h-5 w-5 mr-2" />;
-      case 'Spreadsheet':
-        return <FileText className="h-5 w-5 mr-2" />;
-      case 'Document':
-        return <FileText className="h-5 w-5 mr-2" />;
-      case 'Text':
-        return <AlignLeft className="h-5 w-5 mr-2" />;
-      default:
-        return <FileText className="h-5 w-5 mr-2" />;
-    }
-  };
-
-  return (
-    <Card className="w-full">
-      <CardHeader>
-        <CardTitle className="text-lg uppercase">SOURCES</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4 max-h-[300px] overflow-y-auto">
-        {/* List of sources grouped by type */}
-        {Object.entries(groupedSources).map(([type, sources]) => (
-          <div key={type} className="space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center">
-                {getIconForType(type)}
-                <span>{type}</span>
-              </div>
-              <span>{sources.length} {sources.length === 1 ? 'file' : 'files'}</span>
-            </div>
-            
-            {/* List actual files under each type */}
-            {/* <div className="ml-7 space-y-0">
-              {sources.map(source => (
-                <div key={source.id} className="text-sm text-muted-foreground truncate">
-                  {source.name}
-                </div>
-              ))}
-            </div> */}
-          </div>
-        ))}
-        
-        {/* If there are no sources, show a message */}
-        {Object.keys(groupedSources).length === 0 && (
-          <div className="text-center text-muted-foreground py-4">
-            No sources added yet
-          </div>
-        )}
-      </CardContent>
-      
-      {/* Add the upload/retrain button */}
-      {knowledgeBases.length > 0 && (
-        <div className="p-4 pt-0">
-          <Button className="w-full" variant="default">
-            Upload new sources
-          </Button>
-        </div>
-      )}
-    </Card>
-  );
-};
 
 // Add this function to get the appropriate file icon based on extension
 const getFileIcon = (fileName: string) => {
@@ -226,7 +126,9 @@ export default function SourcesPage() {
   const [currentKnowledgeBases, setCurrentKnowledgeBases] = useState<KnowledgeBase[]>([]);
   const [deletingKnowledgeBaseId, setDeletingKnowledgeBaseId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("all");
-  
+  const [dataDeleted, setDataDeleted] = useState(false);
+  const [dataUploaded, setDataUploaded] = useState(false);
+  const router = useRouter();
   // Function to map between form input types and tab values
   const mapInputMethodToTab = (method: string) => {
     switch(method) {
@@ -295,7 +197,7 @@ export default function SourcesPage() {
     };
 
     fetchAgentAndKnowledgeBases();
-  }, [agentId]);
+  }, [agentId, dataDeleted, dataUploaded]);
 
   const handleKnowledgeBaseUploaded = async (knowledgeBaseId: string) => {
     try {
@@ -321,6 +223,7 @@ export default function SourcesPage() {
         knowledge_bases: knowledgeBasesData.map((kb: any) => kb.knowledge_bases)
       } : null);
       setShowKnowledgeBaseForm(true);
+      setDataUploaded(!dataUploaded);
     } catch (err) {
       console.error("Error refreshing knowledge bases:", err);
       setError("Failed to refresh knowledge bases");
@@ -388,6 +291,8 @@ export default function SourcesPage() {
 
       // After everything is done, reset the deleting state
       setDeletingKnowledgeBaseId(null);
+      setDataDeleted(!dataDeleted);
+
     } catch (err) {
       console.error("Error removing knowledge base:", err);
       setError("Failed to remove knowledge base");
@@ -429,8 +334,8 @@ export default function SourcesPage() {
       </div>
 
       {/* Update the grid to use 2 columns and fix col spans */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="md:col-span-2">
+      <div className="w-full">
+        <div className="w-full">
           <AnimatePresence>
             {showKnowledgeBaseForm && (
               <motion.div
@@ -447,13 +352,14 @@ export default function SourcesPage() {
                   agentId={agentId}
                   activeInputMethod={mapTabToInputMethod(activeTab)}
                   onInputMethodChange={handleInputMethodChange}
+                  currentKnowledgeBaseData={currentKnowledgeBases}
                 />
               </motion.div>
             )}
           </AnimatePresence>
         </div>
         
-        <SourcesCard knowledgeBases={agent?.knowledge_bases || []} />
+      
       </div>
 
       <div className="flex-col">
