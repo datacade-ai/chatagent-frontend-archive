@@ -25,6 +25,8 @@ interface KnowledgeBaseFormProps {
   onStateChange: (state: KnowledgeBaseFormProps['savedState']) => void;
   isSourcesPage?: boolean;
   agentId?: string;
+  activeInputMethod?: InputMethod;
+  onInputMethodChange?: (method: string) => void;
 }
 
 export default function KnowledgeBaseForm({
@@ -33,8 +35,10 @@ export default function KnowledgeBaseForm({
   onStateChange,
   isSourcesPage = false,
   agentId = "",
+  activeInputMethod,
+  onInputMethodChange,
 }: KnowledgeBaseFormProps) {
-  const [activeMethod, setActiveMethod] = useState<InputMethod>("files");
+  const [activeMethod, setActiveMethod] = useState<InputMethod>(activeInputMethod || "files");
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
@@ -106,6 +110,12 @@ export default function KnowledgeBaseForm({
       });
     }
   }, [uploadSuccess, uploadSummary, knowledgeBaseId, uploadedContent, uploadStats]);
+
+  useEffect(() => {
+    if (activeInputMethod && activeInputMethod !== activeMethod) {
+      setActiveMethod(activeInputMethod);
+    }
+  }, [activeInputMethod]);
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -444,6 +454,13 @@ export default function KnowledgeBaseForm({
     }
   };
 
+  const handleMethodChange = (method: InputMethod) => {
+    setActiveMethod(method);
+    if (onInputMethodChange) {
+      onInputMethodChange(method);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {isLoading ? (
@@ -495,7 +512,7 @@ export default function KnowledgeBaseForm({
                           : "text-muted-foreground hover:bg-muted border border-transparent",
                         !showUploadForm && "opacity-75 cursor-not-allowed"
                       )}
-                      onClick={() => showUploadForm && setActiveMethod(item.type)}
+                      onClick={() => showUploadForm && handleMethodChange(item.type)}
                     >
                       <div className="flex items-center gap-3">
                         <item.icon className="h-4 w-4" />
@@ -736,9 +753,13 @@ export default function KnowledgeBaseForm({
                   animate={{ opacity: 1, y: 0 }}
                   className="mt-8"
                 >
-                  <div className="bg-card border rounded-lg overflow-hidden shadow-sm">
+                  {/* <div className="bg-card border rounded-lg overflow-hidden shadow-sm "> */}
+                  <div className={`${!isSourcesPage ? 'bg-card border rounded-lg overflow-hidden shadow-sm' : 'bg-card border rounded-lg overflow-hidden shadow-sm w-[620px]'}`}>
+                    
                     <div className="bg-primary/5 border-b px-6 py-4">
+                    h
                       <div className="flex items-center justify-between">
+                        a
                         <div className="flex items-center gap-3">
                           <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
                             <Check className="h-5 w-5 text-primary" />
