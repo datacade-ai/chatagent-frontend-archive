@@ -5,12 +5,12 @@ import { useParams } from "next/navigation";
 import { createClient } from "../../../../../../supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Plus, Trash2, AlertCircle, AlignLeft, FileText, Globe, FileArchive, FileSpreadsheet, FileCode, File } from "lucide-react";
+import { Loader2, Trash2, AlertCircle, AlignLeft, FileText, Globe, FileArchive, FileSpreadsheet, FileCode, File } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import KnowledgeBaseForm from "../../chatbot-builder/knowledge-base-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 
 interface KnowledgeBase {
   id: string;

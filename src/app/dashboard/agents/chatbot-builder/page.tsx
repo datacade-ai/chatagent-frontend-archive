@@ -2,35 +2,25 @@
 import GoogleCalendarIntegration from "./integrations";
 import { useState, useEffect } from "react";
 import DashboardLayout from "@/components/dashboard-layout";
-import { redirect } from "next/navigation";
 import { SubscriptionCheck } from "@/components/subscription-check";
 import {
   MessageSquare,
   Database,
-  Play,
   Code,
-  Plus,
-  MessageCircle,
-  ChevronRight,
   ChevronLeft,
-  Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AgentForm from "./agent-form";
 import KnowledgeBaseForm from "./knowledge-base-form";
 import AgentTalkPlayground from "./agent-talk-playground";
-import ChatWidgetEmbedCode from "@/components/chat-widget-embed-code";
 import { createClient } from "../../../../../supabase/client";
-import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import DashboardNavbar from "@/components/dashboard-navbar";
 type BuilderStep = "agent" | "knowledge" | "playground" | "integrations";

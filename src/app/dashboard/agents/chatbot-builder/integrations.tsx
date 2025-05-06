@@ -4,10 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
+  
 } from "@/components/ui/card";
 import { Calendar, CheckCircle2, AlertCircle, MessageSquare, ShoppingCart, Clock } from "lucide-react";
 import { createClient } from "../../../../../supabase/client";
