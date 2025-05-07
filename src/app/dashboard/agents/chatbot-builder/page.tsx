@@ -191,6 +191,7 @@ export default function ChatbotBuilder() {
 
   const [knowledgeBasesData, setKnowledgeBasesData] = useState<KnowledgeBase[]>([]);
   const [refetchSources, setRefetchSources] = useState<boolean>(false);
+  const [showCreateAgentNotification, setShowCreateAgentNotification] = useState(false);
 
   // Get organization ID on component mount
   useEffect(() => {
@@ -353,6 +354,10 @@ export default function ChatbotBuilder() {
 
   const handleNext = () => {
     if (currentStep === "agent") {
+      if (!selectedAgentId) {
+        setShowCreateAgentNotification(true);
+        return;
+      }
       setCurrentStep("knowledge");
     } else if (currentStep === "knowledge") {
       setCurrentStep("playground");
@@ -360,7 +365,11 @@ export default function ChatbotBuilder() {
   };
 
   const handleStepChange = (step: BuilderStep) => {
-    
+    // Only allow navigation to other steps if we have an agent or if going to the agent step
+    if (step !== "agent" && !selectedAgentId) {
+      setShowCreateAgentNotification(true);
+      return;
+    }
     setCurrentStep(step);
   };
 
@@ -524,6 +533,23 @@ export default function ChatbotBuilder() {
         </div>
        
       </DashboardLayout>
+      {showCreateAgentNotification && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-lg p-6 max-w-md w-full mx-4">
+            <h3 className="text-lg font-medium mb-2">Agent Required</h3>
+            <p className="text-muted-foreground mb-4">
+              Please create an agent before proceeding to the next step.
+            </p>
+            <div className="flex justify-end">
+              <Button 
+                onClick={() => setShowCreateAgentNotification(false)}
+              >
+                Got it
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </SubscriptionCheck>
   );
 }
