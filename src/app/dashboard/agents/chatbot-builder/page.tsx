@@ -8,6 +8,8 @@ import {
   ChevronLeft,
   ArrowLeft,
   ChevronRight,
+  AlertCircle,
+  ArrowRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -380,11 +382,11 @@ export default function ChatbotBuilder() {
       {/* <DashboardNavbar /> */}
       <DashboardLayout>
         
-        <div className="max-w-5xl mx-auto space-y-6 p-6">
-        <div className="flex items-center justify-between">
-          <div className="container mx-auto flex flex-col gap-8">
+        <div className="max-w-5xl mx-auto space-y-6 p-6" >
+        <div className="flex items-center justify-between" >
+          <div className="container mx-auto flex flex-col gap-8" >
             {/* Header Section */}
-            <header className="flex justify-between items-center w-full">
+            <header className="flex justify-between items-center w-full" >
               <div className="flex flex-col gap-4">
               <h1 className="text-3xl font-bold">Chatbot Builder</h1>
               <p className="text-muted-foreground">
@@ -392,14 +394,14 @@ export default function ChatbotBuilder() {
               </p>
               </div>
               <Button variant="outline" onClick={() => router.push("/dashboard/agents")}>
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Agents
               </Button>
             </header>
 
             {/* Steps Navigation */}
             <nav>
-              <div className="flex items-center justify-between border-b">
+              <div className="flex items-center justify-between border-b" >
                 {["agent", "knowledge", "playground"].map((step) => {
                   const isActive = currentStep === step;
                   
@@ -425,7 +427,7 @@ export default function ChatbotBuilder() {
                 })}
               </div>
             </nav>
-            <div className="flex justify-between items-center gap-4">
+            <div className="flex justify-between items-center gap-4" >
             <Button
                   variant="outline"
                   onClick={handleBack}
@@ -515,16 +517,23 @@ export default function ChatbotBuilder() {
               )}
               
             </div>
+
             <Button
                   variant="outline"
                   onClick={handleNext}
                   className={`flex items-center gap-1 rounded-full ${
-                    currentStep === "playground" || currentStep === "agent" ? "invisible" : ""
+                    currentStep === "playground" || currentStep === "agent" ? "hidden" : ""
                   }`}
                 >
                   <ChevronRight className="h-4 w-4" />
                   
             </Button>
+            {currentStep === "playground" && (
+              <Button variant="outline" onClick={() => router.push("/dashboard/agents")} className="flex items-center gap-1 rounded-full">
+                Done
+                <ChevronRight className="h-4 w-4 ml-2" />
+              </Button>
+            )}
             </div>
             
           </div>
@@ -534,22 +543,43 @@ export default function ChatbotBuilder() {
        
       </DashboardLayout>
       {showCreateAgentNotification && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg shadow-lg p-6 max-w-md w-full mx-4">
-            <h3 className="text-lg font-medium mb-2">Agent Required</h3>
-            <p className="text-muted-foreground mb-4">
-              Please create an agent before proceeding to the next step.
-            </p>
-            <div className="flex justify-end">
-              <Button 
-                onClick={() => setShowCreateAgentNotification(false)}
-              >
-                Got it
-              </Button>
-            </div>
-          </div>
+  <motion.div 
+    initial={{ opacity: 0 }}
+    animate={{ opacity: 1 }}
+    exit={{ opacity: 0 }}
+    className="fixed inset-0 bg-black/40 backdrop-blur-[2px] flex items-center justify-center z-50"
+  >
+    <motion.div 
+      initial={{ scale: 0.95, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      transition={{ duration: 0.2 }}
+      className="bg-card rounded-lg shadow-lg p-6 max-w-md w-full mx-4 border"
+    >
+      <div className="flex flex-col items-center text-center">
+        <div className="mb-4 bg-primary/10 w-16 h-16 rounded-full flex items-center justify-center">
+          <MessageSquare className="h-7 w-7 text-primary" />
         </div>
-      )}
+        
+        <h3 className="text-xl font-semibold mb-3">
+          Agent Required
+        </h3>
+        
+        <p className="text-muted-foreground mb-6">
+          Please create an agent with a name and instructions before proceeding.
+        </p>
+        
+        <Button 
+          variant="default"
+          size="default"
+          className="px-6"
+          onClick={() => setShowCreateAgentNotification(false)}
+        >
+          Got it
+        </Button>
+      </div>
+    </motion.div>
+  </motion.div>
+)}
     </SubscriptionCheck>
   );
 }
