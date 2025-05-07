@@ -11,7 +11,6 @@ import KnowledgeBaseForm from "../../chatbot-builder/knowledge-base-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
-import { useRouter } from "next/navigation";
 import { FileIcon, defaultStyles } from 'react-file-icon';
 
 interface KnowledgeBase {
@@ -31,9 +30,19 @@ interface Agent {
 
 // Add this function to get the appropriate file icon based on extension
 const getFileIcon = (fileName: string) => {
+  // Check if it's a website PDF (starts with https_ or http and ends with .pdf)
+  if ((fileName.startsWith('https_') || fileName.startsWith('http')) && 
+      fileName.toLowerCase().endsWith('.pdf')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <Globe className="h-6 w-6" />
+      </div>
+    );
+  }
+  
+  // Default behavior for other files - show icon based on extension
   const extension = fileName.split('.').pop()?.toLowerCase() || '';
   
-  // Return the appropriate file icon based on extension
   return (
     <div className="h-6 w-6">
       <FileIcon 
@@ -150,7 +159,7 @@ export default function SourcesPage() {
   const [activeTab, setActiveTab] = useState("all");
   const [dataDeleted, setDataDeleted] = useState(false);
   const [dataUploaded, setDataUploaded] = useState(false);
-  const router = useRouter();
+  const [refetchSourcesFromPage, setRefetchSourcesFromPage] = useState(false);
   // Function to map between form input types and tab values
   const mapInputMethodToTab = (method: string) => {
     switch(method) {
@@ -245,7 +254,7 @@ export default function SourcesPage() {
         knowledge_bases: knowledgeBasesData.map((kb: any) => kb.knowledge_bases)
       } : null);
       setShowKnowledgeBaseForm(true);
-      setDataUploaded(!dataUploaded);
+      // setDataUploaded(!dataUploaded);
     } catch (err) {
       console.error("Error refreshing knowledge bases:", err);
       setError("Failed to refresh knowledge bases");
@@ -313,7 +322,8 @@ export default function SourcesPage() {
 
       // After everything is done, reset the deleting state
       setDeletingKnowledgeBaseId(null);
-      setDataDeleted(!dataDeleted);
+      setRefetchSourcesFromPage(!refetchSourcesFromPage);
+      // setDataDeleted(!dataDeleted);
 
     } catch (err) {
       console.error("Error removing knowledge base:", err);
@@ -375,6 +385,7 @@ export default function SourcesPage() {
                   activeInputMethod={mapTabToInputMethod(activeTab)}
                   onInputMethodChange={handleInputMethodChange}
                   currentKnowledgeBaseData={currentKnowledgeBases}
+                  refetchSources={refetchSourcesFromPage}
                 />
               </motion.div>
             )}
