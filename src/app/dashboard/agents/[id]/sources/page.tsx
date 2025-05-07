@@ -4,8 +4,8 @@ import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { createClient } from "../../../../../../supabase/client";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Trash2, AlertCircle, AlignLeft, FileText, Globe, FileArchive, FileSpreadsheet, FileCode, File } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Loader2, Trash2, AlertCircle, Globe} from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import KnowledgeBaseForm from "../../chatbot-builder/knowledge-base-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -212,13 +212,18 @@ export default function SourcesPage() {
         if (kbError) throw kbError;
 
         setCurrentKnowledgeBases(knowledgeBasesData.map((kb: any) => kb.knowledge_bases));
-        console.log('currentKnowledgeBases',currentKnowledgeBases);
-        console.log('knowledgeBasesData',knowledgeBasesData);
+        
 
+        console.log('knowledgeBasesData before -->', knowledgeBasesData);
+        
         setAgent({
           ...agentData,
           knowledge_bases: knowledgeBasesData.map((kb: any) => kb.knowledge_bases)
         });
+        
+        console.log('knowledgeBasesData after -->', knowledgeBasesData);
+       
+        
       } catch (err) {
         console.error("Error fetching data:", err);
         setError("Failed to load agent and knowledge bases");
@@ -229,6 +234,11 @@ export default function SourcesPage() {
 
     fetchAgentAndKnowledgeBases();
   }, [agentId, dataDeleted, dataUploaded]);
+
+  // Just for logging the agent when it changes
+  useEffect(() => {
+    console.log('agent updated -->', agent);
+  }, [agent]);
 
   const handleKnowledgeBaseUploaded = async (knowledgeBaseId: string) => {
     try {

@@ -1,13 +1,13 @@
 "use client";
-import GoogleCalendarIntegration from "./integrations";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import DashboardLayout from "@/components/dashboard-layout";
 import { SubscriptionCheck } from "@/components/subscription-check";
 import {
   MessageSquare,
   Database,
-  Code,
   ChevronLeft,
+  ArrowLeft,
+  ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,16 +21,154 @@ import AgentForm from "./agent-form";
 import KnowledgeBaseForm from "./knowledge-base-form";
 import AgentTalkPlayground from "./agent-talk-playground";
 import { createClient } from "../../../../../supabase/client";
+import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
-import DashboardNavbar from "@/components/dashboard-navbar";
 type BuilderStep = "agent" | "knowledge" | "playground" | "integrations";
+import { FileIcon, defaultStyles } from "react-file-icon";
+import { AnimatePresence, motion } from "framer-motion";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Loader2, Trash2, Globe } from "lucide-react";
+
+interface KnowledgeBase {
+  id: string;
+  name: string;
+  summary: string;
+  created_at: string;
+  file_size?: number;
+  file_type?: string;
+}
+
+
+// Add this function to get the appropriate file icon based on extension
+const getFileIcon = (fileName: string) => {
+  // Check if it's a website PDF (starts with https_ or http and ends with .pdf)
+  if ((fileName.startsWith('https_') || fileName.startsWith('http')) && 
+      fileName.toLowerCase().endsWith('.pdf')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <Globe className="h-6 w-6" />
+      </div>
+    );
+  }
+  
+  // Default behavior for other files - show icon based on extension
+  const extension = fileName.split('.').pop()?.toLowerCase() || '';
+  
+  return (
+    <div className="h-6 w-6">
+      <FileIcon 
+        extension={extension} 
+        {...defaultStyles[extension as keyof typeof defaultStyles]} 
+      />      
+    </div>
+  );
+};
+
+// Add this function somewhere before your component
+const formatRelativeTime = (dateString: string): string => {
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffTime = Math.abs(now.getTime() - date.getTime());
+  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+  
+  // Check if it's today
+  if (date.toDateString() === now.toDateString()) {
+    return 'Today';
+  }
+  
+  // Check if it's yesterday
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) {
+    return 'Yesterday';
+  }
+  
+  // Less than a week
+  if (diffDays < 7) {
+    return `${diffDays} day${diffDays !== 1 ? 's' : ''} ago`;
+  }
+  
+  // Less than a month
+  if (diffDays < 30) {
+    const diffWeeks = Math.floor(diffDays / 7);
+    return `${diffWeeks} week${diffWeeks !== 1 ? 's' : ''} ago`;
+  }
+  
+  // Less than a year
+  if (diffDays < 365) {
+    const diffMonths = Math.floor(diffDays / 30);
+    return `${diffMonths} month${diffMonths !== 1 ? 's' : ''} ago`;
+  }
+  
+  // More than a year
+  const diffYears = Math.floor(diffDays / 365);
+  return `${diffYears} year${diffYears !== 1 ? 's' : ''} ago`;
+};
+
+// Now, update the card component across all tabs
+const KnowledgeBaseCard = ({ kb, onRemove, deletingId }: { kb: KnowledgeBase, onRemove: (id: string) => void, deletingId: string | null }) => {
+  const isDeleting = deletingId === kb.id;
+  
+  return (
+    <motion.div
+      key={kb.id}
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.95 }}
+    >
+      <Card className="overflow-hidden shadow-none hover:shadow-md transition-shadow duration-300 border-gray-200">
+        <div className="p-5 flex items-center justify-between">
+          <div className="flex justify-center items-center gap-3">
+            {getFileIcon(kb.name)} 
+            
+            <div>
+              <h3 className="font-medium text-base truncate max-w-[180px]">
+                {kb.name}
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Created: {formatRelativeTime(kb.created_at)}
+              </p>
+            </div>
+          </div>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => onRemove(kb.id)}
+                  className="h-8 w-8 rounded-full hover:bg-red-50 hover:text-red-500 transition-colors"
+                  disabled={isDeleting}
+                >
+                  {isDeleting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-4 w-4" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>{isDeleting ? "Deleting..." : "Remove knowledge base"}</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
+      </Card>
+    </motion.div>
+  );
+};
+
+
+
+
 
 export default function ChatbotBuilder() {
   const [selectedAgentId, setSelectedAgentId] = useState<string>("");
   const [selectedKnowledgeBaseId, setSelectedKnowledgeBaseId] = useState<string>("");
   const [currentStep, setCurrentStep] = useState<BuilderStep>("agent");
   const [organizationId, setOrganizationId] = useState<string>("");
-  
+  const [refetchSourcesCreateAgent, setRefetchSourcesCreateAgent] = useState<boolean>(false);
+  const [deletingKnowledgeBaseId, setDeletingKnowledgeBaseId] = useState<string | null>(null);
   // Add state for knowledge base form
   const [knowledgeBaseState, setKnowledgeBaseState] = useState<{
     success: string;
@@ -50,6 +188,9 @@ export default function ChatbotBuilder() {
       knowledgeBaseId: string;
     } | null;
   } | null>(null);
+
+  const [knowledgeBasesData, setKnowledgeBasesData] = useState<KnowledgeBase[]>([]);
+  const [refetchSources, setRefetchSources] = useState<boolean>(false);
 
   // Get organization ID on component mount
   useEffect(() => {
@@ -80,6 +221,108 @@ export default function ChatbotBuilder() {
     fetchOrganizationId();
   }, []);
 
+  useEffect(() => {
+    if(currentStep !== "knowledge" && selectedAgentId !== null) {
+      return;
+    }
+    
+    const fetchAgentKnowledgeBases = async () => {
+      const supabase = createClient();
+      const { data: knowledgeBasesData, error: kbError } = await supabase
+          .from("agents_knowledge_bases")
+          .select(`
+            knowledge_bases (
+              id,
+              name,
+              summary,
+              created_at
+            )
+          `)
+          .eq("agent_id", selectedAgentId);
+
+        if (kbError) throw kbError;
+        console.log('agentId -->', selectedAgentId);
+        
+        setKnowledgeBasesData(knowledgeBasesData.map((kb: any) => kb.knowledge_bases));
+
+
+        if (kbError) throw kbError;
+    };
+    fetchAgentKnowledgeBases();
+  }, [currentStep, refetchSourcesCreateAgent]);
+
+  useEffect(() => {
+    console.log('knowledgeBasesData -->', knowledgeBasesData);
+  }, [knowledgeBasesData]);
+
+  const handleRemoveKnowledgeBase = async (knowledgeBaseId: string) => {
+    try {
+      // Set the ID of the knowledge base being deleted
+      setDeletingKnowledgeBaseId(knowledgeBaseId);
+      
+      const supabase = createClient();
+      console.log('knowledgeBaseId for remove', knowledgeBaseId);
+  
+      // First remove the relationship from agents_knowledge_bases table
+      const { error: relationError } = await supabase
+        .from("agents_knowledge_bases")
+        .delete()
+        .eq("agent_id", selectedAgentId)
+        .eq("knowledge_base_id", knowledgeBaseId);
+  
+      if (relationError) throw relationError;
+  
+      // Then delete the knowledge base itself
+      const { error: kbError } = await supabase
+        .from("knowledge_bases")
+        .delete()
+        .eq("id", knowledgeBaseId);
+  
+      if (kbError) throw kbError;
+  
+      // Call the delete API endpoint
+      const response = await fetch(`/api/knowledge-base/delete`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ id: knowledgeBaseId }),
+      });
+  
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to delete knowledge base');
+      }
+  
+      // Refresh the data
+      const { data: knowledgeBasesData, error: refreshError } = await supabase
+        .from("agents_knowledge_bases")
+        .select(`
+          knowledge_bases (
+            id,
+            name,
+            summary,
+            created_at
+          )
+        `)
+        .eq("agent_id", selectedAgentId);
+  
+      if (refreshError) throw refreshError;
+  
+      
+  
+      // After everything is done, reset the deleting state
+      setDeletingKnowledgeBaseId(null);
+      setRefetchSources(!refetchSources);
+      // setDataDeleted(!dataDeleted);
+  
+    } catch (err) {
+      console.error("Error removing knowledge base:", err);
+      // Make sure to reset the deleting state on error too
+      setDeletingKnowledgeBaseId(null);
+    }
+  };
+
   // Handler for agent creation
   const handleAgentCreated = (agentId: string) => {
     setSelectedAgentId(agentId);
@@ -108,37 +351,47 @@ export default function ChatbotBuilder() {
     }
   };
 
+  const handleNext = () => {
+    if (currentStep === "agent") {
+      setCurrentStep("knowledge");
+    } else if (currentStep === "knowledge") {
+      setCurrentStep("playground");
+    }
+  };
+
   const handleStepChange = (step: BuilderStep) => {
+    
     setCurrentStep(step);
   };
 
-  // const getProgress = () => {
-  //   const steps: BuilderStep[] = ["agent", "knowledge", "playground", "integrations"];
-  //   const currentIndex = steps.indexOf(currentStep);
-  //   return ((currentIndex + 1) / steps.length) * 100;
-  // };
+  const router = useRouter();
 
   return (
     <SubscriptionCheck bypassCheck={true}>
-      <DashboardNavbar />
+      {/* <DashboardNavbar /> */}
       <DashboardLayout>
-        {/* <div className="w-full"> */}
-        <div className="flex-1 overflow-auto">
-      <div className="max-w-5xl mx-auto space-y-6 p-6">
+        
+        <div className="max-w-5xl mx-auto space-y-6 p-6">
         <div className="flex items-center justify-between">
           <div className="container mx-auto flex flex-col gap-8">
             {/* Header Section */}
-            <header className="flex flex-col gap-4">
+            <header className="flex justify-between items-center w-full">
+              <div className="flex flex-col gap-4">
               <h1 className="text-3xl font-bold">Chatbot Builder</h1>
               <p className="text-muted-foreground">
                 Build your AI chatbot step by step
               </p>
+              </div>
+              <Button variant="outline" onClick={() => router.push("/dashboard/agents")}>
+                <ArrowLeft className="h-4 w-4" />
+                Back to Agents
+              </Button>
             </header>
 
             {/* Steps Navigation */}
             <nav>
               <div className="flex items-center justify-between border-b">
-                {["agent", "knowledge", "playground", "integrations"].map((step) => {
+                {["agent", "knowledge", "playground"].map((step) => {
                   const isActive = currentStep === step;
                   
                   return (
@@ -163,10 +416,23 @@ export default function ChatbotBuilder() {
                 })}
               </div>
             </nav>
-
+            <div className="flex justify-between items-center gap-4">
+            <Button
+                  variant="outline"
+                  onClick={handleBack}
+                  className={`flex items-center gap-1 rounded-full ${
+                    currentStep === "agent" ? "invisible" : ""
+                  }`}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  
+            </Button>
             <div className="flex flex-col gap-6">
+
+            
               {currentStep === "agent" && (
-                <Card className="overflow-hidden border-2">
+                <Card className="overflow-hidden shadow-sm">
+                  {/* <CardHeader className="border-b bg-muted/20 space-y-1"> */}
                   <CardHeader className="border-b bg-muted/20 space-y-1">
                     <CardTitle className="flex items-center gap-2">
                       <MessageSquare className="h-5 w-5 text-primary" />
@@ -188,7 +454,7 @@ export default function ChatbotBuilder() {
               )}
 
               {currentStep === "knowledge" && (
-                <Card className="overflow-hidden border-2">
+                <Card className="overflow-hidden shadow-sm">
                   <CardHeader className="border-b bg-muted/20 space-y-1">
                     <CardTitle className="flex items-center gap-2">
                       <Database className="h-5 w-5 text-primary" />
@@ -199,29 +465,29 @@ export default function ChatbotBuilder() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="p-6">
+                    <div className="mb-4">
+
                     <KnowledgeBaseForm
+                      refetchSources={refetchSources}
+                      setRefetchSources={()=>setRefetchSourcesCreateAgent(!refetchSourcesCreateAgent)}
                       onKnowledgeBaseUploaded={handleKnowledgeBaseSelected}
                       savedState={knowledgeBaseState}
                       onStateChange={handleKnowledgeBaseStateChange}
                       agentId={selectedAgentId}
-                    />
-                  </CardContent>
-                </Card>
-              )}
-
-              {currentStep === "integrations" && (
-                <Card className="overflow-hidden border-2">
-                  <CardHeader className="border-b bg-muted/20 space-y-1">
-                    <CardTitle className="flex items-center gap-2">
-                      <Code className="h-5 w-5 text-primary" />
-                      Step 4: Integrations
-                    </CardTitle>
-                    <CardDescription>
-                      Connect your agent with external services (Optional)
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="p-6">
-                    <GoogleCalendarIntegration agentId={selectedAgentId} />
+                      />
+                      </div>
+                    <div className={`grid gap-4 md:grid-cols-2 lg:grid-cols-3  ${knowledgeBasesData.length > 0 ? "border-t pt-4" : ""}`}>
+                    <AnimatePresence>
+                      {knowledgeBasesData.map((kb) => (
+                        <KnowledgeBaseCard 
+                          key={kb.id} 
+                          kb={kb} 
+                          onRemove={handleRemoveKnowledgeBase}
+                          deletingId={deletingKnowledgeBaseId}
+                        />
+                      ))}
+                    </AnimatePresence>
+                    </div>
                   </CardContent>
                 </Card>
               )}
@@ -238,24 +504,25 @@ export default function ChatbotBuilder() {
                   </div>
                 </div>
               )}
-
-              <div className="flex justify-between">
-                <Button
+              
+            </div>
+            <Button
                   variant="outline"
-                  onClick={handleBack}
-                  className={`flex items-center gap-1 ${
-                    currentStep === "knowledge" ? "invisible" : ""
+                  onClick={handleNext}
+                  className={`flex items-center gap-1 rounded-full ${
+                    currentStep === "playground" || currentStep === "agent" ? "invisible" : ""
                   }`}
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <ChevronRight className="h-4 w-4" />
                   
-                </Button>
-              </div>
+            </Button>
             </div>
+            
           </div>
+          
         </div>
         </div>
-        </div>
+       
       </DashboardLayout>
     </SubscriptionCheck>
   );

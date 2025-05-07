@@ -238,13 +238,11 @@ export default function AgentForm({
                     <p className="text-red-500 text-sm mt-1">{errors.mainPrompt}</p>
                   )}
                   <p className="text-sm text-muted-foreground mt-1">
-                    This is the main system prompt that defines how your AI agent behaves.
+                    This is the main system prompt that defines how your AI agent behaves. Dont worry this can be changed later.
                   </p>
                 </div>
 
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Additional instructions to guide your agent's behavior in specific situations.
-                  </p>
+                  
                 </div>
 
               <div className="flex justify-end">
