@@ -112,11 +112,11 @@ export default function ChatbotBuilder() {
     setCurrentStep(step);
   };
 
-  const getProgress = () => {
-    const steps: BuilderStep[] = ["agent", "knowledge", "playground", "integrations"];
-    const currentIndex = steps.indexOf(currentStep);
-    return ((currentIndex + 1) / steps.length) * 100;
-  };
+  // const getProgress = () => {
+  //   const steps: BuilderStep[] = ["agent", "knowledge", "playground", "integrations"];
+  //   const currentIndex = steps.indexOf(currentStep);
+  //   return ((currentIndex + 1) / steps.length) * 100;
+  // };
 
   return (
     <SubscriptionCheck bypassCheck={true}>
