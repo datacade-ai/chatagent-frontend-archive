@@ -28,10 +28,12 @@ interface KnowledgeBaseFormProps {
   onInputMethodChange?: (method: string) => void;
   currentKnowledgeBaseData?: any;
   refetchSources?:any
+  setRefetchSources?:()=>void
 }
 
 export default function KnowledgeBaseForm({
   currentKnowledgeBaseData,
+  setRefetchSources,
   onKnowledgeBaseUploaded,
   savedState,
   onStateChange,
@@ -124,6 +126,9 @@ export default function KnowledgeBaseForm({
   useEffect(() => {
     const fetchAgentAndKnowledgeBases = async () => {
       setIsLoading(true);
+      if(setRefetchSources) {
+        setRefetchSources();
+      }
       // setError(null);
       try {
         const supabase = createClient();
@@ -153,8 +158,7 @@ export default function KnowledgeBaseForm({
         if (kbError) throw kbError;
 
         setCurrentKnowledgeBases(knowledgeBasesData.map((kb: any) => kb.knowledge_bases));
-        console.log('currentKnowledgeBases',currentKnowledgeBases);
-        console.log('knowledgeBasesData',knowledgeBasesData);
+        
 
           // setAgent({
           //   ...agentData,
@@ -170,7 +174,6 @@ export default function KnowledgeBaseForm({
 
     fetchAgentAndKnowledgeBases();
   }, [uploadSuccess, uploadError, refetchSources]);
-
 
   useEffect(() => {
     if (activeInputMethod && activeInputMethod !== activeMethod) {
@@ -542,7 +545,6 @@ export default function KnowledgeBaseForm({
         });
       }
 
-      console.log('response---> ', response)
       
 
       clearTimeout(timeoutId);
@@ -693,7 +695,7 @@ export default function KnowledgeBaseForm({
       });
 
       setRetrainAgentButton(true);
-      console.log('response from upload-file ---> ', response)
+
       
 
       clearTimeout(timeoutId);
@@ -773,8 +775,8 @@ export default function KnowledgeBaseForm({
         throw new Error('Failed to retrain agent');
       }
 
-      const data = await response.json();
-      console.log('data---> ', data)
+      // const data = await response.json();
+
       setRetrainAgentButton(false);
     } catch (error: any) {
       console.error('Error retraining agent:', error);
@@ -845,7 +847,7 @@ export default function KnowledgeBaseForm({
     }
   };
 
-  console.log('currentKnowledgeBaseData---> ', currentKnowledgeBaseData)
+
 
   return (
     <div className="space-y-6">
