@@ -238,13 +238,11 @@ export default function AgentForm({
                     <p className="text-red-500 text-sm mt-1">{errors.mainPrompt}</p>
                   )}
                   <p className="text-sm text-muted-foreground mt-1">
-                    This is the main system prompt that defines how your AI agent behaves.
+                    This is the main system prompt that defines how your AI agent behaves. Dont worry this can be changed later.
                   </p>
                 </div>
 
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Additional instructions to guide your agent's behavior in specific situations.
-                  </p>
+                  
                 </div>
 
               <div className="flex justify-end">
@@ -262,30 +260,19 @@ export default function AgentForm({
             animate={{ opacity: 1, y: 0 }}
             className="mt-8"
           >
-            <div className="bg-card border rounded-lg overflow-hidden shadow-sm">
-              <div className="bg-primary/5 border-b px-6 py-4">
+            <div className="bg-card w-full rounded-lg overflow-hidden">
+              <div className="shadow-sm border rounded-lg  px-6 py-4">
                 <div className="flex items-center justify-between">
+                  
                   <div className="flex items-center gap-3">
-                    <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
-                      <Check className="h-5 w-5 text-primary" />
+                    <div className="h-8 w-8 rounded-full bg-green-500 flex items-center justify-center">
+                      <Check className="h-5 w-5 text-white" />
                     </div>
                     <div>
                       <h3 className="font-medium">Agent Created Successfully</h3>
-                      <p className="text-sm text-muted-foreground">ID: {savedState.agent.id}</p>
                     </div>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setIsSummaryExpanded(!isSummaryExpanded)}
-                    className="hover:bg-primary/10"
-                  >
-                    {isSummaryExpanded ? (
-                      <ChevronUp className="h-4 w-4" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4" />
-                    )}
-                  </Button>
+                  
                 </div>
               </div>
 
@@ -296,7 +283,7 @@ export default function AgentForm({
                     animate={{ height: "auto", opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
                   >
-                    <div className="px-6 py-4 border-b">
+                    <div className="px-6 py-4 ">
                       <h4 className="font-medium text-sm text-muted-foreground mb-3">Agent Details</h4>
                       <div className="space-y-3">
                         <div className="bg-muted/10 p-3 rounded">
@@ -314,13 +301,7 @@ export default function AgentForm({
               </AnimatePresence>
 
               <div className="bg-muted/5 px-6 py-4 flex items-center justify-between">
-                <Button
-                  variant="outline"
-                  onClick={clearForm}
-                  className="hover:bg-primary/5"
-                >
-                  Create Another Agent
-                </Button>
+                
                 <Button
                   onClick={() => onAgentCreated(savedState.agent!.id)}
                   className="ml-auto bg-primary hover:bg-primary/90"
