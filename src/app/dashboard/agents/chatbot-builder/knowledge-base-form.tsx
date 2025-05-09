@@ -507,24 +507,23 @@ export default function KnowledgeBaseForm({
   };
 
   const handleUpload = async () => {
+    // Return if nothing to upload or missing organization ID
     if ((!selectedFiles.length && !urls.length && !textInput) || !organizationId) return;
-  
+
     setIsUploading(true);
     setUploadError("");
-  
-    // Update upload stats
+
+    // Update upload stats for all content types
     setUploadStats({
       files: selectedFiles.length,
       urls: urls.length,
       text: textInput ? 1 : 0,
     });
-  
-    // Collect uploaded item names for UI/logging
+
+    // Track all uploaded items for UI display
     const uploadedItems: string[] = [];
-    if (selectedFiles.length === 1) {
-      uploadedItems.push(selectedFiles[0].name);
-    } else if (selectedFiles.length > 1) {
-      uploadedItems.push(...selectedFiles.map((file) => file.name));
+    if (selectedFiles.length > 0) {
+      uploadedItems.push(...selectedFiles.map(file => file.name));
     }
     if (urls.length > 0) {
       uploadedItems.push(...urls);
@@ -532,131 +531,144 @@ export default function KnowledgeBaseForm({
     if (textInput) {
       uploadedItems.push('Text input');
     }
-  
+
     // Track uploaded docs for Supabase insert
     const uploadedResults: { id: string; summary: string; name: string }[] = [];
-  
+    
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 600000);
-  
+
     try {
-      if (activeMethod === "website" && urls.length > 0) {
-        // URL upload logic (unchanged)
+      // If ONLY text input without files/URLs, use the dedicated text handler
+      if (!selectedFiles.length && !urls.length && textInput) {
+        // Close the current process and call handleTextInput instead
+        clearTimeout(timeoutId);
+        setIsUploading(false);
+        return handleTextInput();
+      }
+
+      // 1. Process file uploads first (if any)
+      for (const file of selectedFiles) {
+        const formData = new FormData();
+        formData.append('organization_id', organizationId);
+        formData.append('agent_id', agentId);
+        formData.append('file', file);
+
+        try {
+          const response = await fetch('/api/knowledge-base/upload-file', {
+            method: 'POST',
+            body: formData,
+            signal: controller.signal,
+          });
+
+          if (!response.ok) {
+            console.error(`Failed to upload file: ${file.name}`);
+            continue;
+          }
+
+          const data = await response.json();
+          uploadedResults.push({ id: data.id, summary: data.summary, name: file.name });
+        } catch (err) {
+          console.error(`Error uploading ${file.name}:`, err);
+        }
+      }
+
+      // 2. Process URL uploads (if any)
+      if (urls.length > 0) {
         const response = await fetch('/api/knowledge-base/upload-urls', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ agent_id: agentId, urls }),
           signal: controller.signal,
         });
-  
-        clearTimeout(timeoutId);
-  
-        if (!response.ok) {
-          throw new Error("Failed to upload knowledge base");
+
+        if (response.ok) {
+          const data = await response.json();
+          const documents = data.response;
+          if (documents && documents.length) {
+            documents.forEach((doc: any) => {
+              uploadedResults.push({ id: doc.id, summary: doc.message, name: doc.file_name });
+            });
+          }
+        } else {
+          console.error('Failed to upload URLs');
         }
-  
-        const data = await response.json();
-        const documents = data.response;
-        if (documents && documents.length) {
-          setKnowledgeBaseId(documents[0].id);
-          setUploadSuccess(`${documents.length} documents uploaded successfully`);
-          setUploadSummary(`Processed ${documents.length} URLs into documents`);
-          setShowUploadForm(false);
-  
-          // Prepare for Supabase
-          documents.forEach((doc: any) => {
-            uploadedResults.push({ id: doc.id, summary: doc.message, name: doc.file_name });
-          });
-        }
-  
-      } else {
-        // File (and text) uploads
-        // If there's text input without files/URLs, handle as single text upload
-        if (!selectedFiles.length && textInput) {
-          const response = await fetch('/api/knowledge-base/upload-text', {
+      }
+
+      // 3. Process text input (if any) - only if there are also files or URLs
+      if (textInput && (selectedFiles.length > 0 || urls.length > 0)) {
+        const textFile = new File([textInput], "text-input.txt", { type: "text/plain" });
+        const formData = new FormData();
+        formData.append("organization_id", organizationId);
+        formData.append("agent_id", agentId);
+        formData.append("file", textFile);
+
+        try {
+          const response = await fetch('/api/knowledge-base/upload-file', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ organization_id: organizationId, agent_id: agentId, text: textInput }),
+            body: formData,
             signal: controller.signal,
           });
-  
-          clearTimeout(timeoutId);
-  
-          if (!response.ok) throw new Error("Failed to upload knowledge base");
-          const data = await response.json();
-          uploadedResults.push({ id: data.id, summary: data.summary, name: 'Text Knowledge Base' });
-          setKnowledgeBaseId(data.id);
-          setUploadSuccess(`Text knowledge base uploaded successfully`);
-          setUploadSummary(data.summary);
-          setShowUploadForm(false);
-        }
-  
-        // Handle multiple file uploads
-        for (const file of selectedFiles) {
-          const formData = new FormData();
-          formData.append('organization_id', organizationId);
-          formData.append('agent_id', agentId);
-          formData.append('file', file);
-  
-          try {
-            const response = await fetch('/api/knowledge-base/upload-file', {
-              method: 'POST',
-              body: formData,
-              signal: controller.signal,
-            });
-  
-            if (!response.ok) {
-              console.error(`Failed to upload file: ${file.name}`);
-              continue;
-            }
-  
-            const data = await response.json();
-            console.log('data --- 1', data);
-            console.log('pushed to uploadedResults');
-            uploadedResults.push({ id: data.id, summary: data.summary, name: file.name });
-            console.log('uploadedResults --- 2', uploadedResults);
-          }
-           catch (err) {
-            console.error(`Error uploading ${file.name}:`, err);
-          }
-        }
-  
-        // After all uploads (files + optional text)
-        console.log('uploadedResults --- 3', uploadedResults);
-        if (uploadedResults.length) {
-          console.log('uploadedResults --- 4', uploadedResults);
 
-          setKnowledgeBaseId(uploadedResults[0].id);
-          setUploadSuccess(`${uploadedResults.length} item(s) uploaded successfully`);
-          setUploadSummary(`Processed ${uploadedResults.length} document(s)`);
-          setShowUploadForm(false);
+          if (response.ok) {
+            const data = await response.json();
+            uploadedResults.push({ id: data.id, summary: data.summary, name: 'Text Knowledge Base' });
+          }
+        } catch (err) {
+          console.error("Error uploading text content:", err);
         }
       }
-  
-      // Store all uploadedResults in Supabase
-      if (uploadedResults.length && organizationId && userId) {
-        const supabase = createClient();
-  
-        const { error: insertError } = await supabase
-          .from('knowledge_bases')
-          .insert(
-            uploadedResults.map((doc) => ({ id: doc.id, organization_id: organizationId, user_id: userId, name: doc.name, summary: doc.summary }))
-          );
-        if (insertError) console.error('Error storing knowledge bases:', insertError);
-  
-        if (agentId) {
-          const { error: relationError } = await supabase
-            .from('agents_knowledge_bases')
+
+      // Update UI based on upload results
+      if (uploadedResults.length) {
+        setKnowledgeBaseId(uploadedResults[0].id);
+        setUploadSuccess(`${uploadedResults.length} item(s) uploaded successfully`);
+        setUploadSummary(`Processed ${uploadedResults.length} document(s)`);
+        setShowUploadForm(false);
+        
+        // Store uploaded content for display
+        setUploadedContent({
+          type: uploadedItems.length > 1 ? 'mixed' : activeMethod,
+          content: uploadedItems
+        });
+
+        // Store all uploadedResults in Supabase
+        if (organizationId && userId) {
+          const supabase = createClient();
+          
+          const { error: insertError } = await supabase
+            .from('knowledge_bases')
             .insert(
-              uploadedResults.map((doc) => ({ agent_id: agentId, knowledge_base_id: doc.id, user_id: userId }))
+              uploadedResults.map((doc) => ({ 
+                id: doc.id, 
+                organization_id: organizationId, 
+                user_id: userId, 
+                name: doc.name, 
+                summary: doc.summary 
+              }))
             );
-          if (relationError) console.error('Error linking knowledge bases to agent:', relationError);
+          if (insertError) console.error('Error storing knowledge bases:', insertError);
+          
+          if (agentId) {
+            const { error: relationError } = await supabase
+              .from('agents_knowledge_bases')
+              .insert(
+                uploadedResults.map((doc) => ({ 
+                  agent_id: agentId, 
+                  knowledge_base_id: doc.id, 
+                  user_id: userId 
+                }))
+              );
+            if (relationError) console.error('Error linking knowledge bases to agent:', relationError);
+          }
         }
+        
+        if (onUploadSuccess) {
+          onUploadSuccess();
+        }
+      } else {
+        setUploadError('No knowledge bases were successfully uploaded');
       }
-      if (onUploadSuccess) {
-        onUploadSuccess();
-      }
-      clearTimeout(timeoutId);
     } catch (error: any) {
       console.error('Error uploading knowledge base:', error);
       if (error.name === 'AbortError') {
@@ -668,8 +680,6 @@ export default function KnowledgeBaseForm({
       clearTimeout(timeoutId);
       setIsUploading(false);
     }
-
-    
   };
   
 
