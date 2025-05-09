@@ -158,7 +158,7 @@ export default function SourcesPage() {
   const [deletingKnowledgeBaseId, setDeletingKnowledgeBaseId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("all");
   const [dataDeleted, setDataDeleted] = useState(false);
-  const [dataUploaded, setDataUploaded] = useState(false);
+  const [refetchCounter, setRefetchCounter] = useState(0);
   const [refetchSourcesFromPage, setRefetchSourcesFromPage] = useState(false);
   // Function to map between form input types and tab values
   const mapInputMethodToTab = (method: string) => {
@@ -180,67 +180,65 @@ export default function SourcesPage() {
     }
   };
 
+  const handleUploadSuccess = () => {
+    console.log('handleUploadSuccess');
+    setRefetchSourcesFromPage(!refetchSourcesFromPage);
+  }
+
+  const fetchAgentAndKnowledgeBases = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const supabase = createClient();
+
+      // Fetch agent details
+      const { data: agentData, error: agentError } = await supabase
+        .from("agents")
+        .select("*")
+        .eq("id", agentId)
+        .single();
+
+      if (agentError) throw agentError;
+
+      // Fetch associated knowledge bases
+      const { data: knowledgeBasesData, error: kbError } = await supabase
+        .from("agents_knowledge_bases")
+        .select(`
+          knowledge_bases (
+            id,
+            name,
+            summary,
+            created_at
+          )
+        `)
+        .eq("agent_id", agentId);
+
+      if (kbError) throw kbError;
+
+      setCurrentKnowledgeBases(knowledgeBasesData.map((kb: any) => kb.knowledge_bases));
+      
+      setAgent({
+        ...agentData,
+        knowledge_bases: knowledgeBasesData.map((kb: any) => kb.knowledge_bases)
+      });
+      
+    } catch (err) {
+      console.error("Error fetching data:", err);
+      setError("Failed to load agent and knowledge bases");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchAgentAndKnowledgeBases = async () => {
-      setIsLoading(true);
-      setError(null);
-      try {
-        const supabase = createClient();
-
-        // Fetch agent details
-        const { data: agentData, error: agentError } = await supabase
-          .from("agents")
-          .select("*")
-          .eq("id", agentId)
-          .single();
-
-        if (agentError) throw agentError;
-
-        // Fetch associated knowledge bases
-        const { data: knowledgeBasesData, error: kbError } = await supabase
-          .from("agents_knowledge_bases")
-          .select(`
-            knowledge_bases (
-              id,
-              name,
-              summary,
-              created_at
-            )
-          `)
-          .eq("agent_id", agentId);
-
-        if (kbError) throw kbError;
-
-        setCurrentKnowledgeBases(knowledgeBasesData.map((kb: any) => kb.knowledge_bases));
-        
-
-        console.log('knowledgeBasesData before -->', knowledgeBasesData);
-        
-        setAgent({
-          ...agentData,
-          knowledge_bases: knowledgeBasesData.map((kb: any) => kb.knowledge_bases)
-        });
-        
-        console.log('knowledgeBasesData after -->', knowledgeBasesData);
-       
-        
-      } catch (err) {
-        console.error("Error fetching data:", err);
-        setError("Failed to load agent and knowledge bases");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
+    console.log('refetchCounter -->', refetchCounter);
     fetchAgentAndKnowledgeBases();
-  }, [agentId, dataDeleted, dataUploaded]);
+  }, [agentId, dataDeleted, refetchCounter, refetchSourcesFromPage]);
 
-  // Just for logging the agent when it changes
-  useEffect(() => {
-    console.log('agent updated -->', agent);
-  }, [agent]);
+ 
 
   const handleKnowledgeBaseUploaded = async (knowledgeBaseId: string) => {
+    console.log('knowledgeBaseUpload');
     try {
       const supabase = createClient();
 
@@ -264,7 +262,7 @@ export default function SourcesPage() {
         knowledge_bases: knowledgeBasesData.map((kb: any) => kb.knowledge_bases)
       } : null);
       setShowKnowledgeBaseForm(true);
-      // setDataUploaded(!dataUploaded);
+      setRefetchCounter(prev => prev + 1);
     } catch (err) {
       console.error("Error refreshing knowledge bases:", err);
       setError("Failed to refresh knowledge bases");
@@ -387,6 +385,7 @@ export default function SourcesPage() {
                 className="bg-card rounded-lg border p-6"
               >
                 <KnowledgeBaseForm
+                  onUploadSuccess={handleUploadSuccess}
                   onKnowledgeBaseUploaded={handleKnowledgeBaseUploaded}
                   savedState={null}
                   onStateChange={() => {}}
@@ -464,6 +463,7 @@ export default function SourcesPage() {
                   .filter(kb => kb.name === 'Text Knowledge Base')
                   .map((kb) => (
                     <KnowledgeBaseCard 
+                      
                       key={kb.id} 
                       kb={kb} 
                       onRemove={handleRemoveKnowledgeBase}
