@@ -11,6 +11,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 type InputMethod = "files" | "text" | "website";
 
 interface KnowledgeBaseFormProps {
@@ -197,13 +198,34 @@ export default function KnowledgeBaseForm({
     console.log('event.target.files', event.target.files);
     if (event.target.files) {
       if (event.target.files.length < 2) {
-        // Single file selected - append to existing files
+        // Single file selected - check if it's a duplicate
         const newFile = event.target.files[0];
-        setSelectedFiles(prevFiles => [...prevFiles, newFile]);
+        const isDuplicate = selectedFiles.some(file => file.name === newFile.name);
+        
+        if (!isDuplicate) {
+          setSelectedFiles(prevFiles => [...prevFiles, newFile]);
+        } else {
+          // Skip duplicate file
+          console.log(`File "${newFile.name}" already in list. Skipping.`);
+          toast.info(`File "${newFile.name}" already selected. Skipping duplicate.`);
+        }
       } else {
-        // Multiple files selected - append all new files
+        // Multiple files selected - filter out duplicates
         const newFiles = Array.from(event.target.files);
-        setSelectedFiles(prevFiles => [...prevFiles, ...newFiles]);
+        const uniqueNewFiles = newFiles.filter(newFile => 
+          !selectedFiles.some(existingFile => existingFile.name === newFile.name)
+        );
+        
+        if (uniqueNewFiles.length > 0) {
+          setSelectedFiles(prevFiles => [...prevFiles, ...uniqueNewFiles]);
+        }
+        
+        // If any duplicates were found, log or notify
+        const duplicatesCount = newFiles.length - uniqueNewFiles.length;
+        if (duplicatesCount > 0) {
+          console.log(`${duplicatesCount} duplicate file(s) were skipped.`);
+          toast.info(`${duplicatesCount} duplicate file(s) were skipped.`);
+        }
       }
     }
   };
@@ -591,14 +613,21 @@ export default function KnowledgeBaseForm({
             }
   
             const data = await response.json();
+            console.log('data --- 1', data);
+            console.log('pushed to uploadedResults');
             uploadedResults.push({ id: data.id, summary: data.summary, name: file.name });
-          } catch (err) {
+            console.log('uploadedResults --- 2', uploadedResults);
+          }
+           catch (err) {
             console.error(`Error uploading ${file.name}:`, err);
           }
         }
   
         // After all uploads (files + optional text)
+        console.log('uploadedResults --- 3', uploadedResults);
         if (uploadedResults.length) {
+          console.log('uploadedResults --- 4', uploadedResults);
+
           setKnowledgeBaseId(uploadedResults[0].id);
           setUploadSuccess(`${uploadedResults.length} item(s) uploaded successfully`);
           setUploadSummary(`Processed ${uploadedResults.length} document(s)`);
