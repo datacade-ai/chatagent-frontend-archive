@@ -195,14 +195,15 @@ export default function KnowledgeBaseForm({
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     console.log('event.target.files', event.target.files);
-    if (event.target.files && event.target.files.length < 2) {
-    const file = event.target.files?.[0];
-        setSelectedFiles([file]);
-      }
-      else {
-        if(event.target.files && event.target.files.length > 1) {
-        const file = event.target.files;
-        setSelectedFiles(Array.from(file));
+    if (event.target.files) {
+      if (event.target.files.length < 2) {
+        // Single file selected - append to existing files
+        const newFile = event.target.files[0];
+        setSelectedFiles(prevFiles => [...prevFiles, newFile]);
+      } else {
+        // Multiple files selected - append all new files
+        const newFiles = Array.from(event.target.files);
+        setSelectedFiles(prevFiles => [...prevFiles, ...newFiles]);
       }
     }
   };
@@ -960,11 +961,11 @@ export default function KnowledgeBaseForm({
                               >
                                 <div>
                                   <div className="flex-col items-center gap-2">
-                                    {selectedFiles.map((file, index) => (
+                                    {selectedFiles && selectedFiles.map((file, index) => (
                                       <div key={index} className="flex justify-between items-center gap-2">
                                         <div className="flex gap-2">
                                         <FileText className="h-4 w-4 text-primary" />
-                                        <span className="text-sm">{file.name}</span>
+                                        <span className="text-sm">{file?.name}</span>
                                         </div>
                                         <Button
                                           variant="ghost"
