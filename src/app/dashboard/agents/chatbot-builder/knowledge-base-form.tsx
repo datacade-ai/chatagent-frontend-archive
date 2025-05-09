@@ -959,7 +959,7 @@ export default function KnowledgeBaseForm({
                             <div className="border-2 border-dashed rounded-lg p-6 text-center hover:border-primary/50 transition-colors">
                               <Input
                                 type="file"
-                                multiple={true}
+                                // multiple={true}
                                 accept=".pdf,.docx,.txt,.md"
                                 onChange={handleFileSelect}
                                 disabled={isUploading}
