@@ -334,8 +334,9 @@ export default function ChatbotBuilder() {
 
   // Handler for knowledge base selection/upload
   const handleKnowledgeBaseSelected = (knowledgeBaseId: string) => {
-    setSelectedKnowledgeBaseId(knowledgeBaseId);
-    setCurrentStep("playground");
+    // setSelectedKnowledgeBaseId(knowledgeBaseId);
+    // setCurrentStep("playground");
+    console.log('knowledgeBaseId -->', knowledgeBaseId);
   };
 
   const handleKnowledgeBaseStateChange = (newState: typeof knowledgeBaseState) => {
@@ -401,8 +402,8 @@ export default function ChatbotBuilder() {
 
             {/* Steps Navigation */}
             <nav>
-              <div className="flex items-center justify-between border-b" >
-                {["agent", "knowledge", "playground"].map((step) => {
+              <div className="flex items-center justify-evenly border-b" >
+                {["agent", "knowledge"].map((step) => {
                   const isActive = currentStep === step;
                   
                   return (
@@ -427,12 +428,12 @@ export default function ChatbotBuilder() {
                 })}
               </div>
             </nav>
-            <div className="flex justify-between items-center gap-4" >
+            <div className={`flex items-center gap-4 ${currentStep === "agent" ? "justify-center" : "justify-between "}`} >
             <Button
                   variant="outline"
                   onClick={handleBack}
                   className={`flex items-center gap-1 rounded-full ${
-                    currentStep === "agent" ? "invisible" : ""
+                    currentStep === "agent" ? "hidden" : ""
                   }`}
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -503,22 +504,11 @@ export default function ChatbotBuilder() {
                 </Card>
               )}
 
-              {currentStep === "playground" && (
-                <div className="flex flex-col lg:flex-row gap-6 h-[calc(100vh-280px)]">
-                  {/* Main Chat Section */}
-                  <div className="flex-1 min-w-0">
-                    <AgentTalkPlayground
-                      agentId={selectedAgentId}
-                      knowledgeBaseId={selectedKnowledgeBaseId}
-                      organizationId={organizationId}
-                    />
-                  </div>
-                </div>
-              )}
+              
               
             </div>
 
-            <Button
+            {/* <Button
                   variant="outline"
                   onClick={handleNext}
                   className={`flex items-center gap-1 rounded-full ${
@@ -527,7 +517,7 @@ export default function ChatbotBuilder() {
                 >
                   <ChevronRight className="h-4 w-4" />
                   
-            </Button>
+            </Button> */}
             {currentStep === "playground" && (
               <Button variant="outline" onClick={() => router.push("/dashboard/agents")} className="flex items-center gap-1 rounded-full">
                 Done

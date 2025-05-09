@@ -9,7 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { useRouter } from "next/navigation";
 type InputMethod = "files" | "text" | "website";
 
 interface KnowledgeBaseFormProps {
@@ -43,6 +44,7 @@ export default function KnowledgeBaseForm({
   onInputMethodChange,
   refetchSources
 }: KnowledgeBaseFormProps) {
+  const router = useRouter();
   const [activeMethod, setActiveMethod] = useState<InputMethod>(activeInputMethod || "files");
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -64,6 +66,7 @@ export default function KnowledgeBaseForm({
   const [parseError, setParseError] = useState("");
   const [retrainAgentButton, setRetrainAgentButton] = useState(false);
   const [retrainAgentModal, setRetrainAgentModal] = useState(false);
+  const [confirmationModal, setConfirmationModal] = useState(false);
 
   // for sources page
   const [currentKnowledgeBases, setCurrentKnowledgeBases] = useState<any[]>([]);
@@ -189,9 +192,16 @@ export default function KnowledgeBaseForm({
   }, [savedState]);
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    console.log('event.target.files', event.target.files);
+    if (event.target.files && event.target.files.length < 2) {
     const file = event.target.files?.[0];
-    if (file) {
-      setSelectedFiles([file]);
+        setSelectedFiles([file]);
+      }
+      else {
+        if(event.target.files && event.target.files.length > 1) {
+        const file = event.target.files;
+        setSelectedFiles(Array.from(file));
+      }
     }
   };
 
@@ -456,8 +466,6 @@ export default function KnowledgeBaseForm({
         }
       }
 
-      onKnowledgeBaseUploaded(knowledgeBaseId);
-
     } catch (error: any) {
       console.error("Error uploading knowledge base:", error);
       if (error.name === "AbortError") {
@@ -514,7 +522,7 @@ export default function KnowledgeBaseForm({
     try {
       let response;
       let data;
-
+      let uploadedDocuments: string[] = [];
       if (activeMethod === "website" && urls.length > 0) {
         // Handle URL uploads
         response = await fetch('/api/knowledge-base/upload-urls', {
@@ -528,7 +536,9 @@ export default function KnowledgeBaseForm({
           }),
           signal: controller.signal,
         });
-      } else {
+      } 
+      
+      else {
         // Handle file uploads
         const formData = new FormData();
         formData.append("organization_id", organizationId);
@@ -649,8 +659,6 @@ export default function KnowledgeBaseForm({
         }
       }
 
-      onKnowledgeBaseUploaded(knowledgeBaseId);
-
     } catch (error: any) {
       console.error("Error uploading knowledge base:", error);
       if (error.name === "AbortError") {
@@ -744,8 +752,6 @@ export default function KnowledgeBaseForm({
           }
         }
       }
-
-      onKnowledgeBaseUploaded(knowledgeBaseId);
 
     } catch (error: any) {
       console.error("Error uploading text content:", error);
@@ -953,6 +959,7 @@ export default function KnowledgeBaseForm({
                             <div className="border-2 border-dashed rounded-lg p-6 text-center hover:border-primary/50 transition-colors">
                               <Input
                                 type="file"
+                                // multiple={true}
                                 accept=".pdf,.docx,.txt,.md"
                                 onChange={handleFileSelect}
                                 disabled={isUploading}
@@ -976,18 +983,27 @@ export default function KnowledgeBaseForm({
                                 animate={{ opacity: 1, y: 0 }}
                                 className="bg-muted/20 rounded-lg p-3"
                               >
-                                <div className="flex items-center justify-between">
-                                  <div className="flex items-center gap-2">
-                                    <FileText className="h-4 w-4 text-primary" />
-                                    <span className="text-sm">{selectedFiles[0].name}</span>
+                                <div>
+                                  <div className="flex-col items-center gap-2">
+                                    {selectedFiles.map((file, index) => (
+                                      <div key={index} className="flex justify-between items-center gap-2">
+                                        <div className="flex gap-2">
+                                        <FileText className="h-4 w-4 text-primary" />
+                                        <span className="text-sm">{file.name}</span>
+                                        </div>
+                                        <Button
+                                          variant="ghost"
+                                          size="sm"
+                                          onClick={() => setSelectedFiles(selectedFiles.filter((_, i) => i !== index))}
+                                        >
+                                          <X className="h-4 w-4" />
+                                        </Button>
+                                      </div>
+                                    ))}
+                                    
+                                    {/* <span className="text-sm">{selectedFiles[0].name}</span> */}
                                   </div>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => setSelectedFiles([])}
-                                  >
-                                    <X className="h-4 w-4" />
-                                  </Button>
+                                  
                                 </div>
                               </motion.div>
                             )}
@@ -1109,9 +1125,12 @@ export default function KnowledgeBaseForm({
                       )}
 
                       <Button
-                        onClick={ window.location.pathname.includes('sources') ? 
-                          activeMethod === "text" ? handleTextInput : handleUpload : 
-                          activeMethod === "text" ? handleTextInputDirect : handleUploadDirect}
+                        // onClick={ window.location.pathname.includes('sources') ? 
+                        //   activeMethod === "text" ? handleTextInput : handleUpload : 
+                        //   activeMethod === "text" ? handleTextInputDirect : handleUploadDirect}
+                        onClick={
+                          activeMethod === "text" ? handleTextInput : handleUpload 
+                          }
                         disabled={
                           isUploading || 
                           (activeMethod === "files" && !selectedFiles.length) ||
@@ -1152,7 +1171,9 @@ export default function KnowledgeBaseForm({
                       // className={ "mt-8"}
                     >
                       {/* Fix width issues by removing fixed width */}
-                      <div className="bg-card border rounded-lg overflow-hidden shadow-sm">
+                      
+                      <div className="bg-card border rounded-lg overflow-hidden">
+                       
                         <div className="bg-primary/5 border-b px-6 py-4">
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3">
@@ -1177,7 +1198,11 @@ export default function KnowledgeBaseForm({
                             </Button>
                           </div>
                         </div>
-                        
+                        <div className="overflow-y-auto shadow-sm max-h-[250px]" style={{
+                       
+                          scrollbarWidth: 'none',
+                          
+                        }}>
                         <AnimatePresence>
                           {isSummaryExpanded && (
                             <motion.div
@@ -1188,6 +1213,12 @@ export default function KnowledgeBaseForm({
                               {uploadedContent && (
                                 <div className="px-6 py-4 border-b">
                                   <h4 className="font-medium text-sm text-muted-foreground mb-3">Uploaded Content</h4>
+                                  <p className="text-sm text-muted-foreground mb-3">
+                                    Press <span className="font-bold text-black">{
+                                      window.location.pathname.includes('sources') ? 'Retrain Agent' : 'Train Agent'
+                                      }</span> to train your agent with the uploaded knowledge base or press <span className="font-bold text-black">Upload Another</span> to add more knowledge bases
+                                  </p>
+                                  
                                   <div className="space-y-2">
                                     {uploadedContent.content.map((item, index) => (
                                       <motion.div
@@ -1217,7 +1248,7 @@ export default function KnowledgeBaseForm({
                             </motion.div>
                           )}
                         </AnimatePresence>
-                        
+                        </div>
                         <div className="bg-muted/5 px-6 py-4 flex items-center justify-between">
                           <Button
                             variant="outline"
@@ -1226,13 +1257,14 @@ export default function KnowledgeBaseForm({
                           >
                             Upload Another
                           </Button>
-                          { !window.location.pathname.includes('sources') &&
+                          {/* { !window.location.pathname.includes('sources') &&
                             <Button
-                            onClick={() => onKnowledgeBaseUploaded(knowledgeBaseId)}
-                            className="ml-auto bg-primary hover:bg-primary/90"
-                          >
-                            Next Step
-                          </Button>}
+                              onClick={() => setConfirmationModal(true)}
+                              className="ml-auto bg-primary hover:bg-primary/90"
+                            >
+                              Next Step
+                            </Button>
+                          } */}
                         </div>
                       </div>
                     </motion.div>
@@ -1298,7 +1330,7 @@ export default function KnowledgeBaseForm({
                           
                           {(() => {
   const urlCount = currentKnowledgeBases.filter((item: any) => 
-    item.name.startsWith('https_')).length;
+    item.name.startsWith('https_') || item.name.startsWith('http_')).length;
   return (
     <div className="flex items-center gap-2">
       <Globe className="h-4 w-4 text-muted-foreground" />
@@ -1312,35 +1344,43 @@ export default function KnowledgeBaseForm({
                     ) : (
                       <div className="text-center py-6">
                         <p className="text-muted-foreground mb-2">No knowledge sources have been uploaded yet</p>
-                        <p className="text-sm text-muted-foreground">Upload files, websites, or text to create a knowledge base</p>
-                       
+                        
                       </div>
                     )}
-                    { window.location.pathname.includes('sources') &&
+                    {/* { window.location.pathname.includes('sources') && */}
                           <Button
                         onClick={handleRetrainAgentModal}
+                        disabled={window.location.pathname.includes('chatbot-builder') && currentKnowledgeBases.length === 0 ? true : false}
                         className="ml-auto bg-primary hover:bg-primary/90 mt-10 w-full"
                       >
-                        Retrain Agent
+                        
+                        {window.location.pathname.includes('sources') ? "Retrain Agent" : "Train Agent"}
                           </Button>
-                        } 
+                        {/* }  */}
+                  
                     <Dialog
                       open={retrainAgentModal}
                       onOpenChange={setRetrainAgentModal}
                     >
+                     
                       <DialogContent>
+                    
                         <div className="p-6">
                           <h3 className="text-lg font-medium mb-2">Retrain Agent</h3>
-                          <p className="mb-4">Are you sure? This might take a minute or two.</p>
+                          <p className="mb-4">Are you sure? This might take a minute or two depending on the size of the knowledge base.</p>
                           <div className="flex justify-end gap-3">
                             <Button variant="outline" onClick={() => setRetrainAgentModal(false)}>Cancel</Button>
                             <Button onClick={() => {
                               handleRetrainAgent();
                               setRetrainAgentModal(false);
+                              if(!window.location.pathname.includes('sources')){
+                                router.push(`/dashboard/agents/${agentId}/playground`);
+                              }
                             }}>Confirm</Button>
                           </div>
                         </div>
                       </DialogContent>
+                
                     </Dialog>
                   </div>
                 </motion.div>
@@ -1351,6 +1391,29 @@ export default function KnowledgeBaseForm({
           </div>
         </div>
       )}
+      {/* <Dialog
+        open={confirmationModal}
+        onOpenChange={setConfirmationModal}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirmation</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to proceed to the playground?
+              <p className="text-sm text-muted-foreground">Press Train Agent </p>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmationModal(false)}>Cancel</Button>
+            <Button onClick={() => {
+              onKnowledgeBaseUploaded(knowledgeBaseId);
+              setConfirmationModal(false);
+              router.push(`/dashboard/agents/${agentId}/playground`);
+            }}>Confirm</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog> */}
+
     </div>
   );
 }
