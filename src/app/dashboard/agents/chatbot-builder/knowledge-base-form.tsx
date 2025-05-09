@@ -205,9 +205,7 @@ export default function KnowledgeBaseForm({
         if (!isDuplicate) {
           setSelectedFiles(prevFiles => [...prevFiles, newFile]);
         } else {
-          // Skip duplicate file
-          console.log(`File "${newFile.name}" already in list. Skipping.`);
-          toast.info(`File "${newFile.name}" already selected. Skipping duplicate.`);
+          toast.info(`File "${newFile.name}" is already selected.`);
         }
       } else {
         // Multiple files selected - filter out duplicates
@@ -216,14 +214,14 @@ export default function KnowledgeBaseForm({
           !selectedFiles.some(existingFile => existingFile.name === newFile.name)
         );
         
+        // Add only unique files
         if (uniqueNewFiles.length > 0) {
           setSelectedFiles(prevFiles => [...prevFiles, ...uniqueNewFiles]);
         }
         
-        // If any duplicates were found, log or notify
+        // Show notification about skipped duplicates
         const duplicatesCount = newFiles.length - uniqueNewFiles.length;
         if (duplicatesCount > 0) {
-          console.log(`${duplicatesCount} duplicate file(s) were skipped.`);
           toast.info(`${duplicatesCount} duplicate file(s) were skipped.`);
         }
       }
@@ -988,7 +986,7 @@ export default function KnowledgeBaseForm({
                                 animate={{ opacity: 1, y: 0 }}
                                 className="bg-muted/20 rounded-lg p-3"
                               >
-                                <div>
+                                <div className="max-h-40 overflow-y-auto thin-black-scrollbar">
                                   <div className="flex-col items-center gap-2">
                                     {selectedFiles && selectedFiles.map((file, index) => (
                                       <div key={index} className="flex justify-between items-center gap-2">
