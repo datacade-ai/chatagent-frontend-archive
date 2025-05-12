@@ -167,12 +167,14 @@ export default function AISettingsPage() {
                 <CardContent>
                   <Textarea
                     value={editedSettings.main_prompt}
+                    
                     onChange={(e) => setEditedSettings(prev => ({
                       ...prev,
                       main_prompt: e.target.value
                     }))}
                     placeholder="You are a helpful customer support agent for our e-commerce store..."
-                    className="min-h-[200px] resize-none"
+                    className="min-h-[300px] resize-none border-none active:border-none focus:border-none"
+                    style={{ scrollbarWidth: 'none' }}
                   />
                 </CardContent>
               </Card>
@@ -189,7 +191,8 @@ export default function AISettingsPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="bg-muted/10 p-4 rounded-lg">
-                    <p className="text-sm whitespace-pre-wrap">
+                    {/* <p className="text-sm whitespace-pre-wrap"> */}
+                    <p className="min-h-[300px] resize-none border-none active:border-none focus:border-none">
                       {agent?.main_prompt || "No main prompt set"}
                     </p>
                   </div>
