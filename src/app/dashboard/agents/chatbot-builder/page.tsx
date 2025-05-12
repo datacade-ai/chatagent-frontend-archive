@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect} from "react";
 import DashboardLayout from "@/components/dashboard-layout";
 import { SubscriptionCheck } from "@/utils/subscription-check";
 import {
@@ -8,8 +8,7 @@ import {
   ChevronLeft,
   ArrowLeft,
   ChevronRight,
-  AlertCircle,
-  ArrowRight,
+
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +20,6 @@ import {
 } from "@/components/ui/card";
 import AgentForm from "./agent-form";
 import KnowledgeBaseForm from "./knowledge-base-form";
-import AgentTalkPlayground from "./agent-talk-playground";
 import { createClient } from "../../../../../supabase/client";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -194,6 +192,11 @@ export default function ChatbotBuilder() {
   const [knowledgeBasesData, setKnowledgeBasesData] = useState<KnowledgeBase[]>([]);
   const [refetchSources, setRefetchSources] = useState<boolean>(false);
   const [showCreateAgentNotification, setShowCreateAgentNotification] = useState(false);
+  const [refetchSourcesFromPage, setRefetchSourcesFromPage] = useState<boolean>(false);
+
+  const handleUploadSuccess = () => {
+    setRefetchSourcesFromPage(!refetchSourcesFromPage);
+  }
 
   // Get organization ID on component mount
   useEffect(() => {
@@ -252,7 +255,7 @@ export default function ChatbotBuilder() {
         if (kbError) throw kbError;
     };
     fetchAgentKnowledgeBases();
-  }, [currentStep, refetchSourcesCreateAgent]);
+  }, [currentStep, refetchSourcesCreateAgent, refetchSourcesFromPage]);
 
   useEffect(() => {
     console.log('knowledgeBasesData -->', knowledgeBasesData);
@@ -480,6 +483,7 @@ export default function ChatbotBuilder() {
                     <div className="mb-4">
 
                     <KnowledgeBaseForm
+                      onUploadSuccess={handleUploadSuccess}
                       refetchSources={refetchSources}
                       setRefetchSources={()=>setRefetchSourcesCreateAgent(!refetchSourcesCreateAgent)}
                       onKnowledgeBaseUploaded={handleKnowledgeBaseSelected}

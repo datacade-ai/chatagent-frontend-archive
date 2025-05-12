@@ -10,6 +10,7 @@ import { createClient } from "../../../../../../supabase/client";
 import { useToast } from "@/components/ui/use-toast";
 import Image from "next/image";
 import DashboardLayout from "@/components/dashboard-layout";
+import { useRouter } from "next/navigation";
 
 interface ChannelCardProps {
   title: string;
@@ -34,6 +35,15 @@ function ChannelCard({
   onDisconnect,
   isAvailable = true,
 }: ChannelCardProps) {
+  const router = useRouter();
+  
+    const url = window.location.href.split("/");
+    console.log(url, "url");
+    const id = url[5];
+    console.log(id, "id");
+      
+      
+
   return (
     <Card className="relative h-full overflow-hidden border border-slate-200 bg-white transition-all hover:shadow-lg">
       {/* Gradient Border Effect */}
@@ -46,13 +56,14 @@ function ChannelCard({
             <Image
               src={logo}
               alt={`${title} logo`}
-              width={55}
-              height={55}
+              width={title === "Widget" ? 75 : 55}
+              height={title === "Widget" ? 75 : 55}
               className="object-contain"
             />
           </div>
           <div className="flex items-center">
-            {isConnected ? (
+            {title !== "Widget" && (
+                isConnected ? (
               <div className="flex items-center gap-2 rounded-full bg-green-50 px-3 py-1">
                 <CheckCircle2 className="h-4 w-4 text-green-600" />
                 <span className="text-sm font-medium text-green-600">Connected</span>
@@ -62,7 +73,10 @@ function ChannelCard({
                 <AlertCircle className="h-4 w-4 text-amber-600" />
                 <span className="text-sm font-medium text-amber-600">Not Connected</span>
               </div>
+            )
             )}
+
+            
           </div>
         </div>
 
@@ -84,6 +98,7 @@ function ChannelCard({
         {/* Action Button */}
         {isAvailable && (
           <div className="mt-6">
+            { title !== 'Widget' && (<>
             {isConnected ? (
               <Button
                 variant="destructive"
@@ -115,6 +130,17 @@ function ChannelCard({
                 ) : (
                   title === "Instagram" || title === "Facebook Messenger" || title === "WhatsApp" ? "Coming Soon" : "Connect"
                 )}
+              </Button>
+            )}
+            </>)}
+
+            {title === "Widget" && (
+              <Button
+                variant="default"
+                className="w-full rounded-full bg-black text-white transition-all hover:bg-gray-800"
+                onClick={() => router.push(`/dashboard/agents/${id}/widget`)}
+              >
+                Settings
               </Button>
             )}
           </div>
@@ -236,6 +262,20 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
   };
 
   const channels = [
+    {
+      title: "Widget",
+      description: "Manage your widget functionality and settings",
+      logo: "/logos/widget.png",
+      features: [
+        "Control how your widget looks and behaves",
+        "Customize the widget to your style",
+      ],
+      isConnected: connectedChannels.whatsapp,
+      isLoading: loadingStates.whatsapp,
+      onConnect: handleWhatsAppConnect,
+      onDisconnect: () => handleDisconnect('whatsapp'),
+      isAvailable: true
+    },
     {
       title: "WhatsApp",
       description: "Connect your WhatsApp Business account to enable chat functionality",

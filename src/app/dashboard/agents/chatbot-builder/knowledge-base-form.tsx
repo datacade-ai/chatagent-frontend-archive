@@ -11,6 +11,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 type InputMethod = "files" | "text" | "website";
 
 interface KnowledgeBaseFormProps {
@@ -30,10 +31,11 @@ interface KnowledgeBaseFormProps {
   currentKnowledgeBaseData?: any;
   refetchSources?:any
   setRefetchSources?:()=>void
+  onUploadSuccess?: () => void;
 }
 
 export default function KnowledgeBaseForm({
-  currentKnowledgeBaseData,
+  onUploadSuccess,
   setRefetchSources,
   onKnowledgeBaseUploaded,
   savedState,
@@ -66,7 +68,8 @@ export default function KnowledgeBaseForm({
   const [parseError, setParseError] = useState("");
   const [retrainAgentButton, setRetrainAgentButton] = useState(false);
   const [retrainAgentModal, setRetrainAgentModal] = useState(false);
-  const [confirmationModal, setConfirmationModal] = useState(false);
+  
+  // const [confirmationModal, setConfirmationModal] = useState(false);
 
   // for sources page
   const [currentKnowledgeBases, setCurrentKnowledgeBases] = useState<any[]>([]);
@@ -193,14 +196,34 @@ export default function KnowledgeBaseForm({
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     console.log('event.target.files', event.target.files);
-    if (event.target.files && event.target.files.length < 2) {
-    const file = event.target.files?.[0];
-        setSelectedFiles([file]);
-      }
-      else {
-        if(event.target.files && event.target.files.length > 1) {
-        const file = event.target.files;
-        setSelectedFiles(Array.from(file));
+    if (event.target.files) {
+      if (event.target.files.length < 2) {
+        // Single file selected - check if it's a duplicate
+        const newFile = event.target.files[0];
+        const isDuplicate = selectedFiles.some(file => file.name === newFile.name);
+        
+        if (!isDuplicate) {
+          setSelectedFiles(prevFiles => [...prevFiles, newFile]);
+        } else {
+          toast.info(`File "${newFile.name}" is already selected.`);
+        }
+      } else {
+        // Multiple files selected - filter out duplicates
+        const newFiles = Array.from(event.target.files);
+        const uniqueNewFiles = newFiles.filter(newFile => 
+          !selectedFiles.some(existingFile => existingFile.name === newFile.name)
+        );
+        
+        // Add only unique files
+        if (uniqueNewFiles.length > 0) {
+          setSelectedFiles(prevFiles => [...prevFiles, ...uniqueNewFiles]);
+        }
+        
+        // Show notification about skipped duplicates
+        const duplicatesCount = newFiles.length - uniqueNewFiles.length;
+        if (duplicatesCount > 0) {
+          toast.info(`${duplicatesCount} duplicate file(s) were skipped.`);
+        }
       }
     }
   };
@@ -466,6 +489,8 @@ export default function KnowledgeBaseForm({
         }
       }
 
+      onKnowledgeBaseUploaded(knowledgeBaseId);
+
     } catch (error: any) {
       console.error("Error uploading knowledge base:", error);
       if (error.name === "AbortError") {
@@ -482,22 +507,23 @@ export default function KnowledgeBaseForm({
   };
 
   const handleUpload = async () => {
+    // Return if nothing to upload or missing organization ID
     if ((!selectedFiles.length && !urls.length && !textInput) || !organizationId) return;
 
     setIsUploading(true);
     setUploadError("");
-    
-    // Update upload stats
+
+    // Update upload stats for all content types
     setUploadStats({
       files: selectedFiles.length,
       urls: urls.length,
-      text: textInput ? 1 : 0
+      text: textInput ? 1 : 0,
     });
 
-    // Save what was uploaded - collect all content
+    // Track all uploaded items for UI display
     const uploadedItems: string[] = [];
     if (selectedFiles.length > 0) {
-      uploadedItems.push(selectedFiles[0].name);
+      uploadedItems.push(...selectedFiles.map(file => file.name));
     }
     if (urls.length > 0) {
       uploadedItems.push(...urls);
@@ -506,173 +532,156 @@ export default function KnowledgeBaseForm({
       uploadedItems.push('Text input');
     }
 
-    setUploadedContent({
-      type: 'files',
-      content: selectedFiles.length > 0 ? [selectedFiles[0].name] : []
-    });
-
-    setUploadStats(prev => ({
-      ...prev,
-      files: prev.files + 1
-    }));
-
+    // Track uploaded docs for Supabase insert
+    const uploadedResults: { id: string; summary: string; name: string }[] = [];
+    
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 600000);
 
     try {
-      let response;
-      let data;
-      let uploadedDocuments: string[] = [];
-      if (activeMethod === "website" && urls.length > 0) {
-        // Handle URL uploads
-        response = await fetch('/api/knowledge-base/upload-urls', {
+      // If ONLY text input without files/URLs, use the dedicated text handler
+      if (!selectedFiles.length && !urls.length && textInput) {
+        // Close the current process and call handleTextInput instead
+        clearTimeout(timeoutId);
+        setIsUploading(false);
+        return handleTextInput();
+      }
+
+      // 1. Process file uploads first (if any)
+      for (const file of selectedFiles) {
+        const formData = new FormData();
+        formData.append('organization_id', organizationId);
+        formData.append('agent_id', agentId);
+        formData.append('file', file);
+
+        try {
+          const response = await fetch('/api/knowledge-base/upload-file', {
+            method: 'POST',
+            body: formData,
+            signal: controller.signal,
+          });
+
+          if (!response.ok) {
+            console.error(`Failed to upload file: ${file.name}`);
+            continue;
+          }
+
+          const data = await response.json();
+          uploadedResults.push({ id: data.id, summary: data.summary, name: file.name });
+        } catch (err) {
+          console.error(`Error uploading ${file.name}:`, err);
+        }
+      }
+
+      // 2. Process URL uploads (if any)
+      if (urls.length > 0) {
+        const response = await fetch('/api/knowledge-base/upload-urls', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            agent_id: agentId,
-            urls: urls
-          }),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ agent_id: agentId, urls }),
           signal: controller.signal,
         });
-      } 
-      
-      else {
-        // Handle file uploads
+
+        if (response.ok) {
+          const data = await response.json();
+          const documents = data.response;
+          if (documents && documents.length) {
+            documents.forEach((doc: any) => {
+              uploadedResults.push({ id: doc.id, summary: doc.message, name: doc.file_name });
+            });
+          }
+        } else {
+          console.error('Failed to upload URLs');
+        }
+      }
+
+      // 3. Process text input (if any) - only if there are also files or URLs
+      if (textInput && (selectedFiles.length > 0 || urls.length > 0)) {
+        const textFile = new File([textInput], "text-input.txt", { type: "text/plain" });
         const formData = new FormData();
         formData.append("organization_id", organizationId);
         formData.append("agent_id", agentId);
+        formData.append("file", textFile);
 
-        if (selectedFiles.length > 0) {
-          formData.append("file", selectedFiles[0]);
+        try {
+          const response = await fetch('/api/knowledge-base/upload-file', {
+            method: 'POST',
+            body: formData,
+            signal: controller.signal,
+          });
+
+          if (response.ok) {
+            const data = await response.json();
+            uploadedResults.push({ id: data.id, summary: data.summary, name: 'Text Knowledge Base' });
+          }
+        } catch (err) {
+          console.error("Error uploading text content:", err);
         }
-
-        response = await fetch('/api/knowledge-base/upload-file', {
-          method: 'POST',
-          body: formData,
-          signal: controller.signal,
-        });
       }
 
-      
-
-      clearTimeout(timeoutId);
-
-      if (!response.ok) {
-        throw new Error("Failed to upload knowledge base");
-      }
-
-      data = await response.json();
-
-      // For URL uploads, handle the response array structure
-      if (activeMethod === "website" && data.response) {
-        const documents = data.response;
-        
-        // Use the first document's ID as the main knowledge base ID for state management
-        const knowledgeBaseId = documents[0]?.id;
-        
-        setKnowledgeBaseId(knowledgeBaseId);
-        setUploadSuccess(`${documents.length} documents uploaded successfully`);
-        setUploadSummary(`Processed ${documents.length} URLs into documents`);
+      // Update UI based on upload results
+      if (uploadedResults.length) {
+        setKnowledgeBaseId(uploadedResults[0].id);
+        setUploadSuccess(`${uploadedResults.length} item(s) uploaded successfully`);
+        setUploadSummary(`Processed ${uploadedResults.length} document(s)`);
         setShowUploadForm(false);
         
-        // Store the knowledge base in Supabase
-        if (documents.length > 0 && organizationId && userId) {
+        // Store uploaded content for display
+        setUploadedContent({
+          type: uploadedItems.length > 1 ? 'mixed' : activeMethod,
+          content: uploadedItems
+        });
+
+        // Store all uploadedResults in Supabase
+        if (organizationId && userId) {
           const supabase = createClient();
           
-          // Insert all documents into knowledge_bases
           const { error: insertError } = await supabase
-            .from("knowledge_bases")
+            .from('knowledge_bases')
             .insert(
-              documents.map((doc: any) => ({
-                id: doc.id,
-                organization_id: organizationId,
-                user_id: userId,
-                name: doc.file_name,
-                summary: doc.message,
+              uploadedResults.map((doc) => ({ 
+                id: doc.id, 
+                organization_id: organizationId, 
+                user_id: userId, 
+                name: doc.name, 
+                summary: doc.summary 
               }))
             );
-            
-            // Create relationships with the agent for all documents
-            if (agentId) {
-              const { error: relationError } = await supabase
-                .from("agents_knowledge_bases")
-                .insert(
-                  documents.map((doc: any) => ({
-                    agent_id: agentId,
-                    knowledge_base_id: doc.id,
-                    user_id: userId
-                  }))
-                );
-
-                if (relationError) {
-                  console.error("Error linking knowledge bases to agent:", relationError);
-                }
-              }
-        }
-      } else {
-        // Handle single document upload (file or text)
-        const knowledgeBaseId = data.id;
-
-        setKnowledgeBaseId(knowledgeBaseId);
-        setUploadSuccess(`Knowledge base uploaded successfully`);
-        setUploadSummary(data.summary);
-        setShowUploadForm(false);
-
-        // Store the knowledge base in Supabase
-        if (knowledgeBaseId && organizationId && userId) {
-          const supabase = createClient();
+          if (insertError) console.error('Error storing knowledge bases:', insertError);
           
-          const { error: insertError } = await supabase
-            .from("knowledge_bases")
-            .insert({
-              id: knowledgeBaseId,
-              organization_id: organizationId,
-              user_id: userId,
-              name: selectedFiles.length > 0 
-                ? selectedFiles[0].name 
-                : urls.length > 0 
-                  ? urls[0] 
-                  : "Text Knowledge Base",
-              summary: data.summary,
-            });
-
-          if (insertError) {
-            console.error("Error storing knowledge base in database:", insertError);
-          }
-
-          // Create the relationship with the agent
           if (agentId) {
             const { error: relationError } = await supabase
-              .from("agents_knowledge_bases")
-              .insert({
-                agent_id: agentId,
-                knowledge_base_id: knowledgeBaseId,
-                user_id: userId
-              });
-
-            if (relationError) {
-              console.error("Error linking knowledge base to agent:", relationError);
-            }
+              .from('agents_knowledge_bases')
+              .insert(
+                uploadedResults.map((doc) => ({ 
+                  agent_id: agentId, 
+                  knowledge_base_id: doc.id, 
+                  user_id: userId 
+                }))
+              );
+            if (relationError) console.error('Error linking knowledge bases to agent:', relationError);
           }
         }
-      }
-
-    } catch (error: any) {
-      console.error("Error uploading knowledge base:", error);
-      if (error.name === "AbortError") {
-        setUploadError(
-          "Upload timed out after 10 minutes. Please try again with smaller files or check your connection."
-        );
+        
+        if (onUploadSuccess) {
+          onUploadSuccess();
+        }
       } else {
-        setUploadError("Failed to upload knowledge base. Please try again.");
+        setUploadError('No knowledge bases were successfully uploaded');
+      }
+    } catch (error: any) {
+      console.error('Error uploading knowledge base:', error);
+      if (error.name === 'AbortError') {
+        setUploadError('Upload timed out after 10 minutes. Please try again with smaller files or check your connection.');
+      } else {
+        setUploadError('Failed to upload knowledge base. Please try again.');
       }
     } finally {
       clearTimeout(timeoutId);
       setIsUploading(false);
     }
   };
+  
 
   const handleTextInput = async () => {
     if (!textInput.trim() || !organizationId) return;
@@ -765,6 +774,10 @@ export default function KnowledgeBaseForm({
     } finally {
       clearTimeout(timeoutId);
       setIsUploading(false);
+    }
+
+    if (knowledgeBaseId) {
+      onKnowledgeBaseUploaded(knowledgeBaseId);
     }
   };
 
@@ -954,12 +967,12 @@ export default function KnowledgeBaseForm({
                           <div className="flex flex-col gap-2">
                             <p className="text-sm text-muted-foreground flex items-center gap-2">
                               <Upload className="h-4 w-4" />
-                              Upload a single PDF, DOCX, or TXT file
+                              Upload a PDF, DOCX, or TXT file
                             </p>
                             <div className="border-2 border-dashed rounded-lg p-6 text-center hover:border-primary/50 transition-colors">
                               <Input
                                 type="file"
-                                // multiple={true}
+                                multiple={true}
                                 accept=".pdf,.docx,.txt,.md"
                                 onChange={handleFileSelect}
                                 disabled={isUploading}
@@ -983,13 +996,13 @@ export default function KnowledgeBaseForm({
                                 animate={{ opacity: 1, y: 0 }}
                                 className="bg-muted/20 rounded-lg p-3"
                               >
-                                <div>
+                                <div className="max-h-40 overflow-y-auto thin-black-scrollbar">
                                   <div className="flex-col items-center gap-2">
-                                    {selectedFiles.map((file, index) => (
+                                    {selectedFiles && selectedFiles.map((file, index) => (
                                       <div key={index} className="flex justify-between items-center gap-2">
                                         <div className="flex gap-2">
                                         <FileText className="h-4 w-4 text-primary" />
-                                        <span className="text-sm">{file.name}</span>
+                                        <span className="text-sm">{file?.name}</span>
                                         </div>
                                         <Button
                                           variant="ghost"
