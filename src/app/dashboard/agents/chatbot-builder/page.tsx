@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import DashboardLayout from "@/components/dashboard-layout";
-import { SubscriptionCheck } from "@/components/subscription-check";
+import { SubscriptionCheck } from "@/utils/subscription-check";
 import {
   MessageSquare,
   Database,
