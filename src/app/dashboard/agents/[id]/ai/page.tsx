@@ -2,19 +2,9 @@
 
 import { useParams } from "next/navigation";
 import AgentSettingsForm from "@/components/agent-settings-form";
-import { createClient } from "../../../../../../supabase/client";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Save, Edit, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { motion, AnimatePresence } from "framer-motion";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useState } from "react";
-interface Agent {
-  id: string;
-  name: string;
-  main_prompt: string;
-}
 
 export default function AISettingsPage() {
   const params = useParams();
