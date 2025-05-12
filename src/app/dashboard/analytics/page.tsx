@@ -1,7 +1,7 @@
 import DashboardLayout from "@/components/dashboard-layout";
 import { createClient } from "../../../../supabase/server";
 import { redirect } from "next/navigation";
-import { SubscriptionCheck } from "@/components/subscription-check";
+import { SubscriptionCheck } from "@/utils/subscription-check";
 import {
   Card,
   CardContent,

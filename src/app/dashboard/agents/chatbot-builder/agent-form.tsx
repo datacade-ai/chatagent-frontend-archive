@@ -64,6 +64,7 @@ export default function AgentForm({
           return;
         }
 
+        
         // Fetch agents
         const { data: agentsData } = await supabase
           .from("agents")
@@ -130,13 +131,14 @@ export default function AgentForm({
         throw new Error("User not authenticated");
       }
 
+      const organizationId = user.user_metadata.organization_id;
       const { data: insertedAgent, error: agentError } = await supabase
         .from("agents")
         .insert({
           user_id: user.id,
           name: name,
           main_prompt: mainPrompt,
-          // organization_id: organizationId,
+          organization_id: organizationId,
         })
         .select()
         .single();
