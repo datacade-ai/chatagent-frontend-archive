@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "../../../../../../supabase/client";
 import ChatView from "@/components/ChatView";
-import { SubscriptionCheck } from "@/components/subscription-check";
+import { SubscriptionCheck } from "@/utils/subscription-check";
 import DashboardLayout from "@/components/dashboard-layout";
 import { RealtimeChannel } from "@supabase/supabase-js";
 
