@@ -70,6 +70,11 @@ export default function AgentTalkPlayground({
   const messagesEndRef = useRef(null);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [typingDots, setTypingDots] = useState("");
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   // Fetch user's organization ID if not provided
   useEffect(() => {
@@ -324,6 +329,25 @@ export default function AgentTalkPlayground({
     return () => clearTimeout(timer);
   }, []);
 
+  // Modify clipboard usage to be client-side only
+  const handleCopyToClipboard = async (text: string) => {
+    if (isClient && navigator.clipboard) {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (err) {
+        console.error('Failed to copy text: ', err);
+      }
+    }
+  };
+
+  // Modify window.location usage
+  const getOrigin = () => {
+    if (isClient) {
+      return window.location.origin;
+    }
+    return ''; // Return empty string during SSR
+  };
+
   return (
     <div className="flex flex-col h-[600px] border rounded-lg overflow-hidden mx-auto bg-background shadow-lg max-w-3xl">
       {/* Header */}
@@ -349,10 +373,9 @@ export default function AgentTalkPlayground({
                 <p className="text-xs text-muted-foreground">
                   Add this code to your website:
                 </p>
-                {/* <pre className="text-xs font-mono bg-zinc-950 text-zinc-100 p-2 rounded-md overflow-x-auto"> */}
                 <pre className="text-xs font-mono bg-zinc-950 text-zinc-100 p-2 rounded-md overflow-x-auto">
-{`<script 
-  src="${window.location.origin}/api/chatbot/widget.js"
+                  {`<script 
+  src="${getOrigin()}/api/chatbot/widget.js"
   data-agent-id="${agentId}"
   data-knowledge-base-id="${knowledgeBaseId}"
   data-organization-id="${organizationId}"
@@ -363,13 +386,12 @@ export default function AgentTalkPlayground({
   async
 ></script>`}
                 </pre>
-                <Button 
-                  // variant="secondary" 
+                <Button
                   size="sm" 
                   className="w-full text-xs bg-gray-500"
                   onClick={() => {
                     const embedCode = `<script 
-  src="${window.location.origin}/api/chatbot/widget.js"
+  src="${getOrigin()}/api/chatbot/widget.js"
   data-agent-id="${agentId}"
   data-knowledge-base-id="${knowledgeBaseId}"
   data-organization-id="${organizationId}"
@@ -379,7 +401,7 @@ export default function AgentTalkPlayground({
   data-position="bottom-right"
   async
 ></script>`;
-                    navigator.clipboard.writeText(embedCode);
+                    handleCopyToClipboard(embedCode);
                   }}
                 >
                   Copy to Clipboard
@@ -471,7 +493,7 @@ export default function AgentTalkPlayground({
                                       variant="ghost"
                                       size="sm"
                                       className="h-6 w-6 p-0 hover:bg-zinc-700"
-                                      onClick={() => navigator.clipboard.writeText(String(children))}
+                                      onClick={() => handleCopyToClipboard(String(children))}
                                     >
                                       <Copy className="h-3 w-3" />
                                     </Button>

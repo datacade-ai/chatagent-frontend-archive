@@ -1,14 +1,14 @@
 "use client";
-import { useState, useEffect} from "react";
+import { useState, useEffect } from "react";
 import DashboardLayout from "@/components/dashboard-layout";
 import { SubscriptionCheck } from "@/utils/subscription-check";
+import dynamic from 'next/dynamic';
 import {
   MessageSquare,
   Database,
   ChevronLeft,
   ArrowLeft,
   ChevronRight,
-
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,8 +18,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import AgentForm from "./agent-form";
-import KnowledgeBaseForm from "./knowledge-base-form";
 import { createClient } from "../../../../../supabase/client";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -38,6 +36,24 @@ interface KnowledgeBase {
   file_type?: string;
 }
 
+// Dynamically import components that use browser APIs
+const AgentForm = dynamic(() => import('./agent-form'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex items-center justify-center p-8">
+      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+    </div>
+  ),
+});
+
+const KnowledgeBaseForm = dynamic(() => import('./knowledge-base-form'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex items-center justify-center p-8">
+      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+    </div>
+  ),
+});
 
 // Add this function to get the appropriate file icon based on extension
 const getFileIcon = (fileName: string) => {
@@ -158,10 +174,6 @@ const KnowledgeBaseCard = ({ kb, onRemove, deletingId }: { kb: KnowledgeBase, on
   );
 };
 
-
-
-
-
 export default function ChatbotBuilder() {
   const [selectedAgentId, setSelectedAgentId] = useState<string>("");
   const [selectedKnowledgeBaseId, setSelectedKnowledgeBaseId] = useState<string>("");
@@ -185,7 +197,7 @@ export default function ChatbotBuilder() {
       id: string;
       name: string;
       mainPrompt: string;
-      knowledgeBaseId: string;
+      knowledgeBaseId?: string;
     } | null;
   } | null>(null);
 
@@ -193,6 +205,14 @@ export default function ChatbotBuilder() {
   const [refetchSources, setRefetchSources] = useState<boolean>(false);
   const [showCreateAgentNotification, setShowCreateAgentNotification] = useState(false);
   const [refetchSourcesFromPage, setRefetchSourcesFromPage] = useState<boolean>(false);
+
+  // Add a state to track if we're on the client
+  const [isClient, setIsClient] = useState(false);
+
+  // Set isClient to true when component mounts
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   const handleUploadSuccess = () => {
     setRefetchSourcesFromPage(!refetchSourcesFromPage);
@@ -381,6 +401,13 @@ export default function ChatbotBuilder() {
 
   const router = useRouter();
 
+  // Modify the navigation to use router only on client side
+  const handleNavigation = (path: string) => {
+    if (isClient) {
+      router.push(path);
+    }
+  };
+
   return (
     <SubscriptionCheck bypassCheck={true}>
       {/* <DashboardNavbar /> */}
@@ -397,7 +424,7 @@ export default function ChatbotBuilder() {
                 Build your AI chatbot step by step
               </p>
               </div>
-              <Button variant="outline" onClick={() => router.push("/dashboard/agents")}>
+              <Button variant="outline" onClick={() => handleNavigation("/dashboard/agents")}>
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Agents
               </Button>
@@ -523,7 +550,7 @@ export default function ChatbotBuilder() {
                   
             </Button> */}
             {currentStep === "playground" && (
-              <Button variant="outline" onClick={() => router.push("/dashboard/agents")} className="flex items-center gap-1 rounded-full">
+              <Button variant="outline" onClick={() => handleNavigation("/dashboard/agents")} className="flex items-center gap-1 rounded-full">
                 Done
                 <ChevronRight className="h-4 w-4 ml-2" />
               </Button>

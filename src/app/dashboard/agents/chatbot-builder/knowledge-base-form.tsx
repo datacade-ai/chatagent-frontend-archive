@@ -68,6 +68,7 @@ export default function KnowledgeBaseForm({
   const [parseError, setParseError] = useState("");
   const [retrainAgentButton, setRetrainAgentButton] = useState(false);
   const [retrainAgentModal, setRetrainAgentModal] = useState(false);
+  const [isClient, setIsClient] = useState(false);
   
   // const [confirmationModal, setConfirmationModal] = useState(false);
 
@@ -193,6 +194,17 @@ export default function KnowledgeBaseForm({
       setKnowledgeBaseId(savedState.id);
     }
   }, [savedState]);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
+  const getPathname = () => {
+    if (isClient) {
+      return window.location.pathname;
+    }
+    return '';
+  };
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     console.log('event.target.files', event.target.files);
@@ -1228,8 +1240,8 @@ export default function KnowledgeBaseForm({
                                   <h4 className="font-medium text-sm text-muted-foreground mb-3">Uploaded Content</h4>
                                   <p className="text-sm text-muted-foreground mb-3">
                                     Press <span className="font-bold text-black">{
-                                      window.location.pathname.includes('sources') ? 'Retrain Agent' : 'Train Agent'
-                                      }</span> to train your agent with the uploaded knowledge base or press <span className="font-bold text-black">Upload Another</span> to add more knowledge bases
+                                      getPathname().includes('sources') ? 'Retrain Agent' : 'Train Agent'
+                                    }</span> to train your agent with the uploaded knowledge base or press <span className="font-bold text-black">Upload Another</span> to add more knowledge bases
                                   </p>
                                   
                                   <div className="space-y-2">
