@@ -31,7 +31,7 @@ const MetricCard = ({
         <div className="flex justify-between items-start">
           <div>
             <p className="text-sm font-medium text-muted-foreground mb-1">{title}</p>
-            <h3 className={cn("text-2xl font-bold", valueClassName)}>{value}</h3>
+            <h3 className={cn("text-2xl font-bold max-w-40 truncate", valueClassName)}>{value}</h3>
             {description && (
               <p className="text-sm text-muted-foreground mt-1">{description}</p>
             )}
@@ -51,7 +51,7 @@ const MetricCard = ({
             )}
             <span
               className={cn(
-                "text-sm font-medium",
+                "text-sm font-medium ",
                 change.improved ? "text-dashboard-primary-green" : "text-dashboard-primary-red"
               )}
             >
