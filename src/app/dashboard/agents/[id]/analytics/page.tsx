@@ -16,6 +16,7 @@ import {
   Star 
 } from "lucide-react";
 import { useParams } from "next/navigation";
+import { Button } from "@/components/ui/button";
 
 
 
@@ -77,6 +78,9 @@ export default function AgentAnalytics() {
   const [conversationcount, setConversationcount] = useState(0);
   const [totalAiMessages, setTotalAiMessages] = useState(0);
   const [totalHumanMessages, setTotalHumanMessages] = useState(0);
+
+
+
   // Simulate loading the data
   useEffect(() => {
 
@@ -115,15 +119,20 @@ export default function AgentAnalytics() {
       if (!humanMessagesError && humanMessagesData) {
         setTotalHumanMessages(humanMessagesData.length);
       }
+
+      
     };
     
     fetchData();
   }, []);
 
   return (
-    <div className="container py-8 mx-auto">
+    <div className="container pb-8 pt-4 mx-auto">
       {/* <Header /> */}
-      
+      <div className="flex justify-between items-center pb-4">
+        <h1 className="text-2xl font-bold">Analytics Coming Soon!</h1>
+        
+      </div>
       {/* Top metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <MetricCard
