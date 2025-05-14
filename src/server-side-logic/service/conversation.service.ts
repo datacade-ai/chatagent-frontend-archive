@@ -30,7 +30,7 @@ class ConversationService {
         const createHumanConversationDetail: ConversationDetail = {
             conversation_id: conversation.id,
             message: message,
-            sender_type: SenderDetailType.HUMAN,
+            sender_type: SenderDetailType.USER,
             organization_id: organizationId,
         }
 
@@ -44,7 +44,12 @@ class ConversationService {
         await this.saveAndBroadcast(createHumanConversationDetail)
         await this.saveAndBroadcast(createAIChatbotConversationDetail)
         
-        return conversation
+        return {
+            id: conversation.id,
+            thread_id: aiResponse.thread_id,
+            status: conversation.status,
+            message: aiResponse.message
+        }
     }
 
     // send subsequent messages to the conversation
@@ -58,7 +63,7 @@ class ConversationService {
         const createHumanConversationDetail: ConversationDetail = {
             conversation_id: conversationId,
             message: message,
-            sender_type: SenderDetailType.HUMAN,
+            sender_type: SenderDetailType.USER,
             organization_id: organization_id,
         }
 

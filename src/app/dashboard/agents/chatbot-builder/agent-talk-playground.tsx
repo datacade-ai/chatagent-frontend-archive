@@ -22,9 +22,11 @@ interface Message {
   role: "user" | "ai";
 }
 
-interface AgentTalkResponse {
-  messages: Message[];
+interface ConversationResponse {
+  id: string;
   thread_id: string;
+  status: string;
+  message: string;
 }
 
 interface AgentTalkPlaygroundProps {
@@ -56,6 +58,7 @@ export default function AgentTalkPlayground({
 }: AgentTalkPlaygroundProps) {
   // State for input fields
   const [userMessage, setUserMessage] = useState("");
+  const [conversationId, setConversationId] = useState("");
   const [threadId, setThreadId] = useState("");
   const [agentId, setAgentId] = useState(initialAgentId);
   const [organizationId, setOrganizationId] = useState(initialOrganizationId);
@@ -63,7 +66,6 @@ export default function AgentTalkPlayground({
 
   // State for conversation
   const [messages, setMessages] = useState<Message[]>([]);
-  const [currentThreadId, setCurrentThreadId] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [isFetchingOrgId, setIsFetchingOrgId] = useState(false);
@@ -76,50 +78,6 @@ export default function AgentTalkPlayground({
     setIsClient(true);
   }, []);
 
-  // Fetch user's organization ID if not provided
-  useEffect(() => {
-    const fetchUserOrganizationId = async () => {
-      // Skip if organization ID is already set or we're already fetching
-      if (organizationId || isFetchingOrgId) return;
-
-      setIsFetchingOrgId(true);
-      try {
-        const supabase = createClient();
-
-        // Get current user
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-
-        if (!user) {
-          console.error("User not authenticated");
-          return;
-        }
-
-        // Get user's organization ID
-        const { data: userData, error: userError } = await supabase
-          .from("users")
-          .select("organization_id")
-          .eq("id", user.id)
-          .single();
-
-        if (userError) {
-          console.error("Error fetching user data:", userError);
-          return;
-        }
-
-        if (userData?.organization_id) {
-          setOrganizationId(userData.organization_id);
-        }
-      } catch (error) {
-        console.error("Error fetching organization ID:", error);
-      } finally {
-        setIsFetchingOrgId(false);
-      }
-    };
-
-    fetchUserOrganizationId();
-  }, [organizationId, isFetchingOrgId]);
 
   // Function to talk to the agent
   const talkToAgent = async () => {
@@ -128,8 +86,8 @@ export default function AgentTalkPlayground({
       return;
     }
 
-    if (!threadId && !organizationId) {
-      setError("Either Thread ID or Organization ID is required");
+    if (!organizationId) {
+      setError("Organization ID is required");
       return;
     }
 
@@ -143,132 +101,57 @@ export default function AgentTalkPlayground({
     setError("");
 
     try {
-      const payload: any = {
-        latest_user_message: currentMessage,
-      };
+      let response;
+      let data: ConversationResponse;
 
-      // Add optional fields if they exist
-      if (threadId) payload.thread_id = threadId;
-      if (agentId) payload.agent_id = agentId;
-      if (organizationId) payload.organization_id = organizationId;
-      if (knowledgeBaseId) {
-        payload.knowledge_bases = [knowledgeBaseId];
-      }
+      if (!conversationId) {
+        // Initiate new conversation
+        response = await fetch('/api/conversation/initiate-conversation', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            agentId,
+            organizationId,
+            message: currentMessage
+          }),
+        });
 
-      // First, store the conversation in Supabase
-      const supabase = createClient();
-      let conversationId = "";
-
-      if (organizationId) {
-        try {
-          let conversationData;
-
-          // Check if a conversation with this thread_id already exists
-          if (threadId) {
-            const { data: existingConversation, error: fetchError } =
-              await supabase
-                .from("conversations")
-                .select()
-                .eq("thread_id", threadId)
-                .eq("organization_id", organizationId)
-                .order("created_at", { ascending: false })
-                .limit(1)
-                .single();
-
-            if (!fetchError && existingConversation) {
-              conversationData = existingConversation;
-            }
-          }
-
-          // If no existing conversation found, create a new one
-          if (!conversationData) {
-            const { data: newConversation, error: conversationError } =
-              await supabase
-                .from("conversations")
-                .insert({
-                  thread_id: threadId || "new_thread",
-                  status: "AI",
-                  organization_id: organizationId,
-                  agent_id: agentId
-                })
-                .select()
-                .single();
-
-            if (conversationError) throw conversationError;
-            conversationData = newConversation;
-          }
-
-          if (conversationData) {
-            conversationId = conversationData.id;
-
-            // Store the user message
-            await supabase.from("conversation_details").insert({
-              conversation_id: conversationId,
-              message: currentMessage,
-              sender_type: "user",
-            });
-          }
-        } catch (error) {
-          console.error("Error storing conversation in Supabase:", error);
+        if (!response.ok) {
+          throw new Error(`Failed to initiate conversation: ${response.statusText}`);
         }
-      }
 
-      // Call the external API
-      const response = await fetch(`/api/agent/graph`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(
-          errorData.message ||
-            `Error: ${response.status} ${response.statusText}`,
-        );
-      }
-
-      const data: AgentTalkResponse = await response.json();
-      // Update messages with the AI response while preserving the user message
-      setMessages(prev => {
-        // Find all messages except the last AI response (if any)
-        const messagesWithoutLastAI = prev.filter((msg, idx) => 
-          !(idx === prev.length - 1 && msg.role === "ai")
-        );
-        // Add the new AI response
-        return [...messagesWithoutLastAI, data.messages[data.messages.length - 1]];
-      });
-      setCurrentThreadId(data.thread_id);
-
-      // Update thread ID field with the new thread ID if it was empty
-      if (!threadId) {
+        data = await response.json();
+        setConversationId(data.id);
         setThreadId(data.thread_id);
-
-        // Update the thread_id in the conversation record if we created one
-        if (conversationId && organizationId) {
-          await supabase
-            .from("conversations")
-            .update({ thread_id: data.thread_id })
-            .eq("id", conversationId);
+        
+        // Add AI response to messages
+        if (data.message) {
+          setMessages(prev => [...prev, { content: data.message, role: "ai" }]);
         }
-      }
+      } else {
+        // Send message to existing conversation
+        response = await fetch('/api/conversation/send-message', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            conversationId,
+            message: currentMessage
+          }),
+        });
 
-      // Store the AI response in Supabase if we have a conversation ID
-      if (conversationId && data.messages.length > 0) {
-        try {
-          // Get the last message (AI response)
-          const aiMessage = data.messages[data.messages.length - 1];
-          if (aiMessage.role === "ai") {
-            await supabase.from("conversation_details").insert({
-              conversation_id: conversationId,
-              message: aiMessage.content,
-              sender_type: "ai",
-            });
-          }
-        } catch (error) {
-          console.error("Error storing AI response in Supabase:", error);
+        if (!response.ok) {
+          throw new Error(`Failed to send message: ${response.statusText}`);
+        }
+
+        data = await response.json();
+        
+        // Add AI response to messages
+        if (data.message) {
+          setMessages(prev => [...prev, { content: data.message, role: "ai" }]);
         }
       }
     } catch (err: any) {
@@ -285,8 +168,8 @@ export default function AgentTalkPlayground({
   // Reset the conversation
   const resetConversation = () => {
     setMessages([]);
+    setConversationId("");
     setThreadId("");
-    setCurrentThreadId("");
     setError("");
   };
 
@@ -469,16 +352,13 @@ export default function AgentTalkPlayground({
                     )}>
                       {message.role === "user" ? "U" : "AI"}
                     </div>
-                    {/* <span className="text-xs font-medium">
-                      {message.role === "user" ? "You" : "Agent"}
-                    </span> */}
                     <span className="text-xs opacity-70">
                       {format(new Date(), "h:mm a")}
                     </span>
                   </div>
                   <div className="text-sm whitespace-pre-wrap leading-relaxed">
                     {message.role === "user" ? (
-                      message.content
+                      message.content || ''
                     ) : (
                       <div className="prose prose-sm dark:prose-invert max-w-none prose-headings:text-primary prose-a:text-primary prose-strong:text-primary/90 prose-code:text-primary prose-pre:bg-zinc-950 prose-pre:border prose-pre:border-border prose-pre:rounded-lg prose-pre:p-0 prose-blockquote:border-l-primary prose-blockquote:bg-muted/50 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg prose-table:border prose-table:border-border prose-th:bg-muted prose-th:border-border prose-td:border-border prose-p:my-2 prose-headings:my-3 prose-ul:my-2 prose-ol:my-2 prose-blockquote:my-3 prose-pre:my-3 prose-table:my-3">
                         <ReactMarkdown
@@ -586,7 +466,7 @@ export default function AgentTalkPlayground({
                             )
                           }}
                         >
-                          {message.content.trim()}
+                          {(message.content || '').trim()}
                         </ReactMarkdown>
                       </div>
                     )}
@@ -598,14 +478,9 @@ export default function AgentTalkPlayground({
               <div className="flex justify-start animate-in fade-in slide-in-from-bottom-2 duration-300">
                 <div className="max-w-[80%] p-3 rounded-2xl bg-muted rounded-bl-none shadow-sm">
                   <div className="flex items-center gap-2">
-                    {/* <div className="w-6 h-6 rounded-full bg-background/20 flex items-center justify-center text-xs">
-                      AI
-                    </div>
-                    <span className="text-xs font-medium">Agent</span> */}
                     <div className="flex items-center gap-2">
                       <span className="text-sm opacity-90">typing</span>
                       <div className="loader"></div>
-                      {/* <span className="w-6 text-xs opacity-70">{typingDots}</span> */}
                     </div>
                   </div>
                 </div>
@@ -633,8 +508,6 @@ export default function AgentTalkPlayground({
             value={userMessage}
             onChange={(e) => setUserMessage(e.target.value)}
             placeholder="Type your message..."
-            // className="min-h-[60px] resize-none focus-visible:ring-primary transition-all duration-200 bg-background"
-            // className="resize-none focus-visible:ring-primary transition-all duration-200 bg-background"
             className="resize-none focus-visible:ring-primary transition-all duration-200 bg-background"
             
             onKeyDown={(e) => {
