@@ -349,7 +349,7 @@ export default function AgentTalkPlayground({
   };
 
   return (
-    <div className="flex flex-col h-[600px] border rounded-lg overflow-hidden mx-auto bg-background shadow-lg max-w-3xl">
+    <div className="flex flex-col h-[600px] shadow-none border rounded-lg overflow-hidden mx-auto bg-background max-w-3xl">
       {/* Header */}
       <div className="p-4 flex items-center justify-between bg-zinc-900 text-white">
         <div className="flex flex-col">
@@ -465,13 +465,13 @@ export default function AgentTalkPlayground({
                       "w-6 h-6 rounded-full flex items-center justify-center text-xs",
                       message.role === "user" 
                         ? "bg-primary-foreground/20 text-primary-foreground"
-                        : "bg-background/20 text-foreground"
+                        : "bg-white text-foreground"
                     )}>
                       {message.role === "user" ? "U" : "AI"}
                     </div>
-                    <span className="text-xs font-medium">
+                    {/* <span className="text-xs font-medium">
                       {message.role === "user" ? "You" : "Agent"}
-                    </span>
+                    </span> */}
                     <span className="text-xs opacity-70">
                       {format(new Date(), "h:mm a")}
                     </span>
@@ -598,13 +598,14 @@ export default function AgentTalkPlayground({
               <div className="flex justify-start animate-in fade-in slide-in-from-bottom-2 duration-300">
                 <div className="max-w-[80%] p-3 rounded-2xl bg-muted rounded-bl-none shadow-sm">
                   <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-full bg-background/20 flex items-center justify-center text-xs">
+                    {/* <div className="w-6 h-6 rounded-full bg-background/20 flex items-center justify-center text-xs">
                       AI
                     </div>
-                    <span className="text-xs font-medium">Agent</span>
-                    <div className="flex items-center gap-1">
-                      <span className="text-xs opacity-70">typing</span>
-                      <span className="w-6 text-xs opacity-70">{typingDots}</span>
+                    <span className="text-xs font-medium">Agent</span> */}
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm opacity-90">typing</span>
+                      <div className="loader"></div>
+                      {/* <span className="w-6 text-xs opacity-70">{typingDots}</span> */}
                     </div>
                   </div>
                 </div>
@@ -627,12 +628,15 @@ export default function AgentTalkPlayground({
 
       {/* Input area */}
       <div className="border-t p-4 bg-zinc-50 dark:bg-zinc-900/50">
-        <div className="flex gap-2">
+        <div className="flex items-center justify-center gap-2">
           <Textarea
             value={userMessage}
             onChange={(e) => setUserMessage(e.target.value)}
             placeholder="Type your message..."
-            className="min-h-[60px] resize-none focus-visible:ring-primary transition-all duration-200 bg-background"
+            // className="min-h-[60px] resize-none focus-visible:ring-primary transition-all duration-200 bg-background"
+            // className="resize-none focus-visible:ring-primary transition-all duration-200 bg-background"
+            className="resize-none focus-visible:ring-primary transition-all duration-200 bg-background"
+            
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
