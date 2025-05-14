@@ -133,14 +133,14 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
       <div className="max-w-5xl mx-auto space-y-6 p-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <Button
+            {/* <Button
               variant="ghost"
               size="icon"
               onClick={() => router.back()}
               className="rounded-full hover:bg-gray-100"
             >
               <ArrowLeft className="h-5 w-5" />
-            </Button>
+            </Button> */}
             <div>
               <h1 className="text-3xl font-bold tracking-tight">
                 {agent.name} - Playground

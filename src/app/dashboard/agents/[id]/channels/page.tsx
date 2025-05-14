@@ -51,7 +51,7 @@ function ChannelCard({
       
       <div className="relative flex h-full flex-col p-6">
         {/* Header Section */}
-        <div className="flex items-center justify-evenly mb-6">
+        <div className={`flex items-center mb-6 ${title === "Widget" ? "justify-center" : "justify-evenly"}`}>
           <div className="relative h-32 w-32 flex items-center justify-center">
             <Image
               src={logo}
@@ -66,12 +66,12 @@ function ChannelCard({
                 isConnected ? (
               <div className="flex items-center gap-2 rounded-full bg-green-50 px-3 py-1">
                 <CheckCircle2 className="h-4 w-4 text-green-600" />
-                <span className="text-sm font-medium text-green-600">Connected</span>
+                <span className="text-xs font-medium text-green-600">Connected</span>
               </div>
             ) : (
               <div className="flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1">
                 <AlertCircle className="h-4 w-4 text-amber-600" />
-                <span className="text-sm font-medium text-amber-600">Not Connected</span>
+                <span className="text-xs font-medium text-amber-600">Not Connected</span>
               </div>
             )
             )}
