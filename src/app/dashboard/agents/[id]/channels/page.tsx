@@ -119,7 +119,7 @@ function ChannelCard({
               <Button
 
                 onClick={onConnect}
-                disabled={isLoading || title === "Instagram" || title === "Facebook Messenger" || title === "WhatsApp"}
+                disabled={isLoading || title === "Instagram" || title === "Facebook Messenger"}
                 className="w-full rounded-full bg-black text-white transition-all hover:bg-gray-800"
               >
                 {isLoading ? (
@@ -128,7 +128,7 @@ function ChannelCard({
                     <span>Connecting...</span>
                   </div>
                 ) : (
-                  title === "Instagram" || title === "Facebook Messenger" || title === "WhatsApp" ? "Coming Soon" : "Connect"
+                  title === "Instagram" || title === "Facebook Messenger"  ? "Coming Soon" : "Connect"
                 )}
               </Button>
             )}
