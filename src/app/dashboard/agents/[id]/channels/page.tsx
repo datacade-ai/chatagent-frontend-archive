@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/use-toast";
 import Image from "next/image";
 import DashboardLayout from "@/components/dashboard-layout";
 import { useRouter } from "next/navigation";
+import { WhatsAppConnectModal } from "@/components/WhatsAppConnectModal";
 
 interface ChannelCardProps {
   title: string;
@@ -40,9 +41,8 @@ function ChannelCard({
     const url = window.location.href.split("/");
     console.log(url, "url");
     const id = url[5];
-    console.log(id, "id");
-      
-      
+    console.log(id, "id");  
+    console.log(isConnected, "isConnected");
 
   return (
     <Card className="relative h-full overflow-hidden border border-slate-200 bg-white transition-all hover:shadow-lg">
@@ -98,7 +98,8 @@ function ChannelCard({
         {/* Action Button */}
         {isAvailable && (
           <div className="mt-6">
-            { title !== 'Widget' && (<>
+            { title !== 'Widget' && (
+            <>
             {isConnected ? (
               <Button
                 variant="destructive"
@@ -347,6 +348,7 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
         </div>
 
         {/* WhatsApp Connect Modal */}
+        <WhatsAppConnectModal isOpen={isWhatsAppModalOpen} onClose={() => setIsWhatsAppModalOpen(false)} currentAgentId={agentId} />
         
       </div>
     </DashboardLayout>
