@@ -1,19 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
+  Card
 } from "@/components/ui/card";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 import { createClient } from "../../../../../../supabase/client";
 import { useToast } from "@/components/ui/use-toast";
 import Image from "next/image";
 import DashboardLayout from "@/components/dashboard-layout";
+import { useRouter } from "next/navigation";
 
 interface ChannelCardProps {
   title: string;
@@ -38,6 +35,15 @@ function ChannelCard({
   onDisconnect,
   isAvailable = true,
 }: ChannelCardProps) {
+  const router = useRouter();
+  
+    const url = window.location.href.split("/");
+    console.log(url, "url");
+    const id = url[5];
+    console.log(id, "id");
+      
+      
+
   return (
     <Card className="relative h-full overflow-hidden border border-slate-200 bg-white transition-all hover:shadow-lg">
       {/* Gradient Border Effect */}
@@ -45,27 +51,32 @@ function ChannelCard({
       
       <div className="relative flex h-full flex-col p-6">
         {/* Header Section */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="relative h-32 w-32">
+        <div className={`flex items-center mb-6 ${title === "Widget" ? "justify-center" : "justify-evenly"}`}>
+          <div className="relative h-32 w-32 flex items-center justify-center">
             <Image
               src={logo}
               alt={`${title} logo`}
-              fill
+              width={title === "Widget" ? 75 : 55}
+              height={title === "Widget" ? 75 : 55}
               className="object-contain"
             />
           </div>
           <div className="flex items-center">
-            {isConnected ? (
+            {title !== "Widget" && (
+                isConnected ? (
               <div className="flex items-center gap-2 rounded-full bg-green-50 px-3 py-1">
                 <CheckCircle2 className="h-4 w-4 text-green-600" />
-                <span className="text-sm font-medium text-green-600">Connected</span>
+                <span className="text-xs font-medium text-green-600">Connected</span>
               </div>
             ) : (
               <div className="flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1">
                 <AlertCircle className="h-4 w-4 text-amber-600" />
-                <span className="text-sm font-medium text-amber-600">Not Connected</span>
+                <span className="text-xs font-medium text-amber-600">Not Connected</span>
               </div>
+            )
             )}
+
+            
           </div>
         </div>
 
@@ -87,6 +98,7 @@ function ChannelCard({
         {/* Action Button */}
         {isAvailable && (
           <div className="mt-6">
+            { title !== 'Widget' && (<>
             {isConnected ? (
               <Button
                 variant="destructive"
@@ -105,8 +117,9 @@ function ChannelCard({
               </Button>
             ) : (
               <Button
+
                 onClick={onConnect}
-                disabled={isLoading}
+                disabled={isLoading || title === "Instagram" || title === "Facebook Messenger" || title === "WhatsApp"}
                 className="w-full rounded-full bg-black text-white transition-all hover:bg-gray-800"
               >
                 {isLoading ? (
@@ -115,8 +128,19 @@ function ChannelCard({
                     <span>Connecting...</span>
                   </div>
                 ) : (
-                  "Connect"
+                  title === "Instagram" || title === "Facebook Messenger" || title === "WhatsApp" ? "Coming Soon" : "Connect"
                 )}
+              </Button>
+            )}
+            </>)}
+
+            {title === "Widget" && (
+              <Button
+                variant="default"
+                className="w-full rounded-full bg-black text-white transition-all hover:bg-gray-800"
+                onClick={() => router.push(`/dashboard/agents/${id}/widget`)}
+              >
+                Settings
               </Button>
             )}
           </div>
@@ -145,6 +169,26 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
   });
   const { toast } = useToast();
   const agentId = params.id;
+  const [isWhatsAppModalOpen, setIsWhatsAppModalOpen] = useState(false);
+  const [connectedWhatsAppAccount, setConnectedWhatsAppAccount] = useState<any>(null);
+
+  useEffect(() => {
+    async function checkWhatsAppConnection() {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from('whatsapp_business_accounts')
+        .select('*')
+        .single();
+        
+      if (!error && data) {
+        setConnectedWhatsAppAccount(data);
+        console.log(data);
+        setConnectedChannels(prev => ({ ...prev, whatsapp: data.agent_id === agentId }));
+      }
+    }
+    
+    checkWhatsAppConnection();
+  }, [agentId]);
 
   const handleConnect = async (channel: string) => {
     try {
@@ -193,8 +237,7 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
         throw new Error("User not authenticated");
       }
 
-      // Here you would implement the actual disconnection logic for each channel
-      // This is a placeholder for demonstration
+      await supabase.from('whatsapp_business_accounts').delete().eq('agent_id', agentId);
       await new Promise(resolve => setTimeout(resolve, 1500));
       
       setConnectedChannels(prev => ({ ...prev, [channel]: false }));
@@ -214,7 +257,25 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
     }
   };
 
+  const handleWhatsAppConnect = () => {
+    setIsWhatsAppModalOpen(true);
+  };
+
   const channels = [
+    {
+      title: "Widget",
+      description: "Manage your widget functionality and settings",
+      logo: "/logos/widget.png",
+      features: [
+        "Control how your widget looks and behaves",
+        "Customize the widget to your style",
+      ],
+      isConnected: connectedChannels.whatsapp,
+      isLoading: loadingStates.whatsapp,
+      onConnect: handleWhatsAppConnect,
+      onDisconnect: () => handleDisconnect('whatsapp'),
+      isAvailable: true
+    },
     {
       title: "WhatsApp",
       description: "Connect your WhatsApp Business account to enable chat functionality",
@@ -227,7 +288,7 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
       ],
       isConnected: connectedChannels.whatsapp,
       isLoading: loadingStates.whatsapp,
-      onConnect: () => handleConnect('whatsapp'),
+      onConnect: handleWhatsAppConnect,
       onDisconnect: () => handleDisconnect('whatsapp'),
       isAvailable: true
     },
@@ -284,6 +345,9 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
             ))}
           </div>
         </div>
+
+        {/* WhatsApp Connect Modal */}
+        
       </div>
     </DashboardLayout>
   );
