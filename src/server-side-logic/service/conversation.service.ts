@@ -69,7 +69,7 @@ class ConversationService {
 
         await this.saveAndBroadcast(createHumanConversationDetail)
 
-        if ( status !== ConversationStatus.AI) return
+        if ( status !== ConversationStatus.AI) return createHumanConversationDetail;
 
         const aiResponse = await fastApiRestApiService.forwardMessageToAI(agent_id, message, thread_id)
 
