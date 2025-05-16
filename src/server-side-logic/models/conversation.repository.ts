@@ -7,6 +7,15 @@ export enum ConversationStatus {
   HUMAN = "human"
 }
 
+export enum ConversationChannel {
+  WIDGET = "widget",
+  WHATSAPP = "whatsapp"
+}
+
+export interface WhatsappMetadata {
+  phone_number: string;
+}
+
 export interface Conversation {
   id: string;
   thread_id: string;
@@ -15,9 +24,11 @@ export interface Conversation {
   organization_id: string;
   created_at: Date;
   updated_at: Date;
-  is_resolved: boolean;
+  is_closed: boolean;
   conversation_details: ConversationDetail[];
   agents: Agent;
+  channel: ConversationChannel;
+  metadata: WhatsappMetadata | {};
 }
 
 export interface CreateConversation {
@@ -25,6 +36,8 @@ export interface CreateConversation {
   agent_id: string;
   status: ConversationStatus;
   organization_id: string;
+  channel: ConversationChannel;
+  metadata: WhatsappMetadata | {};
 }
 
 class ConversationManager extends BaseManager<Conversation> {
@@ -39,7 +52,7 @@ class ConversationManager extends BaseManager<Conversation> {
   }
 
   async getConversationById(conversationId: string){
-    return this.findBy({id: conversationId})
+    return this.findBy({ id: conversationId })
   }
 
   async updateConversation(conversationId: string, conversation: Partial<Conversation>){
@@ -48,8 +61,18 @@ class ConversationManager extends BaseManager<Conversation> {
 
   async getOpenConversations() {
     return this.findBy(
-      { is_resolved: false },
+      { is_closed: false },
       ["id", "created_at", "agent_id", "conversation_details( id,sender_type,created_at )", "agents!agent_id(id, max_time_to_close)"]
+    )
+  }
+
+  async getConversationByWhatsappPhone(phoneNumber: string) {
+    return this.findBy(
+      { 
+        is_closed: false,
+        channel: ConversationChannel.WHATSAPP,
+        metadata: { phone_number: phoneNumber }
+      }
     )
   }
 }

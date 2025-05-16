@@ -15,7 +15,6 @@
 
     async findBy(where: Partial<T>,select: string[] = ["*"],limit: number = 1,orderBy: string = "id",ascending: boolean = false): Promise<T[]> {
         await this.createClient();
-        console.log("select", select)
         let query = this.supabase
               .from(this.tablename)
               .select(select.join(","))

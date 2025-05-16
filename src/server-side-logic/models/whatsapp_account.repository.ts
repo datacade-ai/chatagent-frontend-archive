@@ -1,0 +1,22 @@
+import { BaseManager } from './baseManager';
+
+export interface WhatsappAccount {
+  id: number;
+  access_token: string;
+  display_phone_number: string;
+  phone_number_id: string;
+  agent_id: string;
+  organization_id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+class WhatsappAccountManager extends BaseManager<WhatsappAccount> {
+  tablename = 'whatsapp_business_accounts';
+
+  async getWhatsappAccountByPhoneNumberId(phone_number_id: string){
+    return this.findBy({phone_number_id: phone_number_id})
+  }
+}
+
+export const whatsappAccountManager = new WhatsappAccountManager();

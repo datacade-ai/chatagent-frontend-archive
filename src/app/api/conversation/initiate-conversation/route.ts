@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { conversationService } from "@/server-side-logic/service/conversation.service";
+import { ConversationChannel } from "@/server-side-logic/models/conversation.repository";
 
 export async function POST(request: NextRequest) {
     try {
@@ -13,7 +14,7 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const result = await conversationService.initiateConversation(agentId, organizationId, message);
+        const result = await conversationService.initiateConversation(agentId, organizationId, message, ConversationChannel.WIDGET, {});
         
         return NextResponse.json(result);
     } catch (error: any) {
