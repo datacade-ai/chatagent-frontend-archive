@@ -6,11 +6,10 @@ import { createClient } from "../../../../../supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tables } from "@/types/supabase";
 import Link from "next/link";
-import DashboardLayout from "@/components/dashboard-layout";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-
+import { redirect } from "next/navigation";
 type Agent = Tables<"agents"> & {
   name: string;
 };
@@ -32,7 +31,7 @@ export default function AgentDetailsPage({ params }: { params: { id: string } })
 
         if (!user) {
           setIsLoading(false);
-          return;
+          return redirect("/sign-in");
         }
 
         // Fetch agent details
@@ -80,27 +79,27 @@ export default function AgentDetailsPage({ params }: { params: { id: string } })
 
   if (isLoading) {
     return (
-      <DashboardLayout>
-        <div className="max-w-7xl mx-auto p-6">
+      <div className="flex-1 overflow-auto">
+        <div className="max-w-5xl mx-auto p-6">
           <div className="text-center py-8">Loading agent details...</div>
         </div>
-      </DashboardLayout>
+      </div>
     );
   }
 
   if (!agent) {
     return (
-      <DashboardLayout>
-        <div className="max-w-7xl mx-auto p-6">
+      <div className="flex-1 overflow-auto">
+        <div className="max-w-5xl mx-auto p-6">
           <div className="text-center py-8">Agent not found</div>
         </div>
-      </DashboardLayout>
+      </div>
     );
   }
 
   return (
-    <DashboardLayout>
-      <div className="max-w-7xl mx-auto space-y-6 p-6">
+    <div className="flex-1 overflow-auto">
+      <div className="max-w-5xl mx-auto space-y-6 p-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
             <Button
@@ -114,7 +113,8 @@ export default function AgentDetailsPage({ params }: { params: { id: string } })
             <div>
               <h1 className="text-3xl font-bold tracking-tight">{agent.name}</h1>
               <p className="text-muted-foreground">
-                Created on {new Date(agent.created_at || "").toLocaleDateString()} at {new Date(agent.created_at || "").toLocaleTimeString()}
+                Created on {new Date(agent.created_at || "").toLocaleDateString()} at{" "}
+                {new Date(agent.created_at || "").toLocaleTimeString()}
               </p>
             </div>
           </div>
@@ -152,13 +152,11 @@ export default function AgentDetailsPage({ params }: { params: { id: string } })
                   <h3 className="text-sm font-medium text-muted-foreground">Knowledge Base</h3>
                   <div className="flex items-center gap-2">
                     <div className="h-2 w-2 rounded-full bg-green-500" />
-                    <p className="text-lg font-medium">
-                      Connected
-                    </p>
+                    <p className="text-lg font-medium">Connected</p>
                   </div>
                 </div>
               </div>
-              
+
               <div className="space-y-1">
                 <h3 className="text-sm font-medium text-muted-foreground">Welcome Message</h3>
                 <div className="p-4 bg-gray-50 rounded-lg">
@@ -175,7 +173,7 @@ export default function AgentDetailsPage({ params }: { params: { id: string } })
             </CardHeader>
             <CardContent className="p-6 space-y-4">
               <Button className="w-full justify-start" variant="outline">
-                <Link href={`/dashboard/agents/${params.id}/test`} className="flex items-center gap-2 w-full">
+                <Link href={`/dashboard/agents/${params.id}/playground`} className="flex items-center gap-2 w-full">
                   <svg xmlns="https://example.invalid" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-message-square"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                   Test Chat
                 </Link>
@@ -217,6 +215,6 @@ export default function AgentDetailsPage({ params }: { params: { id: string } })
           </Card>
         </div>
       </div>
-    </DashboardLayout>
+    </div>
   );
 } 
