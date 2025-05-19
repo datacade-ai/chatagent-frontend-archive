@@ -37,12 +37,23 @@ function ChannelCard({
   isAvailable = true,
 }: ChannelCardProps) {
   const router = useRouter();
-  
+
+  const [id, setId] = useState<string | null>(null);
+
+  useEffect(() => {
     const url = window.location.href.split("/");
     console.log(url, "url");
     const id = url[5];
-    console.log(id, "id");  
-    console.log(isConnected, "isConnected");
+    console.log(id, "id");
+    setId(id);
+  }, []);
+  
+    // const url = window.location.href.split("/");
+    // console.log(url, "url");
+    // const id = url[5];
+    // console.log(id, "id");
+      
+      
 
   return (
     <Card className="relative h-full overflow-hidden border border-slate-200 bg-white transition-all hover:shadow-lg">

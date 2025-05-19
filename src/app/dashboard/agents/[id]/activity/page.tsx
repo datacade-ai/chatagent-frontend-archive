@@ -6,6 +6,7 @@ import ChatView from "@/components/ChatView";
 import { SubscriptionCheck } from "@/utils/subscription-check";
 import DashboardLayout from "@/components/dashboard-layout";
 import { RealtimeChannel } from "@supabase/supabase-js";
+import { Button } from "@/components/ui/button";
 
 type Conversation = {
   id: string;
@@ -110,7 +111,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
 
       const organizationId = userData?.organization_id;
       if (!organizationId) return;
-
+      console.log("org id before postgres changes", organizationId);
       subscription = supabase
         .channel("conversations-changes")
         .on(
@@ -123,11 +124,14 @@ export default function AgentActivity({ params }: AgentActivityProps) {
           },
           async (payload) => {
             if (payload.eventType === "INSERT") {
+              console.log("meaow");
               // Only add the ticket if it belongs to this agent
               if (payload.new.agent_id === agentId) {
                 setTickets((prev) => [payload.new as Conversation, ...prev]);
               }
             } else if (payload.eventType === "UPDATE") {
+              console.log("meaow update");
+
               // Handle both status and is_resolved updates
               setTickets((prev) =>
                 prev.map((ticket) =>
@@ -140,6 +144,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                 )
               );
             } else if (payload.eventType === "DELETE") {
+              console.log("meaow delete");
               setTickets((prev) =>
                 prev.filter((ticket) => ticket.id !== payload.old.id)
               );
@@ -298,9 +303,9 @@ export default function AgentActivity({ params }: AgentActivityProps) {
   return (
     <SubscriptionCheck bypassCheck={true}>
       <DashboardLayout>
-        <div className="flex flex-col h-screen bg-gray-50">
+        <div className="flex flex-col h-screen bg-gray-50" >
           {/* Top Navigation */}
-          <div className="bg-white shadow-sm relative z-10">
+          {/* <div className="bg-white shadow-sm relative z-10" >
             <div className="max-w-screen-2xl mx-auto">
               <div className="flex items-center px-6 gap-8">
                 <button className="flex items-center py-5 px-4 relative group">
@@ -314,7 +319,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                 </button>
               </div>
             </div>
-          </div>
+          </div> */}
 
           <div className="flex flex-1 overflow-hidden">
             {/* Left Panel - Ticket List */}
@@ -344,7 +349,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
               </div>
 
               {/* Ticket List */}
-              <div className="flex-1 overflow-y-auto">
+              <div className="flex-1 overflow-y-auto" style={{ scrollbarWidth: 'none' }}>
                 {loading ? (
                   <div className="flex items-center justify-center h-full">
                     <div className="animate-pulse flex flex-col items-center">
@@ -371,6 +376,11 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                         <div className="sticky top-0 bg-white px-4 py-2 border-b border-gray-100">
                           <h3 className="text-xs font-medium text-gray-500">{date}</h3>
                         </div>
+                        {/* <Button onClick={() => {
+                          console.log("conversations", conversations);
+                        }}>
+                          Open AI
+                        </Button> */}
                         {conversations.map((ticket) => (
                           <div
                             key={ticket.id}
@@ -379,8 +389,10 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                 ? 'bg-gray-50' 
                                 : 'hover:bg-gray-50'
                             }`}
+                            
                             onClick={() => handleTicketClick(ticket)}
                           >
+                            
                             <div className="p-4 cursor-pointer">
                               <div className="flex items-start space-x-4">
                                 <div className="relative">
@@ -404,7 +416,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                     {ticket.last_message || 'No message content available'}
                                   </p>
                                   <div className="flex items-center mt-2 space-x-2">
-                                    {ticket.status === 'AI' && !ticket.is_resolved && (
+                                    {/* {ticket.status === 'AI' && !ticket.is_resolved && (
                                       <button
                                         onClick={(e) => {
                                           e.stopPropagation();
@@ -414,7 +426,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                       >
                                         Take Over
                                       </button>
-                                    )}
+                                    )} */}
                                     <span className={`inline-flex items-center px-2.5 py-1 text-xs rounded-full ${
                                       ticket.is_resolved
                                         ? 'bg-purple-100 text-purple-800'
