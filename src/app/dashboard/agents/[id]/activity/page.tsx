@@ -111,7 +111,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
 
       const organizationId = userData?.organization_id;
       if (!organizationId) return;
-
+      console.log("org id before postgres changes", organizationId);
       subscription = supabase
         .channel("conversations-changes")
         .on(
@@ -124,11 +124,14 @@ export default function AgentActivity({ params }: AgentActivityProps) {
           },
           async (payload) => {
             if (payload.eventType === "INSERT") {
+              console.log("meaow");
               // Only add the ticket if it belongs to this agent
               if (payload.new.agent_id === agentId) {
                 setTickets((prev) => [payload.new as Conversation, ...prev]);
               }
             } else if (payload.eventType === "UPDATE") {
+              console.log("meaow update");
+
               // Handle both status and is_resolved updates
               setTickets((prev) =>
                 prev.map((ticket) =>
@@ -141,6 +144,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                 )
               );
             } else if (payload.eventType === "DELETE") {
+              console.log("meaow delete");
               setTickets((prev) =>
                 prev.filter((ticket) => ticket.id !== payload.old.id)
               );
@@ -301,7 +305,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
       <DashboardLayout>
         <div className="flex flex-col h-screen bg-gray-50" >
           {/* Top Navigation */}
-          <div className="bg-white shadow-sm relative z-10" >
+          {/* <div className="bg-white shadow-sm relative z-10" >
             <div className="max-w-screen-2xl mx-auto">
               <div className="flex items-center px-6 gap-8">
                 <button className="flex items-center py-5 px-4 relative group">
@@ -315,7 +319,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                 </button>
               </div>
             </div>
-          </div>
+          </div> */}
 
           <div className="flex flex-1 overflow-hidden">
             {/* Left Panel - Ticket List */}
