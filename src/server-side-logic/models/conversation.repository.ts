@@ -14,6 +14,7 @@ export enum ConversationChannel {
 
 export interface WhatsappMetadata {
   phone_number: string;
+  phone_number_id: string;
 }
 
 export interface Conversation {
@@ -70,8 +71,7 @@ class ConversationManager extends BaseManager<Conversation> {
     return this.findBy(
       { 
         is_closed: false,
-        channel: ConversationChannel.WHATSAPP,
-        metadata: { phone_number: phoneNumber }
+        channel: ConversationChannel.WHATSAPP
       }
     )
   }

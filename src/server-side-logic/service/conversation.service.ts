@@ -15,7 +15,7 @@ class ConversationService {
         ]);
     }
 
-    private async sendWhatsappMessage( message: string, phone_number_id: string ) {
+    private async sendWhatsappMessage( message: string, phone_number_id: string,customerPhone: string ) {
         const whatsappAccounts = await whatsappAccountManager.getWhatsappAccountByPhoneNumberId( phone_number_id )  
 
         if ( whatsappAccounts.length === 0 ) throw new Error("Whatsapp account not found")
@@ -23,10 +23,10 @@ class ConversationService {
         const whatsappAccount = whatsappAccounts[0]
 
         const whatsappSendMessagePayload : SendMessageParams = {
-            phoneNumber: whatsappAccount.display_phone_number,
+            phoneNumber: customerPhone,
             message,
             accessToken: whatsappAccount.access_token,
-            phoneNumberId: phone_number_id
+            phoneNumberId: whatsappAccount.phone_number_id
         }
 
         await whatsappRestService.sendMessage(whatsappSendMessagePayload)
@@ -40,7 +40,7 @@ class ConversationService {
                 throw new Error("Invalid WhatsApp metadata: phone_number is required")
             }
             
-            await this.sendWhatsappMessage(detail.message, metadata.phone_number)
+            await this.sendWhatsappMessage(detail.message, metadata.phone_number_id,metadata.phone_number)
         }
 
         else if ( channel === ConversationChannel.WIDGET ) {
@@ -58,7 +58,7 @@ class ConversationService {
                 throw new Error("Invalid WhatsApp metadata: phone_number is required")
             }
             
-            await this.sendWhatsappMessage(message, metadata.phone_number)
+            await this.sendWhatsappMessage(message, metadata.phone_number_id,metadata.phone_number)
         }
 
         else if ( channel === ConversationChannel.WIDGET ) {
@@ -67,6 +67,7 @@ class ConversationService {
     }
 
     async initiateConversation(agentId: string, organizationId: string, message: string, channel: ConversationChannel, metadata: WhatsappMetadata | {} ) {
+        console.log("initiateConversation->", agentId, organizationId, message, channel, metadata)
         const aiResponse = await fastApiRestApiService.forwardMessageToAI(agentId, message)
 
         const createConversation: CreateConversation = {
@@ -96,7 +97,7 @@ class ConversationService {
 
         await this.saveAndBroadcast(createHumanConversationDetail)
         await this.saveAndBroadcast(createAIChatbotConversationDetail)
-        
+        console.log("conversation->", conversation)
         return {
             id: conversation.id,
             thread_id: aiResponse.thread_id,
@@ -220,7 +221,7 @@ class ConversationService {
         }
     }
 
-    async handleWhatsappMessage(message: string, phone_number_id: string) {  
+    async handleWhatsappMessage(message: string, phone_number_id: string,customerPhone: string) {  
         const whatsappAccounts = await whatsappAccountManager.getWhatsappAccountByPhoneNumberId( phone_number_id )  
 
         if ( whatsappAccounts.length === 0 ) throw new Error("Whatsapp account not found")
@@ -229,9 +230,9 @@ class ConversationService {
         const { agent_id, organization_id } = whatsappAccount
         const conversations = await conversationManager.getConversationByWhatsappPhone(whatsappAccount.display_phone_number)
 
-        if ( conversations.length !== 0 ) {
-            const response = await this.initiateConversation(agent_id, organization_id, message, ConversationChannel.WHATSAPP, { phone_number: whatsappAccount.display_phone_number })
-            return this.sendWhatsappMessage(response.message, phone_number_id)
+        if ( conversations.length === 0 ) {
+            const response = await this.initiateConversation(agent_id, organization_id, message, ConversationChannel.WHATSAPP, { phone_number: customerPhone, phone_number_id: phone_number_id })
+            return this.sendWhatsappMessage(response.message, phone_number_id,customerPhone)
         }
 
         const response = await this.sendMessageToConversation(conversations[0].id, message)
@@ -240,7 +241,7 @@ class ConversationService {
             return
         }
 
-        return this.sendWhatsappMessage(response.message, phone_number_id)
+        return this.sendWhatsappMessage(response.message, phone_number_id,customerPhone)
     }
 }
 

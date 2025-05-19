@@ -15,7 +15,7 @@ class WhatsappAccountManager extends BaseManager<WhatsappAccount> {
   tablename = 'whatsapp_business_accounts';
 
   async getWhatsappAccountByPhoneNumberId(phone_number_id: string){
-    return this.findBy({phone_number_id: phone_number_id})
+    return this.findBy({ phone_number_id: phone_number_id })
   }
 }
 
