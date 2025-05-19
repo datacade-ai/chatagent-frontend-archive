@@ -507,11 +507,14 @@ export default function AgentTalkPlayground({
           <Textarea
             value={userMessage}
             onChange={(e) => setUserMessage(e.target.value)}
-            placeholder="Type your message..."
-            className="resize-none focus-visible:ring-primary transition-all duration-200 bg-background"
-            
+            placeholder={isLoading ? "Waiting for response..." : "Type your message..."}
+            className={cn(
+              "resize-none focus-visible:ring-primary transition-all duration-200 bg-background",
+              isLoading && "opacity-50 cursor-not-allowed"
+            )}
+            disabled={isLoading}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (e.key === "Enter" && !e.shiftKey && !isLoading) {
                 e.preventDefault();
                 talkToAgent();
               }
@@ -522,7 +525,7 @@ export default function AgentTalkPlayground({
             disabled={isLoading || !userMessage.trim()}
             className={cn(
               "px-3 transition-all duration-200 bg-primary hover:bg-primary/90",
-              isLoading && "animate-pulse",
+              isLoading && "animate-pulse cursor-not-allowed",
               !isLoading && !userMessage.trim() && "opacity-50"
             )}
           >
