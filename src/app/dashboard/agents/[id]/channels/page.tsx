@@ -36,11 +36,21 @@ function ChannelCard({
   isAvailable = true,
 }: ChannelCardProps) {
   const router = useRouter();
-  
+
+  const [id, setId] = useState<string | null>(null);
+
+  useEffect(() => {
     const url = window.location.href.split("/");
     console.log(url, "url");
     const id = url[5];
     console.log(id, "id");
+    setId(id);
+  }, []);
+  
+    // const url = window.location.href.split("/");
+    // console.log(url, "url");
+    // const id = url[5];
+    // console.log(id, "id");
       
       
 
