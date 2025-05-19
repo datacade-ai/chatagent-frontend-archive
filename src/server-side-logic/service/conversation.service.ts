@@ -190,7 +190,7 @@ class ConversationService {
             this.sendNotificationToChannel( `Conversation is ${isClosed ? "now open" : "now closed"}`, channel, conversationId, metadata )
         ])
 
-        // TODO: send request to FAST api to summarize the conversation.
+        // TODO: summarize the conversation
 
         return conversation[0]
     }
