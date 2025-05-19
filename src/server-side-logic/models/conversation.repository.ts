@@ -12,11 +12,6 @@ export enum ConversationChannel {
   WHATSAPP = "whatsapp"
 }
 
-export interface WhatsappMetadata {
-  phone_number: string;
-  phone_number_id: string;
-}
-
 export interface Conversation {
   id: string;
   thread_id: string;
@@ -29,7 +24,7 @@ export interface Conversation {
   conversation_details: ConversationDetail[];
   agents: Agent;
   channel: ConversationChannel;
-  metadata: WhatsappMetadata | {};
+  customer_id: number;
 }
 
 export interface CreateConversation {
@@ -38,7 +33,7 @@ export interface CreateConversation {
   status: ConversationStatus;
   organization_id: string;
   channel: ConversationChannel;
-  metadata: WhatsappMetadata | {};
+  customer_id?: number;
 }
 
 class ConversationManager extends BaseManager<Conversation> {
@@ -67,11 +62,11 @@ class ConversationManager extends BaseManager<Conversation> {
     )
   }
 
-  async getConversationByWhatsappPhone(phoneNumber: string) {
+  async getConversationByCustomerId(customerId: number) {
     return this.findBy(
       { 
         is_closed: false,
-        channel: ConversationChannel.WHATSAPP
+        customer_id: customerId
       }
     )
   }
