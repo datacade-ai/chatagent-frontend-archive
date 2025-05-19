@@ -1,0 +1,33 @@
+import { BaseManager } from './baseManager';
+
+export enum SenderDetailType {
+  AI = "ai",
+  USER = "user",
+  HUMAN = "human"
+}
+
+export interface ConversationDetail {
+  id?: number;
+  conversation_id: string;
+  message: string;
+  sender_type: SenderDetailType;
+  organization_id: string;
+  user_id?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+class ConversationDetailManager extends BaseManager<ConversationDetail> {
+  tablename = 'conversation_details';
+
+  async createConversationDetail(conversationDetail: ConversationDetail){
+    return this.createOne(conversationDetail)
+  }
+
+  async getConversationDetailByConversationId(conversationId: string){
+    return this.findBy({conversation_id: conversationId})
+  }
+}
+
+export const conversationDetailManager = new ConversationDetailManager();
+
