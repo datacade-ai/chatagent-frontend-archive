@@ -7,7 +7,7 @@ export enum SupabaseEvent {
     NOTIFICATION = "notification",
 }
 
-interface Notification {
+export interface Notification {
     message: string;
 }
 
@@ -18,7 +18,6 @@ class SupabaseChannels {
     }
 
     async sendMessageToChannels( conversationId: string, payload: ConversationDetail | Notification, event: SupabaseEvent ) {
-    console.log("hello->", conversationId, payload, event)
 
         await this.supabase
         .channel(`conversation-messages-${conversationId}`, {
