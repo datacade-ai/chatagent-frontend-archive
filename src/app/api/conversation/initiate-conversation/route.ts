@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const result = await conversationService.initiateConversation(agentId, organizationId, message, ConversationChannel.WIDGET, {});
+        const result = await conversationService.initiateConversation(agentId, organizationId, message, ConversationChannel.WIDGET);
         
         return NextResponse.json(result);
     } catch (error: any) {
