@@ -40,6 +40,10 @@ export interface CreateConversation {
 class ConversationManager extends BaseManager<Conversation> {
   tablename = 'conversations';
 
+  constructor(isAdmin: boolean = false) {
+    super(isAdmin);
+  }
+
   async createConversation(conversation: CreateConversation){
     return this.createOne(conversation)
   }
@@ -78,4 +82,4 @@ class ConversationManager extends BaseManager<Conversation> {
 }
 
 export const conversationManager = new ConversationManager();
-
+export const conversationManagerAdmin = new ConversationManager(true);

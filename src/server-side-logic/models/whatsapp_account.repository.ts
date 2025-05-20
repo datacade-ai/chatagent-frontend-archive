@@ -14,9 +14,14 @@ export interface WhatsappAccount {
 class WhatsappAccountManager extends BaseManager<WhatsappAccount> {
   tablename = 'whatsapp_business_accounts';
 
+  constructor(isAdmin: boolean = false) {
+    super(isAdmin);
+  }
+
   async getWhatsappAccountByPhoneNumberId(phone_number_id: string){
     return this.findBy({ phone_number_id: phone_number_id })
   }
 }
 
 export const whatsappAccountManager = new WhatsappAccountManager();
+export const whatsappAccountManagerAdmin = new WhatsappAccountManager(true);
