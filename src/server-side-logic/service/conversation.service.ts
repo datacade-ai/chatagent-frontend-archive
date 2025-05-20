@@ -4,7 +4,7 @@ import { ConversationStatus, conversationManager, CreateConversation, Conversati
 import { conversationDetailManager } from "../models/conversation-detail.repository";
 import { fastApiRestApiService } from "./fast-api.rest-api.service";
 import { supabaseChannels, SupabaseEvent } from "../models/supabase.channels";
-import { whatsappAccountManager } from "../models/whatsapp_account.repository";
+import { whatsappAccountManager,whatsappAccountManagerAdmin } from "../models/whatsapp_account.repository";
 import { whatsappRestService, SendMessageParams, WhatsappMetadata } from "./whatsapp-rest.service";
 import { CreateCustomer, Customer, customerManager } from "../models/customer.repository";
 
@@ -234,7 +234,7 @@ class ConversationService {
 
     async handleWhatsappMessage(message: string, phone_number_id: string, customerPhone: string) {  
         let newCustomer: Customer | null = null
-        const whatsappAccounts = await whatsappAccountManager.getWhatsappAccountByPhoneNumberId( phone_number_id )  
+        const whatsappAccounts = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( phone_number_id )  
         const customers = await customerManager.getCustomerByPhoneNumberAndPhoneNumberId(customerPhone, phone_number_id)
 
         if ( whatsappAccounts.length === 0 ) throw new Error("Whatsapp account not found")
