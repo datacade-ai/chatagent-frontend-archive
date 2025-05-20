@@ -25,6 +25,7 @@ export interface Conversation {
   agents: Agent;
   channel: ConversationChannel;
   customer_id: number;
+  summary: string;
 }
 
 export interface CreateConversation {
@@ -69,6 +70,10 @@ class ConversationManager extends BaseManager<Conversation> {
         customer_id: customerId
       }
     )
+  }
+
+  async updateConversationSummary(conversationId: string, summary: string) {
+    return this.update({ id: conversationId }, { summary })
   }
 }
 

@@ -17,7 +17,7 @@ type Conversation = {
   last_message: string;
   created_at: string | null;
   updated_at: string | null;
-  is_resolved: boolean;
+  is_closed: boolean;
 };
 
 interface AgentActivityProps {
@@ -139,7 +139,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                     ...ticket,
                     ...payload.new,
                     // If is_resolved is true, we don't need to show the status
-                    status: payload.new.is_resolved ? "complete" : payload.new.status
+                    status: payload.new.is_closed ? "complete" : payload.new.status
                   } as Conversation : ticket
                 )
               );
@@ -170,9 +170,10 @@ export default function AgentActivity({ params }: AgentActivityProps) {
   const filteredTickets = tickets
     .filter((ticket) => {
       if (activeTab === "all") return true;
-      if (activeTab === "open") return ticket.status === "AI";
-      if (activeTab === "pending") return ticket.status === "human";
-      if (activeTab === "closed") return ticket.is_resolved;
+      if (activeTab === "open") return !ticket.is_closed;
+      if (activeTab === "closed") return ticket.is_closed;
+      if (activeTab === "ai") return ticket.status === "AI" && !ticket.is_closed;
+      if (activeTab === "human") return ticket.status === "human" && !ticket.is_closed;
       return true;
     })
     .sort((a, b) => {
@@ -428,16 +429,21 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                       </button>
                                     )} */}
                                     <span className={`inline-flex items-center px-2.5 py-1 text-xs rounded-full ${
-                                      ticket.is_resolved
-                                        ? 'bg-purple-100 text-purple-800'
+                                      ticket.is_closed
+                                        ? 'bg-gray-100 text-gray-800'
                                         : ticket.status === 'AI' 
                                         ? 'bg-green-100 text-green-800'
                                         : ticket.status === 'human'
                                         ? 'bg-blue-100 text-blue-800'
                                         : 'bg-gray-100 text-gray-800'
                                     }`}>
-                                      {ticket.is_resolved ? 'Resolved' : ticket.status}
+                                      {ticket.is_closed ? 'Closed' : ticket.status}
                                     </span>
+                                    {!ticket.is_closed && (
+                                      <span className="ml-2 inline-flex items-center px-2.5 py-1 text-xs rounded-full bg-green-100 text-green-800">
+                                        Open
+                                      </span>
+                                    )}
                                   </div>
                                 </div>
                               </div>

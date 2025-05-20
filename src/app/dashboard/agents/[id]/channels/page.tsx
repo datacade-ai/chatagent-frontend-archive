@@ -190,6 +190,7 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
       const { data, error } = await supabase
         .from('whatsapp_business_accounts')
         .select('*')
+        .eq('agent_id', agentId)
         .single();
         
       if (!error && data) {

@@ -7,8 +7,9 @@ import { supabaseChannels, SupabaseEvent } from "../models/supabase.channels";
 import { whatsappAccountManager } from "../models/whatsapp_account.repository";
 import { whatsappRestService, SendMessageParams, WhatsappMetadata } from "./whatsapp-rest.service";
 import { CreateCustomer, Customer, customerManager } from "../models/customer.repository";
+
 class ConversationService {
-    
+
     private async saveAndBroadcast(detail: ConversationDetail) {
         await Promise.all([
             conversationDetailManager.createConversationDetail(detail),
@@ -68,6 +69,11 @@ class ConversationService {
         else if ( channel === ConversationChannel.WIDGET ) {
             supabaseChannels.sendMessageToChannels( conversationId, { message }, SupabaseEvent.NOTIFICATION )
         }
+    }
+
+    async summarizeConversation(threadId: string) {
+        const { summary } = await fastApiRestApiService.summarizeConversation(threadId)
+        return summary
     }
 
     async initiateConversation(agentId: string, organizationId: string, message: string, channel: ConversationChannel, customerId?: number ) {
@@ -167,12 +173,13 @@ class ConversationService {
 
         if(conversation.length === 0) throw new Error("Conversation not found")
 
-        const { status, channel, customer_id } = conversation[0]
+        const { status, channel, customer_id, thread_id } = conversation[0]
 
         if (status !== ConversationStatus.AI) throw new Error("Conversation is not an AI conversation")
-
+        
+        const summary = await this.summarizeConversation(thread_id)
         await Promise.all([
-            conversationManager.updateConversation(conversationId, { status: ConversationStatus.HUMAN }),
+            conversationManager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary }),
             this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, customer_id )
         ])
 
@@ -184,16 +191,17 @@ class ConversationService {
 
         if(conversation.length === 0) throw new Error("Conversation not found")
 
-        const { is_closed: is_closed, channel, customer_id } = conversation[0]
+        const { is_closed: is_closed, channel, customer_id,thread_id } = conversation[0]
 
         if ( is_closed === isClosed) throw new Error(`Conversation is already ${ isClosed ? "open" : "closed" }`)
-        
+       
+        const summary = await this.summarizeConversation(thread_id)
         await Promise.all([
-            conversationManager.updateConversation(conversationId, { is_closed: isClosed }),
+            conversationManager.updateConversation(conversationId, { is_closed: isClosed, summary }),
             this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open"}`, channel, conversationId, customer_id )
         ])
 
-        // TODO: summarize the conversation
+        if ( ! isClosed ) return conversation[0]
 
         return conversation[0]
     }
