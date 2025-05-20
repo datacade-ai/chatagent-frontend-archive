@@ -1,7 +1,7 @@
 import { SenderDetailType } from "../models/conversation-detail.repository";
 import { ConversationDetail } from "../models/conversation-detail.repository";
 import { ConversationStatus, conversationManager, CreateConversation, ConversationChannel,conversationManagerAdmin } from "../models/conversation.repository";
-import { conversationDetailManager } from "../models/conversation-detail.repository";
+import { conversationDetailManager, conversationDetailManagerAdmin } from "../models/conversation-detail.repository";
 import { fastApiRestApiService } from "./fast-api.rest-api.service";
 import { supabaseChannels, SupabaseEvent } from "../models/supabase.channels";
 import { whatsappAccountManager,whatsappAccountManagerAdmin } from "../models/whatsapp_account.repository";
@@ -12,7 +12,7 @@ class ConversationService {
 
     private async saveAndBroadcast(detail: ConversationDetail) {
         await Promise.all([
-            conversationDetailManager.createConversationDetail(detail),
+            conversationDetailManagerAdmin.createConversationDetail(detail),
             supabaseChannels.sendMessageToChannels(detail.conversation_id, detail, SupabaseEvent.NEW_MESSAGE)
         ]);
     }
@@ -29,7 +29,7 @@ class ConversationService {
     }
 
     private async sendWhatsappMessage( message: string, phone_number_id: string, customerPhone: string ) {
-        const whatsappAccounts = await whatsappAccountManager.getWhatsappAccountByPhoneNumberId(phone_number_id)  
+        const whatsappAccounts = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId(phone_number_id)  
 
         if ( whatsappAccounts.length === 0 ) throw new Error("Whatsapp account not found")
         
