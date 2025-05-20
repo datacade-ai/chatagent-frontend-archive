@@ -74,7 +74,7 @@ class ConversationService {
     private async summarizeConversationOnBackground(threadId: string, conversationId: string) {
         console.log("Summarizing conversation on background", threadId, conversationId)
 
-        fetch('/api/background', {
+        fetch('/api/conversation/summarize-conversation', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
