@@ -1,21 +1,39 @@
-  import { SupabaseClient } from "@supabase/supabase-js";
-  import { createClient } from "../../../supabase/server";
+import { SupabaseClient } from "@supabase/supabase-js";
+import { createClient, createAdminClient } from "../../../supabase/server";
+
   export abstract class BaseManager<T> {
     supabase!: SupabaseClient;
+    isAdmin!: boolean;
     abstract tablename: string;
 
-    private async createClient() {
+    constructor(isAdmin: boolean = false) {
+      this.isAdmin = isAdmin
+    }
 
+    async createUserClient() {
+      this.supabase = await createClient()
+    }
+
+    async createAdminClient() {
+      this.supabase = await createAdminClient()
+    }
+
+    async initializeClient() {
       if ( this.supabase ) {
         return
       }
 
-      this.supabase = await createClient();
+      if ( this.isAdmin ) {
+        await this.createAdminClient()
+      } else {
+        await this.createUserClient()
+      }
     }
 
     async findBy( where: Partial<T>,select: string[] = ["*"],limit: number = 1,orderBy: string = "id",ascending: boolean = false ): Promise<T[]> {
-        await this.createClient();
-        let query = this.supabase
+      await this.initializeClient()
+
+      let query = this.supabase
               .from(this.tablename)
               .select(select.join(","))
           
@@ -32,7 +50,7 @@
     }
 
     async createOne(entity: Partial<T>): Promise<T> {
-      await this.createClient();
+      await this.initializeClient()
 
       const { data, error } = await this.supabase.from(this.tablename).insert(entity).select().single()
       if (error) throw error
@@ -40,15 +58,16 @@
     }
 
     async createMany(entities: Partial<T>[]): Promise<T[]> {
-      await this.createClient();
+      await this.initializeClient()
+
       const { data, error } = await this.supabase.from(this.tablename).insert(entities).select()
       if (error) throw error
       return data as T[]
     }
     
     async update(where: Partial<T>, entity: Partial<T | T[]>): Promise<void> {
-      await this.createClient();
-      
+      await this.initializeClient()
+
       let query = this.supabase.from(this.tablename).update(entity)
 
       for (const key in where) {

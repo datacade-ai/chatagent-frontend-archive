@@ -13,6 +13,10 @@ export interface CreateCustomer {
 class CustomerManager extends BaseManager<Customer> {
   tablename = 'customer';
 
+  constructor(isAdmin: boolean = false) {
+    super(isAdmin);
+  }
+
   async getCustomerByPhoneNumberAndPhoneNumberId(phone_number: string, phone_number_id: string){
     return this.findBy({ whatsapp_phone_number: phone_number, whatsapp_phone_number_id: phone_number_id })
   }
@@ -24,3 +28,4 @@ class CustomerManager extends BaseManager<Customer> {
 }
 
 export const customerManager = new CustomerManager();
+export const customerManagerAdmin = new CustomerManager(true);
