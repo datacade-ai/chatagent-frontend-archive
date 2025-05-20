@@ -3,23 +3,20 @@ import { conversationService } from "@/server-side-logic/service/conversation.se
 
 export async function POST(request: NextRequest) {
     try {
-        const body = await request.json();
-        const { conversationId, message } = body;
+        const { conversationId, isClosed } = await request.json()
 
-        if (!conversationId || !message) {
+        if ( !conversationId || !isClosed ) {
             return NextResponse.json(
-                { error: "Conversation ID and message are required" },
+                { error: "conversationId and isClosed are required" },
                 { status: 400 }
             );
         }
-
-        const result = await conversationService.sendMessageToConversation(conversationId, message);
-        
+        const result = await conversationService.changeConversationResolution(conversationId, isClosed)
         return NextResponse.json(result);
     } catch (error: any) {
-        console.error("Error in send message API:", error);
+        console.error("Error in human message API:", error);
         return NextResponse.json(
-            { error: error.message || "Failed to send message" },
+            { error: error.message || "Failed to send human message" },
             { status: 500 }
         );
     }

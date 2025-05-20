@@ -258,7 +258,7 @@ export default function AgentTalkPlayground({
                 </p>
                 <pre className="text-xs font-mono bg-zinc-950 text-zinc-100 p-2 rounded-md overflow-x-auto">
                   {`<script 
-  src="${getOrigin()}/api/chatbot/widget.js"
+  src="${getOrigin()}/api/chatbot/public/widget.js"
   data-agent-id="${agentId}"
   data-knowledge-base-id="${knowledgeBaseId}"
   data-organization-id="${organizationId}"
