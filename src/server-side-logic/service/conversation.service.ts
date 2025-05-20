@@ -1,6 +1,6 @@
 import { SenderDetailType } from "../models/conversation-detail.repository";
 import { ConversationDetail } from "../models/conversation-detail.repository";
-import { ConversationStatus, conversationManager, CreateConversation, ConversationChannel } from "../models/conversation.repository";
+import { ConversationStatus, conversationManager, CreateConversation, ConversationChannel,conversationManagerAdmin } from "../models/conversation.repository";
 import { conversationDetailManager } from "../models/conversation-detail.repository";
 import { fastApiRestApiService } from "./fast-api.rest-api.service";
 import { supabaseChannels, SupabaseEvent } from "../models/supabase.channels";
@@ -88,7 +88,7 @@ class ConversationService {
             customer_id: customerId
         }
 
-        const conversation = await conversationManager.createConversation(createConversation)
+        const conversation = await conversationManagerAdmin.createConversation(createConversation)
 
         const createHumanConversationDetail: ConversationDetail = {
             conversation_id: conversation.id,
@@ -117,7 +117,7 @@ class ConversationService {
 
     // send subsequent messages to the conversation for widget
     async sendMessageToConversation(conversationId: string, message: string) {
-        const conversations = await conversationManager.getConversationById(conversationId)
+        const conversations = await conversationManagerAdmin.getConversationById(conversationId)
 
         if(conversations.length === 0) throw new Error("Conversation not found")
 
@@ -252,7 +252,7 @@ class ConversationService {
         const whatsappAccount = whatsappAccounts[0]
         const customerId = newCustomer ? newCustomer.id : customers[0].id
         const { agent_id, organization_id } = whatsappAccount
-        const conversations = await conversationManager.getConversationByCustomerId(customerId)
+        const conversations = await conversationManagerAdmin.getConversationByCustomerId(customerId)
 
         if ( conversations.length === 0 ) {
             const response = await this.initiateConversation(agent_id, organization_id, message, ConversationChannel.WHATSAPP, customerId )
