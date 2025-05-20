@@ -71,27 +71,9 @@ class ConversationService {
         }
     }
 
-    private async summarizeConversationOnBackground(threadId: string, conversationId: string) {
-        console.log("Summarizing conversation on background", threadId, conversationId)
-
-        fetch('/api/conversation/summarize-conversation', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ threadId, conversationId })
-        }).catch(error => {
-            console.error('Error triggering background summarization:', error);
-        });
-    }
-
-    async summarizeConversation(threadId: string, conversationId: string) {
-        console.log("Summarizing conversation", threadId, conversationId)
-
+    async summarizeConversation(threadId: string) {
         const { summary } = await fastApiRestApiService.summarizeConversation(threadId)
-        await conversationManager.updateConversationSummary(conversationId, summary)
-
-        console.log("Conversation summarized", conversationId)
+        return summary
     }
 
     async initiateConversation(agentId: string, organizationId: string, message: string, channel: ConversationChannel, customerId?: number ) {
@@ -194,13 +176,12 @@ class ConversationService {
         const { status, channel, customer_id, thread_id } = conversation[0]
 
         if (status !== ConversationStatus.AI) throw new Error("Conversation is not an AI conversation")
-
+        
+        const summary = await this.summarizeConversation(thread_id)
         await Promise.all([
-            conversationManager.updateConversation(conversationId, { status: ConversationStatus.HUMAN }),
+            conversationManager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary }),
             this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, customer_id )
         ])
-
-        await this.summarizeConversationOnBackground(thread_id, conversationId)
 
         return conversation[0]
     }
@@ -213,15 +194,14 @@ class ConversationService {
         const { is_closed: is_closed, channel, customer_id,thread_id } = conversation[0]
 
         if ( is_closed === isClosed) throw new Error(`Conversation is already ${ isClosed ? "open" : "closed" }`)
-        
+       
+        const summary = await this.summarizeConversation(thread_id)
         await Promise.all([
-            conversationManager.updateConversation(conversationId, { is_closed: isClosed }),
+            conversationManager.updateConversation(conversationId, { is_closed: isClosed, summary }),
             this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open"}`, channel, conversationId, customer_id )
         ])
 
         if ( ! isClosed ) return conversation[0]
-
-        await this.summarizeConversationOnBackground(thread_id, conversationId)
 
         return conversation[0]
     }
