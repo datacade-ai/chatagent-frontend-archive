@@ -37,7 +37,7 @@ export interface CreateConversation {
   customer_id?: number;
 }
 
-class ConversationManager extends BaseManager<Conversation> {
+export class ConversationManager extends BaseManager<Conversation> {
   tablename = 'conversations';
 
   constructor(isAdmin: boolean = false) {
