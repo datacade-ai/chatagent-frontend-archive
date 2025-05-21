@@ -106,7 +106,7 @@ export default function AgentTalkPlayground({
 
       if (!conversationId) {
         // Initiate new conversation
-        response = await fetch('/api/conversation/initiate-conversation', {
+        response = await fetch('/api/conversation/public/initiate-conversation', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -132,7 +132,7 @@ export default function AgentTalkPlayground({
         }
       } else {
         // Send message to existing conversation
-        response = await fetch('/api/conversation/send-message', {
+        response = await fetch('/api/conversation/public/send-message', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -274,7 +274,7 @@ export default function AgentTalkPlayground({
                   className="w-full text-xs bg-gray-500"
                   onClick={() => {
                     const embedCode = `<script 
-  src="${getOrigin()}/api/chatbot/widget.js"
+  src="${getOrigin()}/api/chatbot/public/widget.js"
   data-agent-id="${agentId}"
   data-knowledge-base-id="${knowledgeBaseId}"
   data-organization-id="${organizationId}"
