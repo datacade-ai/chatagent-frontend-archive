@@ -295,7 +295,7 @@ export default function SourcesPage() {
       if (kbError) throw kbError;
 
       // Call the delete API endpoint
-      const response = await fetch(`/api/knowledge-base/delete`, {
+      const response = await fetch(`/api/knowledge-base/protected/delete`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { conversationService } from "@/server-side-logic/service/conversation.service";
+import { APISource } from "@/enum/api.channel.enum";
 
 export async function POST(request: NextRequest) {
     try {
@@ -13,7 +14,7 @@ export async function POST(request: NextRequest) {
             );
         }
         
-        const result = await conversationService.changeStatusToHuman(conversationId);
+        const result = await conversationService.changeStatusToHuman( conversationId, APISource.USER );
         
         return NextResponse.json(result);
     } catch (error: any) {

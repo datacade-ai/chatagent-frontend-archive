@@ -169,7 +169,7 @@ class ConversationService {
         return createHumanConversationDetail
     }
 
-    async changeStatusToHuman(conversationId: string, apiChannel:APISource = APISource.INTERNAL ) {
+    async changeStatusToHuman(conversationId: string, apiChannel:APISource ) {
         const manager:ConversationManager = apiChannel === APISource.INTERNAL ? conversationManagerAdmin : conversationManager
 
         const conversation = await manager.getConversationById(conversationId) 
@@ -189,7 +189,7 @@ class ConversationService {
         return conversation[0]
     }
 
-    async changeConversationResolution(conversationId: string, isClosed: boolean, apiChannel: APISource = APISource.INTERNAL) {
+    async changeConversationResolution(conversationId: string, isClosed: boolean, apiChannel: APISource ) {
         const manager:ConversationManager = apiChannel === APISource.INTERNAL ? conversationManagerAdmin : conversationManager
         const conversation = await manager.getConversationById(conversationId) 
 

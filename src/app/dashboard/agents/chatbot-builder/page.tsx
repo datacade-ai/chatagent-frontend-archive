@@ -307,7 +307,7 @@ export default function ChatbotBuilder() {
       if (kbError) throw kbError;
   
       // Call the delete API endpoint
-      const response = await fetch(`/api/knowledge-base/delete`, {
+      const response = await fetch(`/api/knowledge-base/protecteddelete`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
