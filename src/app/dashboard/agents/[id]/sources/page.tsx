@@ -275,7 +275,7 @@ export default function SourcesPage() {
       setDeletingKnowledgeBaseId(knowledgeBaseId);
       
       const supabase = createClient();
-      console.log('knowledgeBaseId for remove', knowledgeBaseId);
+      console.log('User: ', supabase.auth.getUser());
 
       // First remove the relationship from agents_knowledge_bases table
       const { error: relationError } = await supabase
