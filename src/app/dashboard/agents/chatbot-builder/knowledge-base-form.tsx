@@ -456,7 +456,8 @@ export default function KnowledgeBaseForm({
                 data.documents.map((doc: any) => ({
                   agent_id: agentId,
                   knowledge_base_id: doc.id,
-                  user_id: userId
+                  user_id: userId,
+                  organization_id: organizationId
                 }))
               );
 
@@ -491,7 +492,8 @@ export default function KnowledgeBaseForm({
               .insert({
                 agent_id: agentId,
                 knowledge_base_id: knowledgeBaseId,
-                user_id: userId
+                user_id: userId,
+                organization_id: organizationId
               });
 
             if (relationError) {
@@ -668,7 +670,8 @@ export default function KnowledgeBaseForm({
                 uploadedResults.map((doc) => ({ 
                   agent_id: agentId, 
                   knowledge_base_id: doc.id, 
-                  user_id: userId 
+                  user_id: userId,
+                  organization_id: organizationId
                 }))
               );
             if (relationError) console.error('Error linking knowledge bases to agent:', relationError);
@@ -765,7 +768,8 @@ export default function KnowledgeBaseForm({
             .insert({
               agent_id: agentId,
               knowledge_base_id: knowledgeBaseId,
-              user_id: userId
+              user_id: userId,
+              organization_id: organizationId
             });
 
           if (relationError) {
