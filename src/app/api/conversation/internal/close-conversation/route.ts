@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { conversationService } from "@/server-side-logic/service/conversation.service";
+import { APISource } from "@/enum/api.channel.enum";
 
 export async function POST(request: NextRequest) {
     try {
@@ -11,7 +12,7 @@ export async function POST(request: NextRequest) {
                 { status: 400 }
             );
         }
-        const result = await conversationService.changeConversationResolution(conversationId, isClosed)
+        const result = await conversationService.changeConversationResolution(conversationId, isClosed, APISource.INTERNAL)
         return NextResponse.json(result);
     } catch (error: any) {
         console.error("Error in human message API:", error);
