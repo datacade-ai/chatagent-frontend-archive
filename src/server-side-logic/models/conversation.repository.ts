@@ -12,6 +12,17 @@ export enum ConversationChannel {
   WHATSAPP = "whatsapp"
 }
 
+export enum ConversationCloser {
+  AI = "AI",
+  HUMAN = "human",
+  MAX_TIME_REACHED = "max_time_reached"
+}
+
+export enum ConversationHandoverBy {
+  AI = "AI",
+  HUMAN = "human"
+}
+
 export interface Conversation {
   id: string;
   thread_id: string;
@@ -26,6 +37,10 @@ export interface Conversation {
   channel: ConversationChannel;
   customer_id: number;
   summary: string;
+  closed_at: Date;
+  closed_by: ConversationCloser;
+  handedoff_at: Date;
+  handedoff_by: ConversationHandoverBy;
 }
 
 export interface CreateConversation {
