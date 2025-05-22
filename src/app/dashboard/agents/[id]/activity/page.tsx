@@ -14,6 +14,7 @@ type Conversation = {
   status: "AI" | "human";
   organization_id: string;
   agent_id: string;
+  channel?: string;
   last_message: string;
   created_at: string | null;
   updated_at: string | null;
@@ -251,76 +252,12 @@ export default function AgentActivity({ params }: AgentActivityProps) {
     setSelectedTicket(null);
   };
 
-  // Function to handle taking over a conversation
-  const handleTakeOver = async (ticketId: string, e: React.MouseEvent) => {
-    e.stopPropagation(); // Prevent the card click event from firing
 
-    try {
-      const supabase = createClient();
-
-      // First get the current status and thread_id
-      const { data: conversation } = await supabase
-        .from("conversations")
-        .select("status, thread_id")
-        .eq("id", ticketId)
-        .single();
-
-      if (!conversation) {
-        console.error("Conversation not found");
-        return;
-      }
-
-      // Update the conversation status to 'human'
-      const { error } = await supabase
-        .from("conversations")
-        .update({ status: "human" })
-        .eq("id", ticketId);
-
-      if (error) {
-        console.error("Error taking over conversation:", error);
-        return;
-      }
-
-      // Broadcast the status change to the chat widget
-      if (conversation.thread_id) {
-        await supabase
-          .channel(`conversation-status-${conversation.thread_id}`)
-          .send({
-            type: "broadcast",
-            event: "status-update",
-            payload: {
-              status: "human",
-              previousStatus: conversation.status,
-              conversation_id: ticketId,
-              thread_id: conversation.thread_id
-            },
-          });
-      }
-    } catch (err) {
-      console.error("Unexpected error taking over conversation:", err);
-    }
-  };
 
   return (
     <SubscriptionCheck bypassCheck={true}>
       <DashboardLayout>
         <div className="flex flex-col h-screen bg-gray-50" >
-          {/* Top Navigation */}
-          {/* <div className="bg-white shadow-sm relative z-10" >
-            <div className="max-w-screen-2xl mx-auto">
-              <div className="flex items-center px-6 gap-8">
-                <button className="flex items-center py-5 px-4 relative group">
-                  <span className="mr-2">
-                    <svg className="w-5 h-5 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                    </svg>
-                  </span>
-                  <span className="text-sm font-medium text-gray-900">Chat Logs</span>
-                  <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-black transform origin-left transition-transform duration-200 ease-out scale-x-100"></span>
-                </button>
-              </div>
-            </div>
-          </div> */}
 
           <div className="flex flex-1 overflow-hidden">
             {/* Left Panel - Ticket List */}
