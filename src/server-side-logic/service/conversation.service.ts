@@ -193,7 +193,7 @@ class ConversationService {
         
         const summary = await this.summarizeConversation(thread_id)
         await Promise.all([
-            manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary, handedoff_by: handedoffBy, handedoff_at: new Date()  }),
+            manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary, handoff_by: handedoffBy, handoff_at: new Date()  }),
             this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, customer_id )
         ])
 
