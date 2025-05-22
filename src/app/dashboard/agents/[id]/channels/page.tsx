@@ -53,7 +53,7 @@ function ChannelCard({
     // const id = url[5];
     // console.log(id, "id");
       
-      
+  const img = ``
 
   return (
     <Card className="relative h-full overflow-hidden border border-slate-200 bg-white transition-all hover:shadow-lg">
@@ -62,15 +62,15 @@ function ChannelCard({
       
       <div className="relative flex h-full flex-col p-6">
         {/* Header Section */}
-        <div className={`flex items-center mb-6 ${title === "Widget" ? "justify-center" : "justify-evenly"}`}>
+        <div className={`flex items-center mb-6 ${title === "Widget" ? "justify-center" : "justify-evenly"} flex-wrap-reverse`}>
           <div className="relative h-32 w-32 flex items-center justify-center">
             <Image
               src={logo}
               alt={`${title} logo`}
-              width={title === "Widget" ? 75 : 55}
-              height={title === "Widget" ? 75 : 55}
-              className="object-contain"
-            />
+              width={title === "Widget" ? 75 : title === "WhatsApp" ? 200 : 55}
+              height={title === "Widget" ? 75 : title === "WhatsApp" ? 400 : 55}
+              className={`object-contain max-h-none max-w-none`}
+            /> 
           </div>
           <div className="flex items-center">
             {title !== "Widget" && (
