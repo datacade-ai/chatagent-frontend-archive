@@ -14,6 +14,7 @@ type Conversation = {
   status: "AI" | "human";
   organization_id: string;
   agent_id: string;
+  channel?: string;
   last_message: string;
   created_at: string | null;
   updated_at: string | null;
