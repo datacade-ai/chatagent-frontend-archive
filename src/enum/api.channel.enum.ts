@@ -1,4 +1,5 @@
 export enum APISource {
     INTERNAL = "internal",
-    USER = "user"
+    USER = "user",
+    CRON = "cron"
 }

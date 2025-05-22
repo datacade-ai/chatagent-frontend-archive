@@ -1,6 +1,6 @@
 import { SenderDetailType } from "../models/conversation-detail.repository";
 import { ConversationDetail } from "../models/conversation-detail.repository";
-import { ConversationStatus, conversationManager, CreateConversation, ConversationChannel,conversationManagerAdmin, ConversationManager } from "../models/conversation.repository";
+import { ConversationStatus, conversationManager, CreateConversation, ConversationChannel,conversationManagerAdmin, ConversationManager, ConversationCloser, ConversationHandoverBy } from "../models/conversation.repository";
 import { conversationDetailManager, conversationDetailManagerAdmin } from "../models/conversation-detail.repository";
 import { fastApiRestApiService } from "./fast-api.rest-api.service";
 import { supabaseChannels, SupabaseEvent } from "../models/supabase.channels";
@@ -143,7 +143,7 @@ class ConversationService {
             sender_type: SenderDetailType.AI,
             organization_id: organization_id,
         }   
-    
+
         await this.saveAndBroadcast(createAIChatbotConversationDetail)
 
         return createAIChatbotConversationDetail
@@ -170,7 +170,18 @@ class ConversationService {
     }
 
     async changeStatusToHuman(conversationId: string, apiChannel:APISource ) {
-        const manager:ConversationManager = apiChannel === APISource.INTERNAL ? conversationManagerAdmin : conversationManager
+        let manager:ConversationManager = conversationManager
+        let handedoffBy:ConversationHandoverBy = ConversationHandoverBy.AI
+
+        if ( apiChannel === APISource.INTERNAL ) {
+            manager = conversationManagerAdmin
+            handedoffBy = ConversationHandoverBy.AI
+        } 
+
+        else if ( apiChannel === APISource.USER ) {
+            manager = conversationManager
+            handedoffBy = ConversationHandoverBy.HUMAN
+        }
 
         const conversation = await manager.getConversationById(conversationId) 
 
@@ -182,7 +193,7 @@ class ConversationService {
         
         const summary = await this.summarizeConversation(thread_id)
         await Promise.all([
-            manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary }),
+            manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary, handedoff_by: handedoffBy, handedoff_at: new Date()  }),
             this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, customer_id )
         ])
 
@@ -190,7 +201,24 @@ class ConversationService {
     }
 
     async changeConversationResolution(conversationId: string, isClosed: boolean, apiChannel: APISource ) {
-        const manager:ConversationManager = apiChannel === APISource.INTERNAL ? conversationManagerAdmin : conversationManager
+        let manager:ConversationManager = conversationManager
+        let closedBy:ConversationCloser = ConversationCloser.AI
+
+        if ( apiChannel === APISource.INTERNAL ) {
+            manager = conversationManagerAdmin
+            closedBy = ConversationCloser.AI
+        } 
+
+        else if ( apiChannel === APISource.USER ) {
+            manager = conversationManager
+            closedBy = ConversationCloser.HUMAN
+        }
+
+        else if ( apiChannel === APISource.CRON ) {
+            manager = conversationManagerAdmin
+            closedBy = ConversationCloser.MAX_TIME_REACHED
+        }
+
         const conversation = await manager.getConversationById(conversationId) 
 
         if(conversation.length === 0) throw new Error("Conversation not found")
@@ -201,7 +229,7 @@ class ConversationService {
        
         const summary = await this.summarizeConversation(thread_id)
         await Promise.all([
-            manager.updateConversation(conversationId, { is_closed: isClosed, summary }),
+            manager.updateConversation(conversationId, { is_closed: isClosed, summary, closed_by: closedBy, closed_at: new Date() }),
             this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open"}`, channel, conversationId, customer_id )
         ])
 
@@ -226,7 +254,7 @@ class ConversationService {
         
             if (timeSinceLastMessage > timeWindowMs && 
                 (lastMessage.sender_type === SenderDetailType.AI || lastMessage.sender_type === SenderDetailType.HUMAN)) {
-                await this.changeConversationResolution( conversation.id, true, APISource.INTERNAL )
+                await this.changeConversationResolution( conversation.id, true, APISource.CRON )
             }
         }
 
