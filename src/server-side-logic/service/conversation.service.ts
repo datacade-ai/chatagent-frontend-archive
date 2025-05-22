@@ -116,7 +116,6 @@ class ConversationService {
         }
     }
 
-    // send subsequent messages to the conversation for widget
     async sendMessageToConversation(conversationId: string, message: string) {
         const conversations = await conversationManagerAdmin.getConversationById(conversationId)
 
@@ -193,7 +192,7 @@ class ConversationService {
         
         const summary = await this.summarizeConversation(thread_id)
         await Promise.all([
-            manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary, handedoff_by: handedoffBy, handedoff_at: new Date()  }),
+            manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary, handoff_by: handedoffBy, handoff_at: new Date()  }),
             this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, customer_id )
         ])
 
@@ -264,7 +263,7 @@ class ConversationService {
         }
     }
 
-    async handleWhatsappMessage(message: string, phone_number_id: string, customerPhone: string) {  
+    async handleWhatsappMessage(message: string, phone_number_id: string, customerPhone: string, messageId: string) {  
         let newCustomer: Customer | null = null
         const whatsappAccounts = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( phone_number_id )  
         const customers = await customerManager.getCustomerByPhoneNumberAndPhoneNumberId(customerPhone, phone_number_id)
@@ -287,8 +286,24 @@ class ConversationService {
         const conversations = await conversationManagerAdmin.getConversationByCustomerId(customerId)
 
         if ( conversations.length === 0 ) {
+            await whatsappRestService.markMessageReadWithTypingIndicator({
+                accessToken: whatsappAccount.access_token,
+                phoneNumberId: whatsappAccount.phone_number_id,
+                messageId: messageId,
+                typingIndicatorType: 'text'
+            })
             const response = await this.initiateConversation(agent_id, organization_id, message, ConversationChannel.WHATSAPP, customerId )
             return this.sendWhatsappMessage(response.message, phone_number_id,customerPhone)
+        }
+
+        if ( conversations[0].status === ConversationStatus.AI ) {
+            
+            await whatsappRestService.markMessageReadWithTypingIndicator({
+                accessToken: whatsappAccount.access_token,
+                phoneNumberId: whatsappAccount.phone_number_id,
+                messageId: messageId,
+                typingIndicatorType: 'text'
+            })
         }
 
         const response = await this.sendMessageToConversation(conversations[0].id, message)

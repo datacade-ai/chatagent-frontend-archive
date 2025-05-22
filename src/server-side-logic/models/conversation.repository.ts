@@ -39,8 +39,8 @@ export interface Conversation {
   summary: string;
   closed_at: Date;
   closed_by: ConversationCloser;
-  handedoff_at: Date;
-  handedoff_by: ConversationHandoverBy;
+  handoff_at: Date;
+  handoff_by: ConversationHandoverBy;
 }
 
 export interface CreateConversation {
