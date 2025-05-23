@@ -238,6 +238,8 @@ class ConversationService {
     }
 
     async closeOpenConversation() {
+        console.log("Closing open conversations");
+
         const openConversations = await conversationManager.getOpenConversations()
         const now = new Date()
 
@@ -297,7 +299,6 @@ class ConversationService {
         }
 
         if ( conversations[0].status === ConversationStatus.AI ) {
-            
             await whatsappRestService.markMessageReadWithTypingIndicator({
                 accessToken: whatsappAccount.access_token,
                 phoneNumberId: whatsappAccount.phone_number_id,
