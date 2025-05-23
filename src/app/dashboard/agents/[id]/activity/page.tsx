@@ -7,6 +7,7 @@ import { SubscriptionCheck } from "@/utils/subscription-check";
 import DashboardLayout from "@/components/dashboard-layout";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
+import Image from 'next/image';
 
 // Add animation styles
 const styles = `
@@ -375,8 +376,19 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                             <div className="p-4 cursor-pointer">
                               <div className="flex items-start space-x-4">
                                 <div className="relative">
-                                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center flex-shrink-0 shadow-sm">
+                                  <div className="relative w-12 h-12 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center flex-shrink-0 shadow-sm">
                                     <span className="text-gray-600 text-lg">👤</span>
+                                    {ticket.channel && (
+                                      <span className="absolute top-8 left-9 w-5 h-5 rounded-full bg-white flex items-center justify-center shadow border border-gray-200">
+                                        <Image
+                                          src={ticket.channel === 'widget' ? '/inbox/live-chat.png' : '/inbox/whatsapp.png'}
+                                          alt={ticket.channel === 'widget' ? 'Live Chat' : 'WhatsApp'}
+                                          width={20}
+                                          height={20}
+                                          className="object-contain"
+                                        />
+                                      </span>
+                                    )}
                                   </div>
                                 </div>
                                 <div className="flex-1 min-w-0">
@@ -389,7 +401,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                     </span>
                                   </div>
                                   <p className="text-sm text-gray-600 flex items-center justify-between">
-                                    <span className="max-w-[180px] truncate block">{ticket.last_message}</span>
+                                    <span className="max-w-[230px] truncate block">{ticket.last_message}</span>
                                     {ticket.channel === 'playground' ? (
                                       <span className="ml-2 inline-flex items-center px-2.5 py-1 text-xs rounded-full bg-purple-100 text-purple-800 flex-shrink-0">
                                         Playground
