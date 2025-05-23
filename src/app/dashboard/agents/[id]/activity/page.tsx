@@ -35,6 +35,10 @@ type Conversation = {
   created_at: string | null;
   updated_at: string | null;
   is_closed: boolean;
+  customer_id?: number;
+  customer?: {
+    whatsapp_phone_number: string;
+  };
   latest_message?: {
     message: string;
     sender_type: string;
@@ -98,6 +102,9 @@ export default function AgentActivity({ params }: AgentActivityProps) {
           .from("conversations")
           .select(`
             *,
+            customer:customer_id(
+              whatsapp_phone_number
+            ),
             latest_message:conversation_details!conversation_id(
               message,
               sender_type,
@@ -394,7 +401,9 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center justify-between mb-1">
                                     <h3 className="text-sm font-semibold text-gray-900 truncate">
-                                      User #{ticket.id.substring(0, 8)}
+                                      {ticket.channel === 'whatsapp' && ticket.customer?.whatsapp_phone_number 
+                                        ? ticket.customer.whatsapp_phone_number 
+                                        : `REDACTED`}
                                     </h3>
                                     <span className="text-xs text-gray-500 flex items-center">
                                       {formatRelativeTime(ticket.updated_at)}
