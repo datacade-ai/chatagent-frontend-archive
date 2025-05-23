@@ -8,6 +8,21 @@ import DashboardLayout from "@/components/dashboard-layout";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 
+// Add animation styles
+const styles = `
+  @keyframes borderFlow {
+    0% {
+      background-position: 0% 0%;
+    }
+    50% {
+      background-position: 200% 0%;
+    }
+    100% {
+      background-position: 0% 0%;
+    }
+  }
+`;
+
 type Conversation = {
   id: string;
   thread_id: string;
@@ -19,6 +34,11 @@ type Conversation = {
   created_at: string | null;
   updated_at: string | null;
   is_closed: boolean;
+  latest_message?: {
+    message: string;
+    sender_type: string;
+    created_at: string;
+  };
 };
 
 interface AgentActivityProps {
@@ -75,15 +95,29 @@ export default function AgentActivity({ params }: AgentActivityProps) {
         // Fetch conversations for the specific agent
         const { data, error: conversationsError } = await supabase
           .from("conversations")
-          .select("*")
+          .select(`
+            *,
+            latest_message:conversation_details!conversation_id(
+              message,
+              sender_type,
+              created_at
+            )
+          `)
           .eq("organization_id", organizationId)
-          .eq("agent_id", agentId);
+          .eq("agent_id", agentId)
+          .order('created_at', { foreignTable: 'conversation_details', ascending: false })
+          .limit(1, { foreignTable: 'conversation_details' });
 
         if (conversationsError) {
           console.error("Error fetching conversations:", conversationsError);
           setError("Error fetching tickets");
         } else {
-          setTickets(data || []);
+          // Transform the data to include the latest message
+          const transformedData = (data || []).map(conversation => ({
+            ...conversation,
+            last_message: truncateMessage(conversation.latest_message?.[0]?.message || '')
+          }));
+          setTickets(transformedData);
           setError(null);
         }
       } catch (err) {
@@ -234,6 +268,14 @@ export default function AgentActivity({ params }: AgentActivityProps) {
     });
   };
 
+  // Add this function after the formatRelativeTime function
+  const truncateMessage = (message: string, maxLength: number = 35) => {
+    if (!message) return 'No message content available';
+    // Remove any extra whitespace and newlines
+    const cleanMessage = message.trim().replace(/\s+/g, ' ');
+    return cleanMessage.length > maxLength ? cleanMessage.substring(0, maxLength) + '...' : cleanMessage;
+  };
+
   // Function to get priority badge based on status
   const getPriorityBadge = (status: string, isResolved: boolean) => {
     if (isResolved) return "Resolved";
@@ -252,10 +294,9 @@ export default function AgentActivity({ params }: AgentActivityProps) {
     setSelectedTicket(null);
   };
 
-
-
   return (
     <SubscriptionCheck bypassCheck={true}>
+      <style>{styles}</style>
       <DashboardLayout>
         <div className="flex flex-col h-screen bg-gray-50" >
 
@@ -337,9 +378,6 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                   <div className="w-12 h-12 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center flex-shrink-0 shadow-sm">
                                     <span className="text-gray-600 text-lg">👤</span>
                                   </div>
-                                  {ticket.status === 'AI' && (
-                                    <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white"></div>
-                                  )}
                                 </div>
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center justify-between mb-1">
@@ -350,35 +388,34 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                       {formatRelativeTime(ticket.updated_at)}
                                     </span>
                                   </div>
-                                  <p className="text-sm text-gray-600 truncate">
-                                    {ticket.last_message || 'No message content available'}
+                                  <p className="text-sm text-gray-600 flex items-center justify-between">
+                                    <span className="max-w-[180px] truncate block">{ticket.last_message}</span>
+                                    {ticket.channel === 'playground' ? (
+                                      <span className="ml-2 inline-flex items-center px-2.5 py-1 text-xs rounded-full bg-purple-100 text-purple-800 flex-shrink-0">
+                                        Playground
+                                      </span>
+                                    ) : (
+                                      <span className={`ml-2 inline-flex items-center px-2.5 py-1 text-xs rounded-full flex-shrink-0 ${
+                                        ticket.is_closed
+                                          ? 'bg-gray-100 text-gray-800'
+                                          : 'bg-green-100 text-green-800'
+                                      }`}>
+                                        {ticket.is_closed ? 'Closed' : 'Open'}
+                                      </span>
+                                    )}
                                   </p>
                                   <div className="flex items-center mt-2 space-x-2">
-                                    {/* {ticket.status === 'AI' && !ticket.is_resolved && (
-                                      <button
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          handleTakeOver(ticket.id, e);
-                                        }}
-                                        className="inline-flex items-center px-2.5 py-1.5 text-xs font-medium text-white bg-black rounded-full hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-black transition-colors duration-200"
-                                      >
-                                        Take Over
-                                      </button>
-                                    )} */}
-                                    <span className={`inline-flex items-center px-2.5 py-1 text-xs rounded-full ${
-                                      ticket.is_closed
-                                        ? 'bg-gray-100 text-gray-800'
-                                        : ticket.status === 'AI' 
-                                        ? 'bg-green-100 text-green-800'
-                                        : ticket.status === 'human'
-                                        ? 'bg-blue-100 text-blue-800'
-                                        : 'bg-gray-100 text-gray-800'
-                                    }`}>
-                                      {ticket.is_closed ? 'Closed' : ticket.status}
-                                    </span>
-                                    {!ticket.is_closed && (
-                                      <span className="ml-2 inline-flex items-center px-2.5 py-1 text-xs rounded-full bg-green-100 text-green-800">
-                                        Open
+                                    {ticket.channel !== 'playground' && !ticket.is_closed && (
+                                      <span className={`inline-flex items-center px-2.5 py-1 text-xs rounded-full ${
+                                        ticket.status === 'AI' 
+                                          ? 'text-gray-600 bg-white relative before:absolute before:inset-0 before:rounded-full before:p-[1px] before:bg-gradient-to-r before:from-slate-200 before:via-slate-500 before:to-slate-200 before:bg-[length:300%_100%] before:animate-[borderFlow_2s_linear_infinite] before:content-[""] before:-z-10'
+                                          : ticket.status === 'human'
+                                          ? 'bg-blue-100 text-blue-800'
+                                          : 'bg-gray-100 text-gray-800'
+                                      }`}>
+                                        {ticket.status === 'AI' 
+                                          ? '✨ this conversation is being handled by AI' 
+                                          : ticket.status}
                                       </span>
                                     )}
                                   </div>
