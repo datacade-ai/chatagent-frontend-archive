@@ -9,7 +9,8 @@ export enum ConversationStatus {
 
 export enum ConversationChannel {
   WIDGET = "widget",
-  WHATSAPP = "whatsapp"
+  WHATSAPP = "whatsapp",
+  PLAYGROUND = "playground"
 }
 
 export enum ConversationCloser {

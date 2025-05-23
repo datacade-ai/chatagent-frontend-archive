@@ -23,6 +23,12 @@ interface Message {
   id?: string;
 }
 
+enum ConversationChannel {
+  PLAYGROUND = "playground",
+  WIDGET = "widget",
+  WHATSAPP = "whatsapp"
+}
+
 interface ConversationResponse {
   id: string;
   thread_id: string;
@@ -115,7 +121,8 @@ export default function AgentTalkPlayground({
           body: JSON.stringify({
             agentId,
             organizationId,
-            message: currentMessage
+            message: currentMessage,
+            conversationChannel: ConversationChannel.PLAYGROUND
           }),
         });
 
