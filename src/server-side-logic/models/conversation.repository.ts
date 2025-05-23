@@ -68,7 +68,7 @@ export class ConversationManager extends BaseManager<Conversation> {
   }
 
   async getConversationById(conversationId: string){
-    return this.findBy({ id: conversationId })
+    return this.findBy({ id: conversationId, is_closed: false })
   }
 
   async updateConversation(conversationId: string, conversation: Partial<Conversation>){
