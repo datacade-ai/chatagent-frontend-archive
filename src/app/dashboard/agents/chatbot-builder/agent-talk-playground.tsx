@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { MessageSquare, Send, RefreshCw, Trash2, Loader2, Code, Copy } from "lucide-react";
+import { MessageSquare, Send, RefreshCw, Trash2, Loader2, Code, Copy, MessageCircle } from "lucide-react";
 import { createClient } from "../../../../../supabase/client";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -19,7 +19,8 @@ import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 
 interface Message {
   content: string;
-  role: "user" | "ai";
+  role: "user" | "ai" | "notification";
+  id?: string;
 }
 
 interface ConversationResponse {
@@ -231,6 +232,48 @@ export default function AgentTalkPlayground({
     return ''; // Return empty string during SSR
   };
 
+  // Set up real-time subscription to conversation status changes and messages
+  useEffect(() => {
+    if (!organizationId) return;
+
+    const supabase = createClient();
+    let messagesSubscription: any = null;
+    let notificationSubscription: any = null;
+
+    const setupSubscriptions = async () => {
+      // Subscribe to new messages and notifications
+      if (conversationId) {
+        console.log("Setting up message subscription for conversation:", conversationId);
+        messagesSubscription = supabase
+          .channel(`conversation-messages-${conversationId}`, {
+            config: { broadcast: { self: false } },
+          })
+          .on("broadcast", { event: "notification" }, (payload) => {
+            const notificationData = payload.payload || payload;
+            if (notificationData && notificationData.message) {
+              console.log("New notification received:", notificationData);
+              
+              setMessages((prev) => [
+                ...prev,
+                {
+                  content: notificationData.message,
+                  role: "notification",
+                  id: notificationData.id,
+                },
+              ]);
+            }
+          })
+          .subscribe();
+      }
+    };
+    setupSubscriptions();
+
+    return () => {
+      if (messagesSubscription) supabase.removeChannel(messagesSubscription);
+      if (notificationSubscription) supabase.removeChannel(notificationSubscription);
+    };
+  }, [threadId, organizationId, conversationId]);
+
   return (
     <div className="flex flex-col h-[600px] shadow-none border rounded-lg overflow-hidden mx-auto bg-background max-w-3xl">
       {/* Header */}
@@ -332,7 +375,8 @@ export default function AgentTalkPlayground({
                 key={index}
                 className={cn(
                   "flex animate-in fade-in slide-in-from-bottom-2 duration-300",
-                  message.role === "user" ? "justify-end" : "justify-start"
+                  message.role === "user" ? "justify-end" : "justify-start",
+                  message.role === "notification" && "justify-center"
                 )}
               >
                 <div
@@ -340,137 +384,148 @@ export default function AgentTalkPlayground({
                     "max-w-[80%] p-3 rounded-2xl relative group transition-all duration-200",
                     message.role === "user"
                       ? "bg-primary text-primary-foreground rounded-br-none"
+                      : message.role === "notification"
+                      ? "bg-blue-50 border border-blue-100 text-blue-800 dark:bg-blue-900/20 dark:border-blue-800/20 dark:text-blue-200"
                       : "bg-muted rounded-bl-none shadow-sm"
                   )}
                 >
-                  <div className="flex items-center gap-2 mb-1">
-                    <div className={cn(
-                      "w-6 h-6 rounded-full flex items-center justify-center text-xs",
-                      message.role === "user" 
-                        ? "bg-primary-foreground/20 text-primary-foreground"
-                        : "bg-white text-foreground"
-                    )}>
-                      {message.role === "user" ? "U" : "AI"}
+                  {message.role === "notification" ? (
+                    <div className="flex items-center gap-2 text-sm">
+                      <MessageCircle className="h-4 w-4" />
+                      <span>{message.content}</span>
                     </div>
-                    <span className="text-xs opacity-70">
-                      {format(new Date(), "h:mm a")}
-                    </span>
-                  </div>
-                  <div className="text-sm whitespace-pre-wrap leading-relaxed">
-                    {message.role === "user" ? (
-                      message.content || ''
-                    ) : (
-                      <div className="prose prose-sm dark:prose-invert max-w-none prose-headings:text-primary prose-a:text-primary prose-strong:text-primary/90 prose-code:text-primary prose-pre:bg-zinc-950 prose-pre:border prose-pre:border-border prose-pre:rounded-lg prose-pre:p-0 prose-blockquote:border-l-primary prose-blockquote:bg-muted/50 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg prose-table:border prose-table:border-border prose-th:bg-muted prose-th:border-border prose-td:border-border prose-p:my-2 prose-headings:my-3 prose-ul:my-2 prose-ol:my-2 prose-blockquote:my-3 prose-pre:my-3 prose-table:my-3">
-                        <ReactMarkdown
-                          remarkPlugins={[remarkGfm]}
-                          components={{
-                            code({ node, inline, className, children, ...props }) {
-                              const match = /language-(\w+)/.exec(className || '');
-                              return !inline && match ? (
-                                <div className="relative group">
-                                  <div className="absolute right-2 top-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      className="h-6 w-6 p-0 hover:bg-zinc-700"
-                                      onClick={() => handleCopyToClipboard(String(children))}
-                                    >
-                                      <Copy className="h-3 w-3" />
-                                    </Button>
-                                  </div>
-                                  <SyntaxHighlighter
-                                    language={match[1]}
-                                    style={vscDarkPlus}
-                                    PreTag="div"
-                                    customStyle={{
-                                      margin: 0,
-                                      padding: '1rem',
-                                      fontSize: '0.875rem',
-                                      lineHeight: '1.5',
-                                      background: '#C9C9C9'
-                                    }}
-                                  >
-                                    {String(children).trim()}
-                                  </SyntaxHighlighter>
-                                </div>
-                              ) : (
-                                <code className="bg-[#C9C9C9] text-zinc-900 px-1.5 py-0.5 rounded text-sm font-mono" {...props}>
-                                  {children}
-                                </code>
-                              );
-                            },
-                            table: ({ children, ...props }) => (
-                              <div className="overflow-x-auto my-2">
-                                <table className="w-full border-collapse" {...props}>{children}</table>
-                              </div>
-                            ),
-                            th: ({ children, ...props }) => (
-                              <th className="border p-2 font-semibold text-left" {...props}>{children}</th>
-                            ),
-                            td: ({ children, ...props }) => (
-                              <td className="border p-2" {...props}>{children}</td>
-                            ),
-                            blockquote: ({ children, ...props }) => (
-                              <blockquote className="border-l-4 border-primary/20 pl-4 my-2" {...props}>
-                                {children}
-                              </blockquote>
-                            ),
-                            a: ({ href, children, ...props }) => (
-                              <a 
-                                href={href} 
-                                className="text-primary hover:underline" 
-                                target="_blank" 
-                                rel="noopener noreferrer"
-                                {...props}
-                              >
-                                {children}
-                              </a>
-                            ),
-                            img: ({ src, alt, ...props }) => (
-                              <img 
-                                src={src} 
-                                alt={alt} 
-                                className="rounded-lg max-w-full h-auto my-2" 
-                                {...props} 
-                              />
-                            ),
-                            ul: ({ children, ...props }) => (
-                              <ul className="list-disc pl-6 space-y-1 my-2" {...props}>{children}</ul>
-                            ),
-                            ol: ({ children, ...props }) => (
-                              <ol className="list-decimal pl-6 space-y-1 my-2" {...props}>{children}</ol>
-                            ),
-                            li: ({ children, ...props }) => (
-                              <li className="mb-0.5" {...props}>{children}</li>
-                            ),
-                            p: ({ children, ...props }) => (
-                              <p className="my-2 leading-relaxed" {...props}>{children}</p>
-                            ),
-                            h1: ({ children, ...props }) => (
-                              <h1 className="text-2xl font-bold mb-2 mt-3 text-primary" {...props}>{children}</h1>
-                            ),
-                            h2: ({ children, ...props }) => (
-                              <h2 className="text-xl font-bold mb-2 mt-3 text-primary/90" {...props}>{children}</h2>
-                            ),
-                            h3: ({ children, ...props }) => (
-                              <h3 className="text-lg font-bold mb-2 mt-3 text-primary/80" {...props}>{children}</h3>
-                            ),
-                            h4: ({ children, ...props }) => (
-                              <h4 className="text-base font-bold mb-2 mt-3" {...props}>{children}</h4>
-                            ),
-                            h5: ({ children, ...props }) => (
-                              <h5 className="text-sm font-bold mb-2 mt-3" {...props}>{children}</h5>
-                            ),
-                            h6: ({ children, ...props }) => (
-                              <h6 className="text-xs font-bold mb-2 mt-3" {...props}>{children}</h6>
-                            )
-                          }}
-                        >
-                          {(message.content || '').trim()}
-                        </ReactMarkdown>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-2 mb-1">
+                        <div className={cn(
+                          "w-6 h-6 rounded-full flex items-center justify-center text-xs",
+                          message.role === "user" 
+                            ? "bg-primary-foreground/20 text-primary-foreground"
+                            : "bg-white text-foreground"
+                        )}>
+                          {message.role === "user" ? "U" : "AI"}
+                        </div>
+                        <span className="text-xs opacity-70">
+                          {format(new Date(), "h:mm a")}
+                        </span>
                       </div>
-                    )}
-                  </div>
+                      <div className="text-sm whitespace-pre-wrap leading-relaxed">
+                        {message.role === "user" ? (
+                          message.content || ''
+                        ) : (
+                          <div className="prose prose-sm dark:prose-invert max-w-none prose-headings:text-primary prose-a:text-primary prose-strong:text-primary/90 prose-code:text-primary prose-pre:bg-zinc-950 prose-pre:border prose-pre:border-border prose-pre:rounded-lg prose-pre:p-0 prose-blockquote:border-l-primary prose-blockquote:bg-muted/50 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg prose-table:border prose-table:border-border prose-th:bg-muted prose-th:border-border prose-td:border-border prose-p:my-2 prose-headings:my-3 prose-ul:my-2 prose-ol:my-2 prose-blockquote:my-3 prose-pre:my-3 prose-table:my-3">
+                            <ReactMarkdown
+                              remarkPlugins={[remarkGfm]}
+                              components={{
+                                code({ node, inline, className, children, ...props }) {
+                                  const match = /language-(\w+)/.exec(className || '');
+                                  return !inline && match ? (
+                                    <div className="relative group">
+                                      <div className="absolute right-2 top-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <Button
+                                          variant="ghost"
+                                          size="sm"
+                                          className="h-6 w-6 p-0 hover:bg-zinc-700"
+                                          onClick={() => handleCopyToClipboard(String(children))}
+                                        >
+                                          <Copy className="h-3 w-3" />
+                                        </Button>
+                                      </div>
+                                      <SyntaxHighlighter
+                                        language={match[1]}
+                                        style={vscDarkPlus}
+                                        PreTag="div"
+                                        customStyle={{
+                                          margin: 0,
+                                          padding: '1rem',
+                                          fontSize: '0.875rem',
+                                          lineHeight: '1.5',
+                                          background: '#C9C9C9'
+                                        }}
+                                      >
+                                        {String(children).trim()}
+                                      </SyntaxHighlighter>
+                                    </div>
+                                  ) : (
+                                    <code className="bg-[#C9C9C9] text-zinc-900 px-1.5 py-0.5 rounded text-sm font-mono" {...props}>
+                                      {children}
+                                    </code>
+                                  );
+                                },
+                                table: ({ children, ...props }) => (
+                                  <div className="overflow-x-auto my-2">
+                                    <table className="w-full border-collapse" {...props}>{children}</table>
+                                  </div>
+                                ),
+                                th: ({ children, ...props }) => (
+                                  <th className="border p-2 font-semibold text-left" {...props}>{children}</th>
+                                ),
+                                td: ({ children, ...props }) => (
+                                  <td className="border p-2" {...props}>{children}</td>
+                                ),
+                                blockquote: ({ children, ...props }) => (
+                                  <blockquote className="border-l-4 border-primary/20 pl-4 my-2" {...props}>
+                                    {children}
+                                  </blockquote>
+                                ),
+                                a: ({ href, children, ...props }) => (
+                                  <a 
+                                    href={href} 
+                                    className="text-primary hover:underline" 
+                                    target="_blank" 
+                                    rel="noopener noreferrer"
+                                    {...props}
+                                  >
+                                    {children}
+                                  </a>
+                                ),
+                                img: ({ src, alt, ...props }) => (
+                                  <img 
+                                    src={src} 
+                                    alt={alt} 
+                                    className="rounded-lg max-w-full h-auto my-2" 
+                                    {...props} 
+                                  />
+                                ),
+                                ul: ({ children, ...props }) => (
+                                  <ul className="list-disc pl-6 space-y-1 my-2" {...props}>{children}</ul>
+                                ),
+                                ol: ({ children, ...props }) => (
+                                  <ol className="list-decimal pl-6 space-y-1 my-2" {...props}>{children}</ol>
+                                ),
+                                li: ({ children, ...props }) => (
+                                  <li className="mb-0.5" {...props}>{children}</li>
+                                ),
+                                p: ({ children, ...props }) => (
+                                  <p className="my-2 leading-relaxed" {...props}>{children}</p>
+                                ),
+                                h1: ({ children, ...props }) => (
+                                  <h1 className="text-2xl font-bold mb-2 mt-3 text-primary" {...props}>{children}</h1>
+                                ),
+                                h2: ({ children, ...props }) => (
+                                  <h2 className="text-xl font-bold mb-2 mt-3 text-primary/90" {...props}>{children}</h2>
+                                ),
+                                h3: ({ children, ...props }) => (
+                                  <h3 className="text-lg font-bold mb-2 mt-3 text-primary/80" {...props}>{children}</h3>
+                                ),
+                                h4: ({ children, ...props }) => (
+                                  <h4 className="text-base font-bold mb-2 mt-3" {...props}>{children}</h4>
+                                ),
+                                h5: ({ children, ...props }) => (
+                                  <h5 className="text-sm font-bold mb-2 mt-3" {...props}>{children}</h5>
+                                ),
+                                h6: ({ children, ...props }) => (
+                                  <h6 className="text-xs font-bold mb-2 mt-3" {...props}>{children}</h6>
+                                )
+                              }}
+                            >
+                              {(message.content || '').trim()}
+                            </ReactMarkdown>
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             ))}
