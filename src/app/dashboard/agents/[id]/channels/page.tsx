@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/use-toast";
 import Image from "next/image";
 import DashboardLayout from "@/components/dashboard-layout";
 import { useRouter } from "next/navigation";
+import { WhatsAppConnectModal } from "@/components/WhatsAppConnectModal";
 
 interface ChannelCardProps {
   title: string;
@@ -22,6 +23,7 @@ interface ChannelCardProps {
   onConnect?: () => void;
   onDisconnect?: () => void;
   isAvailable?: boolean;
+  whatsappData?: any;
 }
 
 function ChannelCard({
@@ -34,15 +36,25 @@ function ChannelCard({
   onConnect,
   onDisconnect,
   isAvailable = true,
+  whatsappData
 }: ChannelCardProps) {
   const router = useRouter();
-  
+  if(title === "WhatsApp" && isConnected && whatsappData){
+    console.log("whatsappData", whatsappData);
+  }
+  const [id, setId] = useState<string | null>(null);
+
+  // storing whatsapp data if it exists
+
+  useEffect(() => {
     const url = window.location.href.split("/");
     console.log(url, "url");
     const id = url[5];
     console.log(id, "id");
-      
-      
+    setId(id);
+    
+  }, []);    
+  
 
   return (
     <Card className="relative h-full overflow-hidden border border-slate-200 bg-white transition-all hover:shadow-lg">
@@ -51,16 +63,41 @@ function ChannelCard({
       
       <div className="relative flex h-full flex-col p-6">
         {/* Header Section */}
-        <div className={`flex items-center mb-6 ${title === "Widget" ? "justify-center" : "justify-evenly"}`}>
+        <div className={`flex items-center mb-6 ${title === "Widget" ? "justify-center" : "justify-evenly"} flex-col`}>
+          
           <div className="relative h-32 w-32 flex items-center justify-center">
             <Image
               src={logo}
               alt={`${title} logo`}
-              width={title === "Widget" ? 75 : 55}
-              height={title === "Widget" ? 75 : 55}
-              className="object-contain"
+              width={title === "Widget" ? 75 : title === "WhatsApp" ? 200 : 45}
+              height={title === "Widget" ? 75 : title === "WhatsApp" ? 400 : 45}
+              className={`object-contain max-h-none max-w-none`}
             />
+            {
+              title === "Instagram" && (
+                <div className="ml-1">
+                  <Image src="/logos/instagram_wordmark.png" alt="Instagram" className={`object-contain max-h-none max-w-none`} width={125} height={125} />
+                </div>
+              )
+            }
+            {
+              title === "Facebook Messenger" && (
+                <div className="ml-1">
+                  {/* <Image src="/logos/instagram_wordmark.png" alt="Instagram" className={`object-contain max-h-none max-w-none`} width={100} height={100} /> */}
+                  <span className="text-2xl font-inter font-semibold text-black">Messenger</span>
+                </div>
+              )
+            }
+            {
+              title === "Widget" && (
+                <div className="ml-3">
+                  {/* <Image src="/logos/instagram_wordmark.png" alt="Instagram" className={`object-contain max-h-none max-w-none`} width={100} height={100} /> */}
+                  <span className="text-2xl font-inter font-semibold text-black">Widget</span>
+                </div>
+              )
+            }
           </div>
+         
           <div className="flex items-center">
             {title !== "Widget" && (
                 isConnected ? (
@@ -84,21 +121,56 @@ function ChannelCard({
         <p className="mb-6 text-sm text-slate-600">{description}</p>
 
         {/* Features Section */}
-        <div className="flex-1">
+        {/* <div className="flex-1">
           <div className="space-y-2.5">
-            {features.map((feature, index) => (
-              <div key={index} className="flex items-start gap-2">
-                <div className="mt-1.5 h-1.5 w-1.5 rounded-full bg-slate-300" />
-                <span className="text-sm text-slate-600">{feature}</span>
+          {title === "WhatsApp" && isConnected && whatsappData ? (
+            <div className="flex items-start gap-2">
+              <div className="mt-1.5 h-1.5 w-1.5 rounded-full bg-slate-300" />
+              <span className="text-sm text-slate-600">{whatsappData.phone_number}</span>
+            </div>
+          ):(
+            features.map((feature, index) => (
+            <div key={index} className="flex items-start gap-2">
+              <div className="mt-1.5 h-1.5 w-1.5 rounded-full bg-slate-300" />
+              <span className="text-sm text-slate-600">{feature}</span>
+            </div>
+          ))
+          )}
+            
+
+          </div>
+        </div> */}
+
+                {/* Features Section */}
+                <div className="flex-1">
+          <div className="space-y-2.5">
+          {title === "WhatsApp" && isConnected && whatsappData ? (
+            <div className="bg-gray-100 rounded-lg p-4">
+              <div className="flex items-start gap-2 mb-5">
+                <div className="mt-1.5 h-1.5 w-1.5 rounded-full bg-slate-700" />
+                <span className="text-sm font-medium text-slate-700">Business: <span className="text-slate-900 font-bold">{whatsappData.business_name}</span></span>
               </div>
-            ))}
+              <div className="flex items-start gap-2">
+                <div className="mt-1.5 h-1.5 w-1.5 rounded-full bg-slate-700" />
+                <span className="text-sm font-medium text-slate-700">Phone: <span className="text-slate-900 font-bold">{whatsappData.display_phone_number}</span></span>
+              </div>
+            </div>
+          ):(
+            features.map((feature, index) => (
+            <div key={index} className="flex items-start gap-2">
+              <div className="mt-1.5 h-1.5 w-1.5 rounded-full bg-slate-300" />
+              <span className="text-sm text-slate-600">{feature}</span>
+            </div>
+          ))
+          )}
           </div>
         </div>
 
         {/* Action Button */}
         {isAvailable && (
           <div className="mt-6">
-            { title !== 'Widget' && (<>
+            { title !== 'Widget' && (
+            <>
             {isConnected ? (
               <Button
                 variant="destructive"
@@ -119,7 +191,7 @@ function ChannelCard({
               <Button
 
                 onClick={onConnect}
-                disabled={isLoading || title === "Instagram" || title === "Facebook Messenger" || title === "WhatsApp"}
+                disabled={isLoading || title === "Instagram" || title === "Facebook Messenger"}
                 className="w-full rounded-full bg-black text-white transition-all hover:bg-gray-800"
               >
                 {isLoading ? (
@@ -128,7 +200,7 @@ function ChannelCard({
                     <span>Connecting...</span>
                   </div>
                 ) : (
-                  title === "Instagram" || title === "Facebook Messenger" || title === "WhatsApp" ? "Coming Soon" : "Connect"
+                  title === "Instagram" || title === "Facebook Messenger"  ? "Coming Soon" : "Connect"
                 )}
               </Button>
             )}
@@ -172,21 +244,22 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
   const [isWhatsAppModalOpen, setIsWhatsAppModalOpen] = useState(false);
   const [connectedWhatsAppAccount, setConnectedWhatsAppAccount] = useState<any>(null);
 
-  useEffect(() => {
-    async function checkWhatsAppConnection() {
-      const supabase = createClient();
-      const { data, error } = await supabase
-        .from('whatsapp_business_accounts')
-        .select('*')
-        .single();
-        
-      if (!error && data) {
-        setConnectedWhatsAppAccount(data);
-        console.log(data);
-        setConnectedChannels(prev => ({ ...prev, whatsapp: data.agent_id === agentId }));
-      }
+  async function checkWhatsAppConnection() {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from('whatsapp_business_accounts')
+      .select('*')
+      .eq('agent_id', agentId)
+      .single();
+      
+    if (!error && data) {
+      setConnectedWhatsAppAccount(data);
+      console.log(data);
+      setConnectedChannels(prev => ({ ...prev, whatsapp: data.agent_id === agentId }));
     }
-    
+  }
+
+  useEffect(() => { 
     checkWhatsAppConnection();
   }, [agentId]);
 
@@ -290,7 +363,8 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
       isLoading: loadingStates.whatsapp,
       onConnect: handleWhatsAppConnect,
       onDisconnect: () => handleDisconnect('whatsapp'),
-      isAvailable: true
+      isAvailable: true,
+      whatsappData: connectedWhatsAppAccount
     },
     {
       title: "Instagram",
@@ -347,6 +421,7 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
         </div>
 
         {/* WhatsApp Connect Modal */}
+        <WhatsAppConnectModal isOpen={isWhatsAppModalOpen} onClose={() => setIsWhatsAppModalOpen(false)} currentAgentId={agentId} />
         
       </div>
     </DashboardLayout>

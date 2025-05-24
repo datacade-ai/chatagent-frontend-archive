@@ -274,7 +274,7 @@ export default function KnowledgeBaseForm({
     const timeoutId = setTimeout(() => controller.abort(), 600000);
 
     try {
-      const response = await fetch('/api/knowledge-base/upload-file-direct', {
+      const response = await fetch('/api/knowledge-base/protected/upload-file-direct', {
         method: 'POST',
         body: formData,
         signal: controller.signal,
@@ -383,7 +383,7 @@ export default function KnowledgeBaseForm({
 
       if (activeMethod === "website" && urls.length > 0) {
         // Handle URL uploads
-        response = await fetch('/api/knowledge-base/upload-urls-direct', {
+        response = await fetch('/api/knowledge-base/protected/upload-urls-direct', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -404,7 +404,7 @@ export default function KnowledgeBaseForm({
           formData.append("file", selectedFiles[0]);
         }
 
-        response = await fetch('/api/knowledge-base/upload-file-direct', {
+        response = await fetch('/api/knowledge-base/protected/upload-file-direct', {
           method: 'POST',
           body: formData,
           signal: controller.signal,
@@ -456,7 +456,8 @@ export default function KnowledgeBaseForm({
                 data.documents.map((doc: any) => ({
                   agent_id: agentId,
                   knowledge_base_id: doc.id,
-                  user_id: userId
+                  user_id: userId,
+                  organization_id: organizationId
                 }))
               );
 
@@ -491,7 +492,8 @@ export default function KnowledgeBaseForm({
               .insert({
                 agent_id: agentId,
                 knowledge_base_id: knowledgeBaseId,
-                user_id: userId
+                user_id: userId,
+                organization_id: organizationId
               });
 
             if (relationError) {
@@ -567,7 +569,7 @@ export default function KnowledgeBaseForm({
         formData.append('file', file);
 
         try {
-          const response = await fetch('/api/knowledge-base/upload-file', {
+          const response = await fetch('/api/knowledge-base/protected/upload-file', {
             method: 'POST',
             body: formData,
             signal: controller.signal,
@@ -587,7 +589,7 @@ export default function KnowledgeBaseForm({
 
       // 2. Process URL uploads (if any)
       if (urls.length > 0) {
-        const response = await fetch('/api/knowledge-base/upload-urls', {
+        const response = await fetch('/api/knowledge-base/protected/upload-urls', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ agent_id: agentId, urls }),
@@ -616,7 +618,7 @@ export default function KnowledgeBaseForm({
         formData.append("file", textFile);
 
         try {
-          const response = await fetch('/api/knowledge-base/upload-file', {
+          const response = await fetch('/api/knowledge-base/protected/upload-file', {
             method: 'POST',
             body: formData,
             signal: controller.signal,
@@ -668,7 +670,8 @@ export default function KnowledgeBaseForm({
                 uploadedResults.map((doc) => ({ 
                   agent_id: agentId, 
                   knowledge_base_id: doc.id, 
-                  user_id: userId 
+                  user_id: userId,
+                  organization_id: organizationId
                 }))
               );
             if (relationError) console.error('Error linking knowledge bases to agent:', relationError);
@@ -717,7 +720,7 @@ export default function KnowledgeBaseForm({
     const timeoutId = setTimeout(() => controller.abort(), 600000);
 
     try {
-      const response = await fetch('/api/knowledge-base/upload-file', {
+      const response = await fetch('/api/knowledge-base/protected/upload-file', {
         method: 'POST',
         body: formData,
         signal: controller.signal,
@@ -765,7 +768,8 @@ export default function KnowledgeBaseForm({
             .insert({
               agent_id: agentId,
               knowledge_base_id: knowledgeBaseId,
-              user_id: userId
+              user_id: userId,
+              organization_id: organizationId
             });
 
           if (relationError) {
@@ -795,7 +799,7 @@ export default function KnowledgeBaseForm({
 
   const handleRetrainAgent = async () => {
     try {
-      const response = await fetch('/api/knowledge-base/retrain-agent', {
+      const response = await fetch('/api/knowledge-base/protected/retrain-agent', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -838,7 +842,7 @@ export default function KnowledgeBaseForm({
     setParseError("");
     
     try {
-      const response = await fetch('/api/knowledge-base/parse-urls', {
+      const response = await fetch('/api/knowledge-base/protected/parse-urls', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

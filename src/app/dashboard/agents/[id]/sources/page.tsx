@@ -190,7 +190,7 @@ export default function SourcesPage() {
     setError(null);
     try {
       const supabase = createClient();
-
+      console.log('User: ', await supabase.auth.getUser());
       // Fetch agent details
       const { data: agentData, error: agentError } = await supabase
         .from("agents")
@@ -241,7 +241,7 @@ export default function SourcesPage() {
     console.log('knowledgeBaseUpload');
     try {
       const supabase = createClient();
-
+      console.log('User: ', await supabase.auth.getUser());
       // Refresh the data
       const { data: knowledgeBasesData, error: kbError } = await supabase
         .from("agents_knowledge_bases")
@@ -275,7 +275,7 @@ export default function SourcesPage() {
       setDeletingKnowledgeBaseId(knowledgeBaseId);
       
       const supabase = createClient();
-      console.log('knowledgeBaseId for remove', knowledgeBaseId);
+      console.log('User: ', await supabase.auth.getUser());
 
       // First remove the relationship from agents_knowledge_bases table
       const { error: relationError } = await supabase
@@ -295,7 +295,7 @@ export default function SourcesPage() {
       if (kbError) throw kbError;
 
       // Call the delete API endpoint
-      const response = await fetch(`/api/knowledge-base/delete`, {
+      const response = await fetch(`/api/knowledge-base/protected/delete`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
