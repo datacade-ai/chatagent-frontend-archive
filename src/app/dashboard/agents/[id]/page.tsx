@@ -23,7 +23,7 @@ export default function AgentDetailsPage({ params }: { params: { id: string } })
     const fetchAgentDetails = async () => {
       try {
         const supabase = createClient();
-
+console.log("somehting")
         // Get current user
         const {
           data: { user },
