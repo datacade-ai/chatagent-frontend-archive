@@ -269,6 +269,9 @@ class ConversationService {
         let newCustomer: Customer | null = null
         const whatsappAccounts = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( phone_number_id )  
         const customers = await customerManager.getCustomerByPhoneNumberAndPhoneNumberId(customerPhone, phone_number_id)
+        console.log("phone number id",phone_number_id)
+        console.log("whatsapp accounts",whatsappAccounts)
+        console.log("customers",customerPhone)
 
         if ( whatsappAccounts.length === 0 ) throw new Error("Whatsapp account not found")
 
