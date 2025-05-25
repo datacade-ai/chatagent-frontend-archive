@@ -266,12 +266,13 @@ class ConversationService {
     }
 
     async handleWhatsappMessage(message: string, phone_number_id: string, customerPhone: string, messageId: string) {  
+        console.log("message",message)
+        console.log("phone_number_id",phone_number_id)
+        console.log("customerPhone",customerPhone)
+        console.log("messageId",messageId)
         let newCustomer: Customer | null = null
         const whatsappAccounts = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( phone_number_id )  
         const customers = await customerManager.getCustomerByPhoneNumberAndPhoneNumberId(customerPhone, phone_number_id)
-        console.log("phone number id",phone_number_id)
-        console.log("whatsapp accounts",whatsappAccounts)
-        console.log("customers",customerPhone)
 
         if ( whatsappAccounts.length === 0 ) throw new Error("Whatsapp account not found")
 
