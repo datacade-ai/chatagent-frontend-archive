@@ -5,9 +5,10 @@ import { conversationDetailManager, conversationDetailManagerAdmin } from "../mo
 import { fastApiRestApiService } from "./fast-api.rest-api.service";
 import { supabaseChannels, SupabaseEvent } from "../models/supabase.channels";
 import {whatsappAccountManagerAdmin } from "../models/whatsapp_account.repository";
-import { whatsappRestService, SendMessageParams } from "./whatsapp-rest.service";
+import { WhatsAppService, SendMessageParams } from "./whatsapp-rest.service";
 import { CreateCustomer, Customer, customerManager } from "../models/customer.repository";
 import { APISource } from "@/enum/api.channel.enum";
+import { subscriptionOrganizationManagerAdmin } from "../models/subscription_organization.repository";
 
 class ConversationService {
 
@@ -43,7 +44,7 @@ class ConversationService {
             phoneNumberId: whatsappAccount.phone_number_id
         }
 
-        await whatsappRestService.sendMessage(whatsappSendMessagePayload)
+        await WhatsAppService.sendMessage(whatsappSendMessagePayload)
     }
 
     private async sendMessageToChannel(detail: ConversationDetail, channel: ConversationChannel, customerId?:number ) {
@@ -78,12 +79,22 @@ class ConversationService {
     }
 
     async initiateConversation(agentId: string, organizationId: string, message: string, channel: ConversationChannel, customerId?: number ) {
+        let conversationStatus = ConversationStatus.AI
+
+        const subscriptionOrganization = await subscriptionOrganizationManagerAdmin.getSubscriptionOrganizationByOrganizationId(organizationId)
+
+        if ( subscriptionOrganization.length === 0 ) throw new Error("Subscription for organization not found")
+
+        const { feature_consumption, feature_capacity } = subscriptionOrganization[0]
+
+        if ( feature_consumption.conversations >= feature_capacity.conversations ) conversationStatus = ConversationStatus.HUMAN
+
         const aiResponse = await fastApiRestApiService.forwardMessageToAI(agentId, message)
 
         const createConversation: CreateConversation = {
             thread_id: aiResponse.thread_id,
             agent_id: agentId,
-            status: ConversationStatus.AI,
+            status: conversationStatus,
             organization_id: organizationId,
             channel,
             customer_id: customerId
@@ -238,8 +249,6 @@ class ConversationService {
     }
 
     async closeOpenConversation() {
-        console.log("Closing open conversations");
-
         const openConversations = await conversationManager.getOpenConversations()
         const now = new Date()
 
@@ -292,7 +301,7 @@ class ConversationService {
         const conversations = await conversationManagerAdmin.getConversationByCustomerId(customerId)
 
         if ( conversations.length === 0 ) {
-            await whatsappRestService.markMessageReadWithTypingIndicator({
+            await WhatsAppService.markMessageReadWithTypingIndicator({
                 accessToken: whatsappAccount.access_token,
                 phoneNumberId: whatsappAccount.phone_number_id,
                 messageId: messageId,
@@ -303,7 +312,7 @@ class ConversationService {
         }
 
         if ( conversations[0].status === ConversationStatus.AI ) {
-            await whatsappRestService.markMessageReadWithTypingIndicator({
+            await WhatsAppService.markMessageReadWithTypingIndicator({
                 accessToken: whatsappAccount.access_token,
                 phoneNumberId: whatsappAccount.phone_number_id,
                 messageId: messageId,

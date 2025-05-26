@@ -12,6 +12,7 @@ import Image from "next/image";
 import DashboardLayout from "@/components/dashboard-layout";
 import { useRouter } from "next/navigation";
 import { WhatsAppConnectModal } from "@/components/WhatsAppConnectModal";
+import { WhatsAppService } from "@/server-side-logic/service/whatsapp-rest.service";
 
 interface ChannelCardProps {
   title: string;
@@ -310,9 +311,17 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
         throw new Error("User not authenticated");
       }
 
-      await supabase.from('whatsapp_business_accounts').delete().eq('agent_id', agentId);
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      const whatsappBusinessAccount = await supabase.from('whatsapp_business_accounts').select('*').eq('agent_id', agentId).single();
+
+      await Promise.all([
+        supabase.from('whatsapp_business_accounts').delete().eq('agent_id', agentId),
+        WhatsAppService.unSubscribeAppToWhatsapp({
+          accessToken: whatsappBusinessAccount.data.access_token,
+          whatsappBusinessAccountId: whatsappBusinessAccount.data.wa_business_account_id
+        })
+      ])
       
+      await new Promise(resolve => setTimeout(resolve, 1500));
       setConnectedChannels(prev => ({ ...prev, [channel]: false }));
       toast({
         title: "Channel Disconnected",
