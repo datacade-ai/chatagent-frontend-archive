@@ -20,7 +20,7 @@ class SubscriptionOrganizationManager extends BaseManager<SubscriptionOrganizati
   }
 
   async getSubscriptionOrganizationByOrganizationId(organizationId: string){
-    return this.findBy({ organization_id: organizationId });
+    return this.findOne({ organization_id: organizationId });
   }
 
 }
