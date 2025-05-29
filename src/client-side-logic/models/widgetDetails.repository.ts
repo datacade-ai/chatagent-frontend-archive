@@ -4,7 +4,6 @@ import { ClientBaseManager } from "./baseManager";
 
 interface WidgetDetails {
     agent_id: string;
-    id: string;
     ui_config: JSON;
     organization_id: string;
 }
@@ -19,6 +18,10 @@ export class WidgetDetailsRepository extends ClientBaseManager<WidgetDetails> {
 
     async updateWidgetDetails(widgetDetails: WidgetDetails) {
         return this.update({ agent_id: widgetDetails.agent_id }, widgetDetails);
+    }
+
+    async createWidgetDetails(widgetDetails: WidgetDetails) {
+        return this.createOne(widgetDetails);
     }
 
 }
