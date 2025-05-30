@@ -385,10 +385,10 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                 <div className="relative">
                                   <div className="relative w-12 h-12 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center flex-shrink-0 shadow-sm">
                                     <span className="text-gray-600 text-lg">👤</span>
-                                    {ticket.channel && (
+                                    {ticket.channel && ticket.channel !== 'playground' && (
                                       <span className="absolute top-8 left-9 w-5 h-5 rounded-full bg-white flex items-center justify-center shadow border border-gray-200">
                                         <Image
-                                          src={ticket.channel === 'widget' ? '/inbox/live-chat.png' : ticket.channel === 'whatsapp' ? '/inbox/whatsapp.png' : ''}
+                                          src={ticket.channel === 'widget' ? '/inbox/live-chat.png' :'whatsapp' }
                                           alt={ticket.channel === 'widget' ? 'Live Chat' : ticket.channel === 'whatsapp' ? 'WhatsApp' : ''}
                                           width={20}
                                           height={20}
