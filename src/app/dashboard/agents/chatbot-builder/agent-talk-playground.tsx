@@ -307,36 +307,38 @@ export default function AgentTalkPlayground({
                   Add this code to your website:
                 </p>
                 <pre className="text-xs font-mono bg-zinc-950 text-zinc-100 p-2 rounded-md overflow-x-auto">
-                  {`<script 
-  src="${getOrigin()}/api/chatbot/public/widget.js"
-  data-agent-id="${agentId}"
-  data-knowledge-base-id="${knowledgeBaseId}"
-  data-organization-id="${organizationId}"
-  data-title="Chat Support"
-  data-primary-color="#18181B"
-  data-secondary-color="#f3f4f6"
-  data-position="bottom-right"
-  async
-></script>`}
+                  {
+                  `<script 
+                      src="${getOrigin()}/api/chatbot/public/widget.js"
+                      data-agent-id="${agentId}"
+                      data-knowledge-base-id="${knowledgeBaseId}"
+                      data-organization-id="${organizationId}"
+                      data-title="Chat Support"
+                      data-primary-color="#18181B"
+                      data-secondary-color="#f3f4f6"
+                      data-position="bottom-right"
+                      async
+                    >
+                    </script>`
+                    }
                 </pre>
                 <Button
                   size="sm" 
                   className="w-full text-xs bg-gray-500"
                   onClick={() => {
-                    const embedCode = `<script 
-  src="${getOrigin()}/api/chatbot/public/widget.js"
-  data-agent-id="${agentId}"
-  data-knowledge-base-id="${knowledgeBaseId}"
-  data-organization-id="${organizationId}"
-  data-title="Chat Support"
-  data-primary-color="#18181B"
-  data-secondary-color="#f3f4f6"
-  data-position="bottom-right"
-  async
-></script>`;
-                    handleCopyToClipboard(embedCode);
-                  }}
-                >
+                  const embedCode = `<script 
+                  src="${getOrigin()}/api/chatbot/public/widget.js"
+                  data-agent-id="${agentId}"
+                  data-knowledge-base-id="${knowledgeBaseId}"
+                  data-organization-id="${organizationId}"
+                  data-title="Chat Support"
+                  data-primary-color="#18181B"
+                  data-secondary-color="#f3f4f6"
+                  data-position="bottom-right"
+                  async
+                  ></script>`;
+                  handleCopyToClipboard(embedCode);
+                  }}>
                   Copy to Clipboard
                 </Button>
               </div>
