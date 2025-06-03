@@ -2,21 +2,29 @@ import { SenderDetailType } from "../models/conversation-detail.repository";
 import { ConversationDetail } from "../models/conversation-detail.repository";
 import { ConversationStatus, conversationManager, CreateConversation, ConversationChannel,conversationManagerAdmin, ConversationManager, ConversationCloser, ConversationHandoverBy } from "../models/conversation.repository";
 import { conversationDetailManager, conversationDetailManagerAdmin } from "../models/conversation-detail.repository";
-import { fastApiRestApiService } from "./fast-api.rest-api.service";
+import { fastApiRestApiService, ToolUsed } from "./fast-api.rest-api.service";
 import { supabaseChannels, SupabaseEvent } from "../models/supabase.channels";
 import {whatsappAccountManagerAdmin } from "../models/whatsapp_account.repository";
 import { WhatsAppService, SendMessageParams } from "./whatsapp-rest.service";
 import { CreateCustomer, Customer, customerManager } from "../models/customer.repository";
 import { APISource } from "@/enum/api.channel.enum";
 import { subscriptionOrganizationManagerAdmin } from "../models/subscription_organization.repository";
+import { conversationDetailToolCallManagerAdmin } from "../models/conversation_detail_tool_call.repository";
+import { ConversationDetailToolCall } from "../models/conversation_detail_tool_call.repository";
 
 class ConversationService {
 
-    private async saveAndBroadcast(detail: ConversationDetail) {
-        await Promise.all([
+    private async saveAndBroadcast(detail: ConversationDetail, toolUsed?: ToolUsed[]) {
+        const [ conversationDetail ] = await Promise.all([
             conversationDetailManagerAdmin.createConversationDetail(detail),
             supabaseChannels.sendMessageToChannels(detail.conversation_id, detail, SupabaseEvent.NEW_MESSAGE)
         ]);
+
+        if ( detail.sender_type !== SenderDetailType.AI || toolUsed?.length === 0  || ! toolUsed ) {
+            return 
+        }
+
+        await this.createConversationDetailToolCalls( conversationDetail.id as number, toolUsed )
     }
 
     private async getWhatsappDataFromCustomerId(customerId?: number) {
@@ -73,6 +81,20 @@ class ConversationService {
         }
     }
 
+    private async createConversationDetailToolCalls(conversationDetailId: number, toolUsed: ToolUsed[]){
+        if ( ! conversationDetailId ) throw new Error("Conversation detail ID is required")
+        
+        if ( toolUsed.length === 0 ) return
+
+        const conversationDetailToolCalls: ConversationDetailToolCall[] = toolUsed.map(tool => ({
+            conversation_detail_id: conversationDetailId,
+            tool_name: tool.name || "random tool name",
+            tool_app: tool.app || "Revsmith"
+        }))
+
+        await conversationDetailToolCallManagerAdmin.createConversationDetailToolCalls(conversationDetailToolCalls)
+    }
+
     async summarizeConversation(threadId: string) {
         const { summary } = await fastApiRestApiService.summarizeConversation(threadId)
         return summary
@@ -114,10 +136,14 @@ class ConversationService {
             message: aiResponse.message,
             sender_type: SenderDetailType.AI,
             organization_id: organizationId,
+            request_tokens: aiResponse.usage.request_tokens,
+            response_tokens: aiResponse.usage.response_tokens,
+            cached_tokens: aiResponse.usage.details.cached_tokens,
+            no_of_requests: aiResponse.usage.requests,
         }
 
         await this.saveAndBroadcast(createHumanConversationDetail)
-        await this.saveAndBroadcast(createAIChatbotConversationDetail)
+        await this.saveAndBroadcast(createAIChatbotConversationDetail, aiResponse.tools_used)
 
         return {
             id: conversation.id,
@@ -152,9 +178,13 @@ class ConversationService {
             message: aiResponse.message,
             sender_type: SenderDetailType.AI,
             organization_id: organization_id,
+            request_tokens: aiResponse.usage.request_tokens,
+            response_tokens: aiResponse.usage.response_tokens,
+            cached_tokens: aiResponse.usage.details.cached_tokens,
+            no_of_requests: aiResponse.usage.requests,
         }   
 
-        await this.saveAndBroadcast(createAIChatbotConversationDetail)
+        await this.saveAndBroadcast(createAIChatbotConversationDetail, aiResponse.tools_used)
 
         return createAIChatbotConversationDetail
     }
@@ -275,10 +305,6 @@ class ConversationService {
     }
 
     async handleWhatsappMessage(message: string, phone_number_id: string, customerPhone: string, messageId: string) {  
-        console.log("message",message)
-        console.log("phone_number_id",phone_number_id)
-        console.log("customerPhone",customerPhone)
-        console.log("messageId",messageId)
         let newCustomer: Customer | null = null
         const whatsappAccounts = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( phone_number_id )  
         const customers = await customerManager.getCustomerByPhoneNumberAndPhoneNumberId(customerPhone, phone_number_id)
