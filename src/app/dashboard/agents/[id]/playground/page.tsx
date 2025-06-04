@@ -184,6 +184,7 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
               knowledgeBaseId={knowledgeBases[0]?.id}
               organizationId={userData?.organization_id}
             /> */}
+        <div className="h-fit">
             <ChatWidgetPreview
               widgetStyle={widgetStyle}
               calendlyConfig={{
@@ -196,7 +197,9 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
               knowledgeBaseId={knowledgeBases[0]?.id}
               organizationId={userData?.organization_id}
             />
+        </div>
       </div>
+      
     </div>
   );
 } 
