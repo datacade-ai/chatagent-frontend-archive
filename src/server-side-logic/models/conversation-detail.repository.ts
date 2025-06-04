@@ -15,6 +15,10 @@ export interface ConversationDetail {
   user_id?: string;
   created_at?: string;
   updated_at?: string;
+  request_tokens?: number;
+  response_tokens?: number;
+  cached_tokens?: number;
+  no_of_requests?: number;
 }
 
 class ConversationDetailManager extends BaseManager<ConversationDetail> {
