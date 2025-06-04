@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import AgentTalkPlayground from "../../chatbot-builder/agent-talk-playground";
+import ChatWidgetPreview from "@/components/widget-page/ChatWidgetPreview";
+import { WidgetDetailsRepository } from "@/client-side-logic/models/widgetDetails.repository";
 
 interface Agent {
   id: string;
@@ -34,7 +36,32 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
   const [userData, setUserData] = useState<UserData | null>(null);
   const router = useRouter();
 
+  // for the widget preview
+  const [widgetStyle, setWidgetStyle] = useState({
+    darkMode: false,
+    primaryColor: "#2563eb",
+    secondaryColor: "#000000",
+    borderRadius: "0.5rem",
+    fontFamily: "Inter, sans-serif",
+    chatWidth: "380px",
+    chatHeight: "500px",
+    headerText: "Chat Support",
+    welcomeMessage: "Hi there! How can I help you today?",
+    bubbleStyle: "modern",
+    avatarEnabled: true,
+    position: "bottom-right" as "bottom-right" | "bottom-left",
+    logoOption: "message-square" as "message-square" | "message-circle" | "messages-square" | "headset"
+  });
+
+  const fetchWidgetDetails = async () => {
+    const widgetDetailsRepository = new WidgetDetailsRepository();
+    const widgetDetails = await widgetDetailsRepository.getWidgetDetailsByAgentId(params.id as string);
+    setWidgetStyle(widgetDetails[0].ui_config as any);
+    console.log('widgetStyle fetched:::', widgetStyle);
+  };
+
   useEffect(() => {
+    fetchWidgetDetails();
     const fetchData = async () => {
       try {
         const supabase = createClient();
@@ -152,7 +179,19 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
           </div>
         </div>
 
-            <AgentTalkPlayground
+            {/* <AgentTalkPlayground
+              agentId={agent.id}
+              knowledgeBaseId={knowledgeBases[0]?.id}
+              organizationId={userData?.organization_id}
+            /> */}
+            <ChatWidgetPreview
+              widgetStyle={widgetStyle}
+              calendlyConfig={{
+                enabled: false,
+                username: "",
+                eventType: ""
+              }}
+              logoOption="message-square"
               agentId={agent.id}
               knowledgeBaseId={knowledgeBases[0]?.id}
               organizationId={userData?.organization_id}
