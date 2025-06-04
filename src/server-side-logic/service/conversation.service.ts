@@ -249,9 +249,10 @@ class ConversationService {
     }
 
     async closeOpenConversation() {
+        console.log("closeOpenConversation cron")
         const openConversations = await conversationManager.getOpenConversations()
         const now = new Date()
-
+        console.log("openConversations", openConversations)
         for (const conversation of openConversations) {
             if (!conversation.conversation_details || conversation.conversation_details.length === 0 ) continue
 
