@@ -31,7 +31,6 @@ import { createClient, createAdminClient } from "../../../supabase/server";
     }
 
     async findBy( where: Partial<T>,select: string[] = ["*"],limit: number = 1,orderBy: string = "id",ascending: boolean = false ): Promise<T[]> {
-      console.log("findBy", where, select, limit, orderBy, ascending)
       await this.initializeClient()
 
       let query = this.supabase
@@ -44,10 +43,8 @@ import { createClient, createAdminClient } from "../../../supabase/server";
                   query = query.eq(key, value as any)
               }
           }
-          console.log("query", query)
+
           const { data, error } = await query.limit(limit).order(orderBy,{ascending: ascending})
-          console.log("data", data)
-          console.log("error", error)
           if (error) throw error
 
           return data as T[]
