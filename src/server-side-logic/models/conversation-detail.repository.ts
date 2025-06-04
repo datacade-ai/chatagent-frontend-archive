@@ -33,7 +33,7 @@ class ConversationDetailManager extends BaseManager<ConversationDetail> {
   }
 
   async getConversationDetailByConversationId(conversationId: string){
-    return this.findBy({conversation_id: conversationId})
+    return this.findOne({conversation_id: conversationId})
   }
 }
 
