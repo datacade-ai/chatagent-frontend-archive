@@ -44,6 +44,8 @@ import { createClient, createAdminClient } from "../../../supabase/server";
               }
           }
           const { data, error } = await query.limit(limit).order(orderBy,{ascending: ascending})
+          console.log("data", data)
+          console.log("error", error)
           if (error) throw error
 
           return data as T[]
