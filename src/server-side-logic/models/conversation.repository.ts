@@ -77,6 +77,7 @@ export class ConversationManager extends BaseManager<Conversation> {
   }
 
   async getOpenConversations() {
+    console.log("getOpenConversations")
     return this.findBy(
       { is_closed: false },
       ["id", "created_at", "agent_id","is_closed", "conversation_details( id,sender_type,created_at )", "agents!agent_id(id, max_time_to_close)"]
