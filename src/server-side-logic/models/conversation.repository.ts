@@ -65,11 +65,11 @@ export class ConversationManager extends BaseManager<Conversation> {
   }
 
   async getConversationByThreadId(threadId: string){
-    return this.findBy({thread_id: threadId})
+    return this.findOne({thread_id: threadId})
   }
 
   async getConversationById(conversationId: string){
-    return this.findBy({ id: conversationId, is_closed: false })
+    return this.findOne({ id: conversationId, is_closed: false })
   }
 
   async updateConversation(conversationId: string, conversation: Partial<Conversation>){
@@ -77,14 +77,14 @@ export class ConversationManager extends BaseManager<Conversation> {
   }
 
   async getOpenConversations() {
-    return this.findBy(
+    return this.findMany(
       { is_closed: false },
       ["id", "created_at", "agent_id", "conversation_details( id,sender_type,created_at )", "agents!agent_id(id, max_time_to_close)"]
     )
   }
 
   async getConversationByCustomerId(customerId: number) {
-    return this.findBy(
+    return this.findOne(
       { 
         is_closed: false,
         customer_id: customerId

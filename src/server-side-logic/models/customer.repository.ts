@@ -18,7 +18,7 @@ class CustomerManager extends BaseManager<Customer> {
   }
 
   async getCustomerByPhoneNumberAndPhoneNumberId(phone_number: string, phone_number_id: string){
-    return this.findBy({ whatsapp_phone_number: phone_number, whatsapp_phone_number_id: phone_number_id })
+    return this.findOne({ whatsapp_phone_number: phone_number, whatsapp_phone_number_id: phone_number_id })
   }
 
   async createCustomer(customer: CreateCustomer){
