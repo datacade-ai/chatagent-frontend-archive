@@ -249,8 +249,7 @@ class ConversationService {
     }
 
     async closeOpenConversation() {
-        console.log("closeOpenConversation cron")
-        const openConversations = await conversationManager.getOpenConversations()
+        const openConversations = await conversationManagerAdmin.getOpenConversations()
         const now = new Date()
         console.log("openConversations", openConversations)
         for (const conversation of openConversations) {
