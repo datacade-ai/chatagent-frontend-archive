@@ -87,8 +87,9 @@ class ConversationService {
 
         const conversationDetailToolCalls: ConversationDetailToolCall[] = toolUsed.map(tool => ({
             conversation_detail_id: conversationDetailId,
-            tool_name: tool.name || "random tool name",
-            tool_app: tool.app || "Revsmith"
+            tool_name: tool.name || "Tool",
+            request: tool.request,
+            response: tool.response
         }))
 
         await conversationDetailToolCallManagerAdmin.createConversationDetailToolCalls(conversationDetailToolCalls)

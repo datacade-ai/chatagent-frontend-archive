@@ -1,16 +1,10 @@
 import { BaseManager } from './baseManager';
-
-export interface Customer {
-  id: number;
-  whatsapp_phone_number: string;
-  whatsapp_phone_number_id: string;
-}
-
 export interface ConversationDetailToolCall {
   id?: number;
   conversation_detail_id: number;
   tool_name: string;
-  tool_app: string;
+  request?: Object;
+  response?: Object;
 }
 class ConversationDetailToolCallManager extends BaseManager<ConversationDetailToolCall> {
   tablename = 'conversation_detail_tool_call';
