@@ -326,7 +326,7 @@ class ConversationService {
         const customerId = newCustomer ? newCustomer.id : customer.id
         const { agent_id, organization_id } = whatsappAccount
         const conversation = await conversationManagerAdmin.getConversationByCustomerId(customerId)
-
+        console.log("conversation", conversation)
         if ( ! conversation ) {
             await WhatsAppService.markMessageReadWithTypingIndicator({
                 accessToken: whatsappAccount.access_token,
