@@ -310,7 +310,7 @@ class ConversationService {
         console.log("customerPhone", customerPhone)
         const whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( phone_number_id )  
         const customer = await customerManager.getCustomerByPhoneNumberAndPhoneNumberId(customerPhone, phone_number_id)
-
+        console.log("Featched all data")
         if ( ! whatsappAccount ) throw new Error("Whatsapp account not found")
 
         if ( ! customer ) {
