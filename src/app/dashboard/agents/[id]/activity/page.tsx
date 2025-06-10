@@ -496,7 +496,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                     {ticket.channel && ticket.channel !== 'playground' && (
                                       <span className="absolute top-8 left-9 w-5 h-5 rounded-full bg-white flex items-center justify-center shadow border border-gray-200">
                                         <Image
-                                          src={ticket.channel === 'widget' ? '/inbox/live-chat.png' :'whatsapp' }
+                                          src={ticket.channel === 'widget' ? '/inbox/live-chat.png' :'/inbox/whatsapp.png' }
                                           alt={ticket.channel === 'widget' ? 'Live Chat' : ticket.channel === 'whatsapp' ? 'WhatsApp' : ''}
                                           width={20}
                                           height={20}
