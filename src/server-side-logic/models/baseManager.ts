@@ -30,7 +30,26 @@ import { createClient, createAdminClient } from "../../../supabase/server";
       }
     }
 
-    async findBy( where: Partial<T>,select: string[] = ["*"],limit: number = 1,orderBy: string = "id",ascending: boolean = false ): Promise<T[]> {
+    async findOne( where: Partial<T>,select: string[] = ["*"],orderBy: string = "id",ascending: boolean = false ): Promise<T> {
+      await this.initializeClient()
+
+      let query = this.supabase
+              .from(this.tablename)
+              .select(select.join(","))
+          
+          for (const key in where) {
+              const value = where[key as keyof T]
+              if (value !== undefined && value !== null) {
+                  query = query.eq(key, value as any)
+              }
+          }
+          const { data, error } = await query.order(orderBy,{ascending: ascending}).maybeSingle()
+          if (error) throw error
+
+          return data as T
+    }
+
+    async findMany( where: Partial<T>,select: string[] = ["*"],limit: number = 1,orderBy: string = "id",ascending: boolean = false ): Promise<T[]> {
       await this.initializeClient()
 
       let query = this.supabase

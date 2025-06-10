@@ -2,40 +2,47 @@ import { SenderDetailType } from "../models/conversation-detail.repository";
 import { ConversationDetail } from "../models/conversation-detail.repository";
 import { ConversationStatus, conversationManager, CreateConversation, ConversationChannel,conversationManagerAdmin, ConversationManager, ConversationCloser, ConversationHandoverBy } from "../models/conversation.repository";
 import { conversationDetailManager, conversationDetailManagerAdmin } from "../models/conversation-detail.repository";
-import { fastApiRestApiService } from "./fast-api.rest-api.service";
+import { fastApiRestApiService, ToolUsed } from "./fast-api.rest-api.service";
 import { supabaseChannels, SupabaseEvent } from "../models/supabase.channels";
 import {whatsappAccountManagerAdmin } from "../models/whatsapp_account.repository";
 import { WhatsAppService, SendMessageParams } from "./whatsapp-rest.service";
 import { CreateCustomer, Customer, customerManager } from "../models/customer.repository";
 import { APISource } from "@/enum/api.channel.enum";
 import { subscriptionOrganizationManagerAdmin } from "../models/subscription_organization.repository";
+import { conversationDetailToolCallManagerAdmin } from "../models/conversation_detail_tool_call.repository";
+import { ConversationDetailToolCall } from "../models/conversation_detail_tool_call.repository";
 
 class ConversationService {
 
-    private async saveAndBroadcast(detail: ConversationDetail) {
-        await Promise.all([
+    private async saveAndBroadcast(detail: ConversationDetail, toolUsed?: ToolUsed[]) {
+        const [ conversationDetail ] = await Promise.all([
             conversationDetailManagerAdmin.createConversationDetail(detail),
             supabaseChannels.sendMessageToChannels(detail.conversation_id, detail, SupabaseEvent.NEW_MESSAGE)
         ]);
+
+        if ( detail.sender_type !== SenderDetailType.AI || toolUsed?.length === 0  || ! toolUsed ) {
+            return 
+        }
+
+        await this.createConversationDetailToolCalls( conversationDetail.id as number, toolUsed )
     }
 
     private async getWhatsappDataFromCustomerId(customerId?: number) {
         if ( ! customerId ) throw new Error("Customer ID is required")
 
-        const customers = await customerManager.findBy({ id: customerId })
+        const customer = await customerManager.findOne({ id: customerId })
 
-        if ( customers.length === 0 ) throw new Error("Customer not found")
-        const { whatsapp_phone_number, whatsapp_phone_number_id } = customers[0]
+        if ( ! customer ) throw new Error("Customer not found")
+            
+        const { whatsapp_phone_number, whatsapp_phone_number_id } = customer
 
         return { whatsapp_phone_number, whatsapp_phone_number_id }
     }
 
     private async sendWhatsappMessage( message: string, phone_number_id: string, customerPhone: string ) {
-        const whatsappAccounts = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId(phone_number_id)  
+        const whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId(phone_number_id)  
 
-        if ( whatsappAccounts.length === 0 ) throw new Error("Whatsapp account not found")
-        
-        const whatsappAccount = whatsappAccounts[0]
+        if ( ! whatsappAccount ) throw new Error("Whatsapp account not found")
 
         const whatsappSendMessagePayload : SendMessageParams = {
             phoneNumber: customerPhone,
@@ -73,6 +80,21 @@ class ConversationService {
         }
     }
 
+    private async createConversationDetailToolCalls(conversationDetailId: number, toolUsed: ToolUsed[]){
+        if ( ! conversationDetailId ) throw new Error("Conversation detail ID is required")
+        
+        if ( toolUsed.length === 0 ) return
+
+        const conversationDetailToolCalls: ConversationDetailToolCall[] = toolUsed.map(tool => ({
+            conversation_detail_id: conversationDetailId,
+            tool_name: tool.name || "Tool",
+            request: tool.request,
+            response: tool.response
+        }))
+
+        await conversationDetailToolCallManagerAdmin.createConversationDetailToolCalls(conversationDetailToolCalls)
+    }
+
     async summarizeConversation(threadId: string) {
         const { summary } = await fastApiRestApiService.summarizeConversation(threadId)
         return summary
@@ -83,9 +105,9 @@ class ConversationService {
 
         const subscriptionOrganization = await subscriptionOrganizationManagerAdmin.getSubscriptionOrganizationByOrganizationId(organizationId)
 
-        if ( subscriptionOrganization.length === 0 ) throw new Error("Subscription for organization not found")
+        if ( ! subscriptionOrganization ) throw new Error("Subscription for organization not found")
 
-        const { feature_consumption, feature_capacity } = subscriptionOrganization[0]
+        const { feature_consumption, feature_capacity } = subscriptionOrganization
 
         if ( feature_consumption.conversations >= feature_capacity.conversations ) conversationStatus = ConversationStatus.HUMAN
 
@@ -114,10 +136,14 @@ class ConversationService {
             message: aiResponse.message,
             sender_type: SenderDetailType.AI,
             organization_id: organizationId,
+            request_tokens: aiResponse.usage.request_tokens,
+            response_tokens: aiResponse.usage.response_tokens,
+            cached_tokens: aiResponse.usage.details.cached_tokens,
+            no_of_requests: aiResponse.usage.requests,
         }
 
         await this.saveAndBroadcast(createHumanConversationDetail)
-        await this.saveAndBroadcast(createAIChatbotConversationDetail)
+        await this.saveAndBroadcast(createAIChatbotConversationDetail, aiResponse.tools_used)
 
         return {
             id: conversation.id,
@@ -128,11 +154,11 @@ class ConversationService {
     }
 
     async sendMessageToConversation(conversationId: string, message: string) {
-        const conversations = await conversationManagerAdmin.getConversationById(conversationId)
+        const conversation = await conversationManagerAdmin.getConversationById(conversationId)
 
-        if(conversations.length === 0) throw new Error("Conversation not found")
+        if( ! conversation ) throw new Error("Conversation not found")
 
-        const { organization_id, status, agent_id, thread_id } = conversations[0]
+        const { organization_id, status, agent_id, thread_id } = conversation
 
         const createHumanConversationDetail: ConversationDetail = {
             conversation_id: conversationId,
@@ -152,9 +178,13 @@ class ConversationService {
             message: aiResponse.message,
             sender_type: SenderDetailType.AI,
             organization_id: organization_id,
+            request_tokens: aiResponse.usage.request_tokens,
+            response_tokens: aiResponse.usage.response_tokens,
+            cached_tokens: aiResponse.usage.details.cached_tokens,
+            no_of_requests: aiResponse.usage.requests,
         }   
 
-        await this.saveAndBroadcast(createAIChatbotConversationDetail)
+        await this.saveAndBroadcast(createAIChatbotConversationDetail, aiResponse.tools_used)
 
         return createAIChatbotConversationDetail
     }
@@ -162,9 +192,9 @@ class ConversationService {
     async sendHumanMessageToConversation(conversationId: string, message: string) {
         const conversation = await conversationManager.getConversationById(conversationId)
 
-        if(conversation.length === 0) throw new Error("Conversation not found")
+        if( ! conversation ) throw new Error("Conversation not found")
         
-        const { organization_id, status, customer_id, channel  } = conversation[0]
+        const { organization_id, status, customer_id, channel  } = conversation
 
         if (status !== ConversationStatus.HUMAN) throw new Error("Conversation is not a human conversation")
 
@@ -195,9 +225,9 @@ class ConversationService {
 
         const conversation = await manager.getConversationById(conversationId) 
 
-        if(conversation.length === 0) throw new Error("Conversation not found")
+        if( ! conversation ) throw new Error("Conversation not found")
 
-        const { status, channel, customer_id, thread_id } = conversation[0]
+        const { status, channel, customer_id, thread_id } = conversation
 
         if (status !== ConversationStatus.AI) throw new Error("Conversation is not an AI conversation")
         
@@ -207,7 +237,7 @@ class ConversationService {
             this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, customer_id )
         ])
 
-        return conversation[0]
+        return conversation
     }
 
     async changeConversationResolution(conversationId: string, isClosed: boolean, apiChannel: APISource ) {
@@ -231,9 +261,9 @@ class ConversationService {
 
         const conversation = await manager.getConversationById(conversationId) 
 
-        if(conversation.length === 0) throw new Error("Conversation not found")
+        if( ! conversation ) throw new Error("Conversation not found")
 
-        const { is_closed: is_closed, channel, customer_id,thread_id } = conversation[0]
+        const { is_closed: is_closed, channel, customer_id,thread_id } = conversation
 
         if ( is_closed === isClosed) throw new Error(`Conversation is already ${ isClosed ? "open" : "closed" }`)
        
@@ -243,9 +273,9 @@ class ConversationService {
             this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open"}`, channel, conversationId, customer_id )
         ])
 
-        if ( ! isClosed ) return conversation[0]
+        if ( ! isClosed ) return conversation
 
-        return conversation[0]
+        return conversation
     }
 
     async closeOpenConversation() {
@@ -275,17 +305,15 @@ class ConversationService {
     }
 
     async handleWhatsappMessage(message: string, phone_number_id: string, customerPhone: string, messageId: string) {  
-        console.log("message",message)
-        console.log("phone_number_id",phone_number_id)
-        console.log("customerPhone",customerPhone)
-        console.log("messageId",messageId)
         let newCustomer: Customer | null = null
-        const whatsappAccounts = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( phone_number_id )  
-        const customers = await customerManager.getCustomerByPhoneNumberAndPhoneNumberId(customerPhone, phone_number_id)
+        console.log("phone_number_id", phone_number_id)
+        console.log("customerPhone", customerPhone)
+        const whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( phone_number_id )  
+        const customer = await customerManager.getCustomerByPhoneNumberAndPhoneNumberId(customerPhone, phone_number_id)
 
-        if ( whatsappAccounts.length === 0 ) throw new Error("Whatsapp account not found")
+        if ( ! whatsappAccount ) throw new Error("Whatsapp account not found")
 
-        if ( customers.length === 0 ) {
+        if ( ! customer ) {
 
             const createCustomer: CreateCustomer = {
                 whatsapp_phone_number: customerPhone,
@@ -295,12 +323,11 @@ class ConversationService {
             newCustomer = await customerManager.createCustomer(createCustomer)
         }
         
-        const whatsappAccount = whatsappAccounts[0]
-        const customerId = newCustomer ? newCustomer.id : customers[0].id
+        const customerId = newCustomer ? newCustomer.id : customer.id
         const { agent_id, organization_id } = whatsappAccount
-        const conversations = await conversationManagerAdmin.getConversationByCustomerId(customerId)
+        const conversation = await conversationManagerAdmin.getConversationByCustomerId(customerId)
 
-        if ( conversations.length === 0 ) {
+        if ( ! conversation ) {
             await WhatsAppService.markMessageReadWithTypingIndicator({
                 accessToken: whatsappAccount.access_token,
                 phoneNumberId: whatsappAccount.phone_number_id,
@@ -311,7 +338,7 @@ class ConversationService {
             return this.sendWhatsappMessage(response.message, phone_number_id,customerPhone)
         }
 
-        if ( conversations[0].status === ConversationStatus.AI ) {
+        if ( conversation.status === ConversationStatus.AI ) {
             await WhatsAppService.markMessageReadWithTypingIndicator({
                 accessToken: whatsappAccount.access_token,
                 phoneNumberId: whatsappAccount.phone_number_id,
@@ -320,13 +347,23 @@ class ConversationService {
             })
         }
 
-        const response = await this.sendMessageToConversation(conversations[0].id, message)
+        const response = await this.sendMessageToConversation(conversation.id, message)
 
         if ( response.sender_type !== SenderDetailType.AI ) {
             return
         }
 
         return this.sendWhatsappMessage(response.message, phone_number_id,customerPhone)
+    }
+
+    async sendNotificationToConversation(conversationId: string, message: string) {
+        const conversation = await conversationManagerAdmin.getConversationById(conversationId)
+
+        if ( ! conversation ) throw new Error("Conversation not found")
+
+        const { channel, customer_id } = conversation
+
+        await this.sendNotificationToChannel(message, channel, conversationId, customer_id)
     }
 }
 

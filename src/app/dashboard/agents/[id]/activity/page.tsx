@@ -44,6 +44,7 @@ type Conversation = {
     sender_type: string;
     created_at: string;
   };
+  latest_message_timestamp?: string;
 };
 
 interface AgentActivityProps {
@@ -63,7 +64,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
 
   useEffect(() => {
     const supabase = createClient();
-    let subscription: any;
+    let subscription: { conversations: RealtimeChannel; details: RealtimeChannel } | null = null;
 
     // Fetch initial tickets
     const fetchTickets = async () => {
@@ -97,7 +98,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
         const organizationId = userData?.organization_id;
         setOrganizationId(organizationId);
 
-        // Fetch conversations for the specific agent
+        // Fetch conversations for the specific agent with proper sorting by latest message
         const { data, error: conversationsError } = await supabase
           .from("conversations")
           .select(`
@@ -120,11 +121,21 @@ export default function AgentActivity({ params }: AgentActivityProps) {
           console.error("Error fetching conversations:", conversationsError);
           setError("Error fetching tickets");
         } else {
-          // Transform the data to include the latest message
-          const transformedData = (data || []).map(conversation => ({
-            ...conversation,
-            last_message: truncateMessage(conversation.latest_message?.[0]?.message || '')
-          }));
+          // Transform the data to include the latest message and sort properly
+          const transformedData = (data || []).map(conversation => {
+            const latestMessage = conversation.latest_message?.[0];
+            return {
+              ...conversation,
+              last_message: truncateMessage(latestMessage?.message || ''),
+              latest_message_timestamp: latestMessage?.created_at || conversation.updated_at || conversation.created_at
+            };
+          }).sort((a, b) => {
+            // Sort by latest message timestamp, then by conversation updated_at, then by created_at
+            const dateA = new Date(a.latest_message_timestamp || a.updated_at || a.created_at || 0);
+            const dateB = new Date(b.latest_message_timestamp || b.updated_at || b.created_at || 0);
+            return dateB.getTime() - dateA.getTime();
+          });
+          
           setTickets(transformedData);
           setError(null);
         }
@@ -136,7 +147,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
       }
     };
 
-    // Subscribe to changes in the conversations table for this agent
+    // Subscribe to changes in both conversations and conversation_details tables
     const setupSubscription = async () => {
       const supabase = createClient();
 
@@ -155,7 +166,9 @@ export default function AgentActivity({ params }: AgentActivityProps) {
       const organizationId = userData?.organization_id;
       if (!organizationId) return;
       console.log("org id before postgres changes", organizationId);
-      subscription = supabase
+      
+      // Subscribe to conversations table changes
+      const conversationsSubscription = supabase
         .channel("conversations-changes")
         .on(
           "postgres_changes",
@@ -167,14 +180,41 @@ export default function AgentActivity({ params }: AgentActivityProps) {
           },
           async (payload) => {
             if (payload.eventType === "INSERT") {
-              console.log("meaow");
+              console.log("New conversation inserted");
               // Only add the ticket if it belongs to this agent
               if (payload.new.agent_id === agentId) {
-                setTickets((prev) => [payload.new as Conversation, ...prev]);
+                // Fetch the conversation with latest message data
+                const { data: newConversation } = await supabase
+                  .from("conversations")
+                  .select(`
+                    *,
+                    customer:customer_id(
+                      whatsapp_phone_number
+                    ),
+                    latest_message:conversation_details!conversation_id(
+                      message,
+                      sender_type,
+                      created_at
+                    )
+                  `)
+                  .eq("id", payload.new.id)
+                  .order('created_at', { foreignTable: 'conversation_details', ascending: false })
+                  .limit(1, { foreignTable: 'conversation_details' })
+                  .single();
+
+                if (newConversation) {
+                  const latestMessage = newConversation.latest_message?.[0];
+                  const conversationWithTimestamp = {
+                    ...newConversation,
+                    last_message: truncateMessage(latestMessage?.message || ''),
+                    latest_message_timestamp: latestMessage?.created_at || newConversation.updated_at || newConversation.created_at
+                  };
+                  
+                  setTickets((prev) => [conversationWithTimestamp, ...prev]);
+                }
               }
             } else if (payload.eventType === "UPDATE") {
-              console.log("meaow update");
-
+              console.log("Conversation updated");
               // Handle both status and is_resolved updates
               setTickets((prev) =>
                 prev.map((ticket) =>
@@ -187,7 +227,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                 )
               );
             } else if (payload.eventType === "DELETE") {
-              console.log("meaow delete");
+              console.log("Conversation deleted");
               setTickets((prev) =>
                 prev.filter((ticket) => ticket.id !== payload.old.id)
               );
@@ -195,6 +235,67 @@ export default function AgentActivity({ params }: AgentActivityProps) {
           }
         )
         .subscribe();
+
+      // Subscribe to conversation_details table changes to re-sort when new messages arrive
+      const conversationDetailsSubscription = supabase
+        .channel("conversation-details-changes")
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "conversation_details",
+          },
+          async (payload) => {
+            console.log("New message inserted");
+            // Check if this message belongs to a conversation for this agent
+            const { data: conversation } = await supabase
+              .from("conversations")
+              .select("agent_id, organization_id")
+              .eq("id", payload.new.conversation_id)
+              .single();
+
+            if (conversation && conversation.agent_id === agentId && conversation.organization_id === organizationId) {
+              // Re-fetch the conversation with updated latest message
+              const { data: updatedConversation } = await supabase
+                .from("conversations")
+                .select(`
+                  *,
+                  customer:customer_id(
+                    whatsapp_phone_number
+                  ),
+                  latest_message:conversation_details!conversation_id(
+                    message,
+                    sender_type,
+                    created_at
+                  )
+                `)
+                .eq("id", payload.new.conversation_id)
+                .order('created_at', { foreignTable: 'conversation_details', ascending: false })
+                .limit(1, { foreignTable: 'conversation_details' })
+                .single();
+
+              if (updatedConversation) {
+                const latestMessage = updatedConversation.latest_message?.[0];
+                const conversationWithTimestamp = {
+                  ...updatedConversation,
+                  last_message: truncateMessage(latestMessage?.message || ''),
+                  latest_message_timestamp: latestMessage?.created_at || updatedConversation.updated_at || updatedConversation.created_at
+                };
+
+                setTickets((prev) => {
+                  // Remove the old conversation and add the updated one at the top
+                  const filtered = prev.filter(ticket => ticket.id !== payload.new.conversation_id);
+                  return [conversationWithTimestamp, ...filtered];
+                });
+              }
+            }
+          }
+        )
+        .subscribe();
+
+      // Store both subscriptions for cleanup
+      subscription = { conversations: conversationsSubscription, details: conversationDetailsSubscription };
     };
 
     fetchTickets();
@@ -204,7 +305,12 @@ export default function AgentActivity({ params }: AgentActivityProps) {
     return () => {
       if (subscription) {
         const supabase = createClient();
-        supabase.removeChannel(subscription as RealtimeChannel);
+        if (subscription.conversations) {
+          supabase.removeChannel(subscription.conversations);
+        }
+        if (subscription.details) {
+          supabase.removeChannel(subscription.details);
+        }
       }
     };
   }, [organizationId, agentId]);
@@ -220,8 +326,9 @@ export default function AgentActivity({ params }: AgentActivityProps) {
       return true;
     })
     .sort((a, b) => {
-      const dateA = new Date(a.updated_at || a.created_at || 0);
-      const dateB = new Date(b.updated_at || b.created_at || 0);
+      // Sort by latest message timestamp first, then fallback to conversation timestamps
+      const dateA = new Date(a.latest_message_timestamp || a.updated_at || a.created_at || 0);
+      const dateB = new Date(b.latest_message_timestamp || b.updated_at || b.created_at || 0);
       return dateB.getTime() - dateA.getTime();
     });
 
@@ -230,7 +337,8 @@ export default function AgentActivity({ params }: AgentActivityProps) {
     const groups: { [key: string]: Conversation[] } = {};
     
     conversations.forEach((conversation) => {
-      const date = new Date(conversation.updated_at || conversation.created_at || 0);
+      // Use latest message timestamp for grouping, fallback to conversation timestamps
+      const date = new Date(conversation.latest_message_timestamp || conversation.updated_at || conversation.created_at || 0);
       const today = new Date();
       const yesterday = new Date(today);
       yesterday.setDate(yesterday.getDate() - 1);
@@ -385,10 +493,10 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                 <div className="relative">
                                   <div className="relative w-12 h-12 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center flex-shrink-0 shadow-sm">
                                     <span className="text-gray-600 text-lg">👤</span>
-                                    {ticket.channel && (
+                                    {ticket.channel && ticket.channel !== 'playground' && (
                                       <span className="absolute top-8 left-9 w-5 h-5 rounded-full bg-white flex items-center justify-center shadow border border-gray-200">
                                         <Image
-                                          src={ticket.channel === 'widget' ? '/inbox/live-chat.png' : ticket.channel === 'whatsapp' ? '/inbox/whatsapp.png' : ''}
+                                          src={ticket.channel === 'widget' ? '/inbox/live-chat.png' :'whatsapp' }
                                           alt={ticket.channel === 'widget' ? 'Live Chat' : ticket.channel === 'whatsapp' ? 'WhatsApp' : ''}
                                           width={20}
                                           height={20}
@@ -406,7 +514,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                         : `REDACTED`}
                                     </h3>
                                     <span className="text-xs text-gray-500 flex items-center">
-                                      {formatRelativeTime(ticket.updated_at)}
+                                      {formatRelativeTime(ticket.latest_message_timestamp || ticket.updated_at)}
                                     </span>
                                   </div>
                                   <p className="text-sm text-gray-600 flex items-center justify-between">
