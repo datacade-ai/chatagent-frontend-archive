@@ -19,7 +19,7 @@ class WhatsappAccountManager extends BaseManager<WhatsappAccount> {
   }
 
   async getWhatsappAccountByPhoneNumberId(phone_number_id: string){
-    return this.findBy({ phone_number_id: phone_number_id })
+    return this.findOne({ phone_number_id: phone_number_id })
   }
 }
 

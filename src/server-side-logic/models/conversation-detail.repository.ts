@@ -15,6 +15,10 @@ export interface ConversationDetail {
   user_id?: string;
   created_at?: string;
   updated_at?: string;
+  request_tokens?: number;
+  response_tokens?: number;
+  cached_tokens?: number;
+  no_of_requests?: number;
 }
 
 class ConversationDetailManager extends BaseManager<ConversationDetail> {
@@ -29,7 +33,7 @@ class ConversationDetailManager extends BaseManager<ConversationDetail> {
   }
 
   async getConversationDetailByConversationId(conversationId: string){
-    return this.findBy({conversation_id: conversationId})
+    return this.findOne({conversation_id: conversationId})
   }
 }
 
