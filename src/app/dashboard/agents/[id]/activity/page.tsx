@@ -8,6 +8,13 @@ import DashboardLayout from "@/components/dashboard-layout";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import Image from 'next/image';
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { format } from "date-fns";
+import { CalendarIcon, FilterIcon, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 
 // Add animation styles
 const styles = `
@@ -61,6 +68,19 @@ export default function AgentActivity({ params }: AgentActivityProps) {
   const [selectedTicket, setSelectedTicket] = useState<Conversation | null>(null);
   const agentId = params.id;
   const [organizationId, setOrganizationId] = useState<string | null>(null);
+  
+  // Filter states
+  const [selectedChannels, setSelectedChannels] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [handlerFilter, setHandlerFilter] = useState<string[]>([]);
+  const [dateRange, setDateRange] = useState<{from: Date | undefined, to: Date | undefined}>({
+    from: undefined,
+    to: undefined
+  });
+  const [showFilters, setShowFilters] = useState(false);
+
+  // Extract all available channels for filter options
+  const availableChannels = Array.from(new Set(tickets.map(ticket => ticket.channel || 'unknown')));
 
   useEffect(() => {
     const supabase = createClient();
@@ -315,14 +335,51 @@ export default function AgentActivity({ params }: AgentActivityProps) {
     };
   }, [organizationId, agentId]);
 
-  // Filter tickets based on active tab
+  // Updated filter function
   const filteredTickets = tickets
     .filter((ticket) => {
+      // Channel filter
+      if (selectedChannels.length > 0 && !selectedChannels.includes(ticket.channel || 'unknown')) {
+        return false;
+      }
+      
+      // Status filter (open/closed)
+      if (statusFilter.length > 0) {
+        const ticketStatus = ticket.is_closed ? 'closed' : 'open';
+        if (!statusFilter.includes(ticketStatus)) {
+          return false;
+        }
+      }
+      
+      // Handler filter (AI/human)
+      if (handlerFilter.length > 0 && !handlerFilter.includes(ticket.status.toLowerCase())) {
+        return false;
+      }
+      
+      // Date range filter
+      if (dateRange.from || dateRange.to) {
+        const ticketDate = new Date(ticket.latest_message_timestamp || ticket.updated_at || ticket.created_at || 0);
+        
+        if (dateRange.from && ticketDate < dateRange.from) {
+          return false;
+        }
+        
+        if (dateRange.to) {
+          const endDate = new Date(dateRange.to);
+          endDate.setHours(23, 59, 59, 999); // End of the selected day
+          if (ticketDate > endDate) {
+            return false;
+          }
+        }
+      }
+      
+      // Original tab filter
       if (activeTab === "all") return true;
       if (activeTab === "open") return !ticket.is_closed;
       if (activeTab === "closed") return ticket.is_closed;
       if (activeTab === "ai") return ticket.status === "AI" && !ticket.is_closed;
       if (activeTab === "human") return ticket.status === "human" && !ticket.is_closed;
+      
       return true;
     })
     .sort((a, b) => {
@@ -331,6 +388,39 @@ export default function AgentActivity({ params }: AgentActivityProps) {
       const dateB = new Date(b.latest_message_timestamp || b.updated_at || b.created_at || 0);
       return dateB.getTime() - dateA.getTime();
     });
+
+  // Helper function to clear all filters
+  const clearAllFilters = () => {
+    setSelectedChannels([]);
+    setStatusFilter([]);
+    setHandlerFilter([]);
+    setDateRange({ from: undefined, to: undefined });
+  };
+
+  // Toggle filter selection
+  const toggleChannel = (channel: string) => {
+    setSelectedChannels(prev => 
+      prev.includes(channel) 
+        ? prev.filter(c => c !== channel)
+        : [...prev, channel]
+    );
+  };
+
+  const toggleStatus = (status: string) => {
+    setStatusFilter(prev => 
+      prev.includes(status) 
+        ? prev.filter(s => s !== status)
+        : [...prev, status]
+    );
+  };
+
+  const toggleHandler = (handler: string) => {
+    setHandlerFilter(prev => 
+      prev.includes(handler) 
+        ? prev.filter(h => h !== handler)
+        : [...prev, handler]
+    );
+  };
 
   // Function to group conversations by date
   const groupConversationsByDate = (conversations: Conversation[]) => {
@@ -421,26 +511,225 @@ export default function AgentActivity({ params }: AgentActivityProps) {
             <div className="w-[400px] flex flex-col bg-white shadow-lg relative z-0">
               {/* Search Bar */}
               <div className="p-4 border-b border-gray-100">
-                <div className="relative">
-                  <input
-                    type="text"
-                    placeholder="Search conversations..."
-                    className="w-full bg-gray-50 rounded-xl pl-10 pr-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-black/5 focus:bg-white transition-all duration-200"
-                  />
-                  <svg
-                    className="absolute left-3 top-3 w-5 h-5 text-gray-400"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                <div className="flex items-center space-x-2">
+                  <div className="relative flex-1">
+                    <input
+                      type="text"
+                      placeholder="Search conversations..."
+                      className="w-full bg-gray-50 rounded-xl pl-10 pr-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-black/5 focus:bg-white transition-all duration-200"
                     />
-                  </svg>
+                    <svg
+                      className="absolute left-3 top-3 w-5 h-5 text-gray-400"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                      />
+                    </svg>
+                  </div>
+                  <Button 
+                    variant="outline" 
+                    size="icon"
+                    onClick={() => setShowFilters(!showFilters)}
+                    className={`${showFilters ? 'bg-gray-100' : ''} relative`}
+                  >
+                    <FilterIcon className="h-4 w-4" />
+                    {(selectedChannels.length + statusFilter.length + handlerFilter.length + (dateRange.from ? 1 : 0)) > 0 && (
+                      <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-blue-500 text-[10px] font-medium text-white">
+                        {selectedChannels.length + statusFilter.length + handlerFilter.length + (dateRange.from ? 1 : 0)}
+                      </span>
+                    )}
+                  </Button>
                 </div>
+
+                {/* Filters Section */}
+                {showFilters && (
+                  <div className="mt-3 p-3 bg-gray-50 rounded-lg shadow-md absolute left-0 right-0 top-14 z-10">
+                    <div className="flex items-center justify-between mb-3">
+                      <h3 className="text-sm font-medium text-gray-700">Filters</h3>
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        onClick={clearAllFilters}
+                        className="h-8 text-xs text-gray-500"
+                      >
+                        Clear all
+                      </Button>
+                    </div>
+
+                    {/* Applied Filters */}
+                    {(selectedChannels.length > 0 || statusFilter.length > 0 || handlerFilter.length > 0 || dateRange.from) && (
+                      <div className="flex flex-wrap gap-2 mb-3">
+                        {selectedChannels.map(channel => (
+                          <Badge key={channel} variant="secondary" className="py-1">
+                            {channel === 'widget' ? 'Live Chat' : channel === 'whatsapp' ? 'WhatsApp' : channel}
+                            <X 
+                              className="ml-1 h-3 w-3 cursor-pointer" 
+                              onClick={() => toggleChannel(channel)}
+                            />
+                          </Badge>
+                        ))}
+                        {statusFilter.map(status => (
+                          <Badge key={status} variant="secondary" className="py-1">
+                            {status.charAt(0).toUpperCase() + status.slice(1)}
+                            <X 
+                              className="ml-1 h-3 w-3 cursor-pointer" 
+                              onClick={() => toggleStatus(status)}
+                            />
+                          </Badge>
+                        ))}
+                        {handlerFilter.map(handler => (
+                          <Badge key={handler} variant="secondary" className="py-1">
+                            {handler === 'ai' ? 'AI Handled' : 'Human Handled'}
+                            <X 
+                              className="ml-1 h-3 w-3 cursor-pointer" 
+                              onClick={() => toggleHandler(handler)}
+                            />
+                          </Badge>
+                        ))}
+                        {dateRange.from && (
+                          <Badge variant="secondary" className="py-1">
+                            {format(dateRange.from, 'PP')} {dateRange.to && `- ${format(dateRange.to, 'PP')}`}
+                            <X 
+                              className="ml-1 h-3 w-3 cursor-pointer" 
+                              onClick={() => setDateRange({ from: undefined, to: undefined })}
+                            />
+                          </Badge>
+                        )}
+                      </div>
+                    )}
+                    
+                    {/* Channel Filter */}
+                    <div className="mb-3">
+                      <h4 className="text-xs font-medium text-gray-500 mb-2">Channels</h4>
+                      <div className="flex flex-wrap gap-2">
+                        {availableChannels.map(channel => (
+                          <div key={channel} className="flex items-center space-x-2">
+                            <Checkbox 
+                              id={`channel-${channel}`} 
+                              checked={selectedChannels.includes(channel)}
+                              onCheckedChange={() => toggleChannel(channel)} 
+                            />
+                            <Label 
+                              htmlFor={`channel-${channel}`}
+                              className="text-xs cursor-pointer"
+                            >
+                              {channel === 'widget' ? 'Live Chat' : 
+                               channel === 'whatsapp' ? 'WhatsApp' : 
+                               channel === 'playground' ? 'Playground' : 
+                               channel}
+                            </Label>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    
+                    {/* Status Filter */}
+                    <div className="mb-3">
+                      <h4 className="text-xs font-medium text-gray-500 mb-2">Status</h4>
+                      <div className="flex flex-wrap gap-2">
+                        <div className="flex items-center space-x-2">
+                          <Checkbox 
+                            id="status-open" 
+                            checked={statusFilter.includes('open')}
+                            onCheckedChange={() => toggleStatus('open')}
+                          />
+                          <Label 
+                            htmlFor="status-open"
+                            className="text-xs cursor-pointer"
+                          >
+                            Open
+                          </Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <Checkbox 
+                            id="status-closed" 
+                            checked={statusFilter.includes('closed')}
+                            onCheckedChange={() => toggleStatus('closed')}
+                          />
+                          <Label 
+                            htmlFor="status-closed"
+                            className="text-xs cursor-pointer"
+                          >
+                            Closed
+                          </Label>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    {/* Handler Filter */}
+                    <div className="mb-3">
+                      <h4 className="text-xs font-medium text-gray-500 mb-2">Handled By</h4>
+                      <div className="flex flex-wrap gap-2">
+                        <div className="flex items-center space-x-2">
+                          <Checkbox 
+                            id="handler-ai" 
+                            checked={handlerFilter.includes('ai')}
+                            onCheckedChange={() => toggleHandler('ai')}
+                          />
+                          <Label 
+                            htmlFor="handler-ai"
+                            className="text-xs cursor-pointer"
+                          >
+                            AI
+                          </Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <Checkbox 
+                            id="handler-human" 
+                            checked={handlerFilter.includes('human')}
+                            onCheckedChange={() => toggleHandler('human')}
+                          />
+                          <Label 
+                            htmlFor="handler-human"
+                            className="text-xs cursor-pointer"
+                          >
+                            Human
+                          </Label>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    {/* Date Range Filter */}
+                    <div>
+                      <h4 className="text-xs font-medium text-gray-500 mb-2">Date Range</h4>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className="w-full justify-start text-left font-normal text-xs h-9"
+                          >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {dateRange.from ? (
+                              dateRange.to ? (
+                                <>
+                                  {format(dateRange.from, "PPP")} - {format(dateRange.to, "PPP")}
+                                </>
+                              ) : (
+                                format(dateRange.from, "PPP")
+                              )
+                            ) : (
+                              <span>Pick a date range</span>
+                            )}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="range"
+                            selected={dateRange}
+                            onSelect={setDateRange as any}
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Ticket List */}
