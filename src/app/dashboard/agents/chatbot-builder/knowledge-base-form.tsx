@@ -18,7 +18,6 @@ interface KnowledgeBaseFormProps {
   onKnowledgeBaseUploaded: (knowledgeBaseId: string) => void;
   savedState: {
     success: string;
-    summary: string;
     id: string;
     uploadedContent: { type: string; content: string[] } | null;
     stats: { files: number; urls: number; text: number };
@@ -52,7 +51,6 @@ export default function KnowledgeBaseForm({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [uploadSuccess, setUploadSuccess] = useState(savedState?.success || "");
-  const [uploadSummary, setUploadSummary] = useState(savedState?.summary || "");
   const [organizationId, setOrganizationId] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [urls, setUrls] = useState<string[]>([]);
@@ -60,7 +58,6 @@ export default function KnowledgeBaseForm({
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [textInput, setTextInput] = useState<string>("");
   const [showUploadForm, setShowUploadForm] = useState(!savedState?.success);
-  const [isSummaryExpanded, setIsSummaryExpanded] = useState(true);
   const [uploadedContent, setUploadedContent] = useState(savedState?.uploadedContent || null);
   const [uploadStats, setUploadStats] = useState(savedState?.stats || { files: 0, urls: 0, text: 0 });
   const [knowledgeBaseId, setKnowledgeBaseId] = useState<string>("");
@@ -122,13 +119,12 @@ export default function KnowledgeBaseForm({
     if (uploadSuccess) {
       onStateChange({
         success: uploadSuccess,
-        summary: uploadSummary,
         id: knowledgeBaseId,
         uploadedContent,
         stats: uploadStats
       });
     }
-  }, [uploadSuccess, uploadSummary, knowledgeBaseId, uploadedContent, uploadStats]);
+  }, [uploadSuccess,  knowledgeBaseId, uploadedContent, uploadStats]);
 
   useEffect(() => {
     const fetchAgentAndKnowledgeBases = async () => {
@@ -151,20 +147,17 @@ export default function KnowledgeBaseForm({
 
         // Fetch associated knowledge bases
         const { data: knowledgeBasesData, error: kbError } = await supabase
-          .from("agents_knowledge_bases")
+          .from("knowledge_bases")
           .select(`
-            knowledge_bases (
-              id,
-              name,
-              summary,
-              created_at
-            )
+            id,
+            name,
+            created_at
           `)
           .eq("agent_id", agentId);
 
         if (kbError) throw kbError;
 
-        setCurrentKnowledgeBases(knowledgeBasesData.map((kb: any) => kb.knowledge_bases));
+        setCurrentKnowledgeBases(knowledgeBasesData);
         
 
           // setAgent({
@@ -258,7 +251,6 @@ export default function KnowledgeBaseForm({
     setIsUploading(true);
     setUploadError("");
     setUploadSuccess("");
-    setUploadSummary("");
 
     // Create a text file from the input
     const textFile = new File([textInput], "text-input.txt", { type: "text/plain" });
@@ -291,7 +283,6 @@ export default function KnowledgeBaseForm({
 
       setKnowledgeBaseId(knowledgeBaseId);
       setUploadSuccess("Text content uploaded successfully");
-      setUploadSummary(data.summary);
       setShowUploadForm(false);
 
       // Store the knowledge base in Supabase
@@ -304,7 +295,6 @@ export default function KnowledgeBaseForm({
             organization_id: organizationId,
             user_id: userId,
             name: "Text Knowledge Base",
-            summary: data.summary,
           });
 
         if (insertError) {
@@ -314,10 +304,10 @@ export default function KnowledgeBaseForm({
         // Create the relationship with the agent
         if (agentId) {
           const { error: relationError } = await supabase
-            .from("agents_knowledge_bases")
+            .from("knowledge_bases")
             .insert({
               agent_id: agentId,
-              knowledge_base_id: knowledgeBaseId,
+              id: knowledgeBaseId,
               user_id: userId
             });
 
@@ -422,7 +412,6 @@ export default function KnowledgeBaseForm({
 
       setKnowledgeBaseId(knowledgeBaseId);
       setUploadSuccess("Knowledge base uploaded successfully");
-      setUploadSummary(data.summary);
       setShowUploadForm(false);
 
       // Store the knowledge base in Supabase
@@ -440,7 +429,6 @@ export default function KnowledgeBaseForm({
                 organization_id: organizationId,
                 user_id: userId,
                 name: doc.file_name,
-                summary: doc.message,
               }))
             );
 
@@ -451,11 +439,11 @@ export default function KnowledgeBaseForm({
           // Create relationships with the agent for all documents
           if (agentId) {
             const { error: relationError } = await supabase
-              .from("agents_knowledge_bases")
+              .from("knowledge_bases")
               .insert(
                 data.documents.map((doc: any) => ({
                   agent_id: agentId,
-                  knowledge_base_id: doc.id,
+                  id: doc.id,
                   user_id: userId,
                   organization_id: organizationId
                 }))
@@ -478,7 +466,6 @@ export default function KnowledgeBaseForm({
                 : urls.length > 0 
                   ? urls[0] 
                   : "Text Knowledge Base",
-              summary: data.summary,
             });
 
           if (insertError) {
@@ -488,10 +475,10 @@ export default function KnowledgeBaseForm({
           // Create the relationship with the agent
           if (agentId) {
             const { error: relationError } = await supabase
-              .from("agents_knowledge_bases")
+              .from("knowledge_bases")
               .insert({
                 agent_id: agentId,
-                knowledge_base_id: knowledgeBaseId,
+                id: knowledgeBaseId,
                 user_id: userId,
                 organization_id: organizationId
               });
@@ -547,7 +534,7 @@ export default function KnowledgeBaseForm({
     }
 
     // Track uploaded docs for Supabase insert
-    const uploadedResults: { id: string; summary: string; name: string }[] = [];
+    const uploadedResults: { id: string;   name: string }[] = [];
     
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 600000);
@@ -581,7 +568,7 @@ export default function KnowledgeBaseForm({
           }
 
           const data = await response.json();
-          uploadedResults.push({ id: data.id, summary: data.summary, name: file.name });
+          uploadedResults.push({ id: data.id, name: file.name });
         } catch (err) {
           console.error(`Error uploading ${file.name}:`, err);
         }
@@ -592,7 +579,7 @@ export default function KnowledgeBaseForm({
         const response = await fetch('/api/knowledge-base/protected/upload-urls', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ agent_id: agentId, urls }),
+          body: JSON.stringify({ agent_id: agentId, urls, user_id: userId, organization_id: organizationId }),
           signal: controller.signal,
         });
 
@@ -601,7 +588,7 @@ export default function KnowledgeBaseForm({
           const documents = data.response;
           if (documents && documents.length) {
             documents.forEach((doc: any) => {
-              uploadedResults.push({ id: doc.id, summary: doc.message, name: doc.file_name });
+              uploadedResults.push({ id: doc.id, name: doc.file_name });
             });
           }
         } else {
@@ -626,7 +613,7 @@ export default function KnowledgeBaseForm({
 
           if (response.ok) {
             const data = await response.json();
-            uploadedResults.push({ id: data.id, summary: data.summary, name: 'Text Knowledge Base' });
+            uploadedResults.push({ id: data.id, name: 'Text Knowledge Base' });
           }
         } catch (err) {
           console.error("Error uploading text content:", err);
@@ -637,7 +624,6 @@ export default function KnowledgeBaseForm({
       if (uploadedResults.length) {
         setKnowledgeBaseId(uploadedResults[0].id);
         setUploadSuccess(`${uploadedResults.length} item(s) uploaded successfully`);
-        setUploadSummary(`Processed ${uploadedResults.length} document(s)`);
         setShowUploadForm(false);
         
         // Store uploaded content for display
@@ -658,18 +644,17 @@ export default function KnowledgeBaseForm({
                 organization_id: organizationId, 
                 user_id: userId, 
                 name: doc.name, 
-                summary: doc.summary 
               }))
             );
           if (insertError) console.error('Error storing knowledge bases:', insertError);
           
           if (agentId) {
             const { error: relationError } = await supabase
-              .from('agents_knowledge_bases')
+              .from('knowledge_bases')
               .insert(
                 uploadedResults.map((doc) => ({ 
                   agent_id: agentId, 
-                  knowledge_base_id: doc.id, 
+                  id: doc.id, 
                   user_id: userId,
                   organization_id: organizationId
                 }))
@@ -704,7 +689,6 @@ export default function KnowledgeBaseForm({
     setIsUploading(true);
     setUploadError("");
     setUploadSuccess("");
-    setUploadSummary("");
 
     // Create a text file from the input
     const textFile = new File([textInput], "text-input.txt", { type: "text/plain" });
@@ -741,7 +725,6 @@ export default function KnowledgeBaseForm({
 
       setKnowledgeBaseId(knowledgeBaseId);
       setUploadSuccess(`Text content uploaded successfully`);
-      setUploadSummary(data.summary);
       setShowUploadForm(false);
 
       // Store the knowledge base in Supabase
@@ -754,7 +737,6 @@ export default function KnowledgeBaseForm({
             organization_id: organizationId,
             user_id: userId,
             name: "Text Knowledge Base",
-            summary: data.summary,
           });
 
         if (insertError) {
@@ -764,10 +746,10 @@ export default function KnowledgeBaseForm({
         // Create the relationship with the agent
         if (agentId) {
           const { error: relationError } = await supabase
-            .from("agents_knowledge_bases")
+            .from("knowledge_bases")
             .insert({
               agent_id: agentId,
-              knowledge_base_id: knowledgeBaseId,
+              id: knowledgeBaseId,
               user_id: userId,
               organization_id: organizationId
             });
@@ -824,7 +806,6 @@ export default function KnowledgeBaseForm({
 
   const clearForm = () => {
     setUploadSuccess("");
-    setUploadSummary("");
     setUploadedContent(null);
     setShowUploadForm(true);
     setUploadStats({ files: 0, urls: 0, text: 0 });
@@ -1213,18 +1194,9 @@ export default function KnowledgeBaseForm({
                                 <h3 className="font-medium">Knowledge Base Created</h3>
                               </div>
                             </div>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setIsSummaryExpanded(!isSummaryExpanded)}
-                              className="hover:bg-primary/10"
-                            >
-                              {isSummaryExpanded ? (
-                                <ChevronUp className="h-4 w-4" />
-                              ) : (
-                                <ChevronDown className="h-4 w-4" />
-                              )}
-                            </Button>
+                            
+                            
+                            
                           </div>
                         </div>
                         <div className="overflow-y-auto shadow-sm max-h-[250px]" style={{
@@ -1233,7 +1205,7 @@ export default function KnowledgeBaseForm({
                           
                         }}>
                         <AnimatePresence>
-                          {isSummaryExpanded && (
+                          {/* {isSummaryExpanded && ( */}
                             <motion.div
                               initial={{ height: 0, opacity: 0 }}
                               animate={{ height: "auto", opacity: 1 }}
@@ -1267,15 +1239,8 @@ export default function KnowledgeBaseForm({
                                   </div>
                                 </div>
                               )}
-                              
-                              {uploadSummary && (
-                                <div className="px-6 py-4">
-                                  <h4 className="font-medium text-sm text-muted-foreground mb-3">Content Summary</h4>
-                                  <p className="text-sm leading-relaxed bg-muted/10 p-3 rounded">{uploadSummary}</p>
-                                </div>
-                              )}
                             </motion.div>
-                          )}
+                          {/* )} */}
                         </AnimatePresence>
                         </div>
                         <div className="bg-muted/5 px-6 py-4 flex items-center justify-between">

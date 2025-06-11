@@ -30,7 +30,6 @@ import { Loader2, Trash2, Globe } from "lucide-react";
 interface KnowledgeBase {
   id: string;
   name: string;
-  summary: string;
   created_at: string;
   file_size?: number;
   file_type?: string;
@@ -184,7 +183,6 @@ export default function ChatbotBuilder() {
   // Add state for knowledge base form
   const [knowledgeBaseState, setKnowledgeBaseState] = useState<{
     success: string;
-    summary: string;
     id: string;
     uploadedContent: { type: string; content: string[] } | null;
     stats: { files: number; urls: number; text: number };
@@ -255,21 +253,18 @@ export default function ChatbotBuilder() {
     const fetchAgentKnowledgeBases = async () => {
       const supabase = createClient();
       const { data: knowledgeBasesData, error: kbError } = await supabase
-          .from("agents_knowledge_bases")
+          .from("knowledge_bases")
           .select(`
-            knowledge_bases (
-              id,
-              name,
-              summary,
-              created_at
-            )
+            id,
+            name,
+            created_at
           `)
           .eq("agent_id", selectedAgentId);
 
         if (kbError) throw kbError;
         console.log('agentId -->', selectedAgentId);
         
-        setKnowledgeBasesData(knowledgeBasesData.map((kb: any) => kb.knowledge_bases));
+        setKnowledgeBasesData(knowledgeBasesData);
 
 
         if (kbError) throw kbError;
@@ -289,12 +284,12 @@ export default function ChatbotBuilder() {
       const supabase = createClient();
       console.log('knowledgeBaseId for remove', knowledgeBaseId);
   
-      // First remove the relationship from agents_knowledge_bases table
+      // First remove the relationship from knowledge_bases table
       const { error: relationError } = await supabase
-        .from("agents_knowledge_bases")
+        .from("knowledge_bases")
         .delete()
         .eq("agent_id", selectedAgentId)
-        .eq("knowledge_base_id", knowledgeBaseId);
+        .eq("id", knowledgeBaseId);
   
       if (relationError) throw relationError;
   
@@ -322,15 +317,12 @@ export default function ChatbotBuilder() {
   
       // Refresh the data
       const { data: knowledgeBasesData, error: refreshError } = await supabase
-        .from("agents_knowledge_bases")
+        .from("knowledge_bases")
         .select(`
-          knowledge_bases (
             id,
             name,
-            summary,
             created_at
-          )
-        `)
+          `)
         .eq("agent_id", selectedAgentId);
   
       if (refreshError) throw refreshError;

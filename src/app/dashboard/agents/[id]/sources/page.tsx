@@ -16,7 +16,6 @@ import { FileIcon, defaultStyles } from 'react-file-icon';
 interface KnowledgeBase {
   id: string;
   name: string;
-  summary: string;
   created_at: string;
   file_size?: number;
   file_type?: string;
@@ -202,24 +201,21 @@ export default function SourcesPage() {
 
       // Fetch associated knowledge bases
       const { data: knowledgeBasesData, error: kbError } = await supabase
-        .from("agents_knowledge_bases")
+        .from("knowledge_bases")
         .select(`
-          knowledge_bases (
-            id,
-            name,
-            summary,
-            created_at
-          )
+          id,
+          name,
+          created_at
         `)
         .eq("agent_id", agentId);
 
       if (kbError) throw kbError;
 
-      setCurrentKnowledgeBases(knowledgeBasesData.map((kb: any) => kb.knowledge_bases));
+      setCurrentKnowledgeBases(knowledgeBasesData);
       
       setAgent({
         ...agentData,
-        knowledge_bases: knowledgeBasesData.map((kb: any) => kb.knowledge_bases)
+        knowledge_bases: knowledgeBasesData
       });
       
     } catch (err) {
@@ -244,14 +240,11 @@ export default function SourcesPage() {
       console.log('User: ', await supabase.auth.getUser());
       // Refresh the data
       const { data: knowledgeBasesData, error: kbError } = await supabase
-        .from("agents_knowledge_bases")
+        .from("knowledge_bases")
         .select(`
-          knowledge_bases (
-            id,
-            name,
-            summary,
-            created_at
-          )
+          id,
+          name,
+          created_at
         `)
         .eq("agent_id", agentId);
 
@@ -259,7 +252,7 @@ export default function SourcesPage() {
 
       setAgent(prev => prev ? {
         ...prev,
-        knowledge_bases: knowledgeBasesData.map((kb: any) => kb.knowledge_bases)
+        knowledge_bases: knowledgeBasesData
       } : null);
       setShowKnowledgeBaseForm(true);
       setRefetchCounter(prev => prev + 1);
@@ -277,12 +270,12 @@ export default function SourcesPage() {
       const supabase = createClient();
       console.log('User: ', await supabase.auth.getUser());
 
-      // First remove the relationship from agents_knowledge_bases table
+      // First remove the relationship from knowledge_bases table
       const { error: relationError } = await supabase
-        .from("agents_knowledge_bases")
+        .from("knowledge_bases")
         .delete()
         .eq("agent_id", agentId)
-        .eq("knowledge_base_id", knowledgeBaseId);
+        .eq("id", knowledgeBaseId);
 
       if (relationError) throw relationError;
 
@@ -310,14 +303,11 @@ export default function SourcesPage() {
 
       // Refresh the data
       const { data: knowledgeBasesData, error: refreshError } = await supabase
-        .from("agents_knowledge_bases")
+        .from("knowledge_bases")
         .select(`
-          knowledge_bases (
-            id,
-            name,
-            summary,
-            created_at
-          )
+          id,
+          name,
+          created_at
         `)
         .eq("agent_id", agentId);
 
@@ -325,7 +315,7 @@ export default function SourcesPage() {
 
       setAgent(prev => prev ? {
         ...prev,
-        knowledge_bases: knowledgeBasesData.map((kb: any) => kb.knowledge_bases)
+        knowledge_bases: knowledgeBasesData
       } : null);
 
       // After everything is done, reset the deleting state

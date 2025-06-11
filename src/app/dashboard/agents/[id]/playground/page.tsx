@@ -98,12 +98,10 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
 
         // Fetch associated knowledge bases
         const { data: kbData, error: kbError } = await supabase
-          .from("agents_knowledge_bases")
+          .from("knowledge_bases")
           .select(`
-            knowledge_bases (
-              id,
-              name
-            )
+            id,
+            name
           `)
           .eq("agent_id", params.id);
 
@@ -112,7 +110,6 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
         setAgent(agentData);
         // Extract and flatten knowledge bases from the nested structure
         const formattedKBs = kbData
-          .map(item => item.knowledge_bases)
           .filter(kb => kb !== null)
           .flat();
         setKnowledgeBases(formattedKBs);
