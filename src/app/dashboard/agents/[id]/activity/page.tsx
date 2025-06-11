@@ -696,7 +696,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                     </div>
                     
                     {/* Date Range Filter */}
-                    <div>
+                    {/* <div>
                       <h4 className="text-xs font-medium text-gray-500 mb-2">Date Range</h4>
                       <Popover>
                         <PopoverTrigger asChild>
@@ -720,6 +720,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0" align="start">
                           <Calendar
+                            hideWeekdays={true}
                             mode="range"
                             selected={dateRange}
                             onSelect={setDateRange as any}
@@ -727,7 +728,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                           />
                         </PopoverContent>
                       </Popover>
-                    </div>
+                    </div> */}
                   </div>
                 )}
               </div>
