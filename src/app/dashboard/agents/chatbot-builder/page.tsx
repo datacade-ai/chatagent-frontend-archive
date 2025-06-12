@@ -56,9 +56,59 @@ const KnowledgeBaseForm = dynamic(() => import('./knowledge-base-form'), {
 
 // Add this function to get the appropriate file icon based on extension
 const getFileIcon = (fileName: string) => {
+  if ((fileName.includes('http_') || fileName.includes('https_')) && fileName.includes('.html')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <Globe className="h-6 w-6" />
+      </div>
+    );
+  }
+  if (fileName.includes('.docx') || fileName.includes('.doc')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <FileIcon extension="docx" {...defaultStyles.docx} />
+      </div>
+    );
+  }
+  if (fileName.includes('.xlsx') || fileName.includes('.xls')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <FileIcon extension="xlsx" {...defaultStyles.xlsx} />
+      </div>
+    );
+  }
+  if (fileName.includes('.pptx') || fileName.includes('.ppt')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <FileIcon extension="pptx" {...defaultStyles.pptx} />
+      </div>
+    );
+  }
+  if (fileName.includes('.csv')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <FileIcon extension="csv" {...defaultStyles.csv} />
+      </div>
+    );
+  }
+  if (fileName.includes('.txt')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <FileIcon extension="txt" {...defaultStyles.txt} />
+      </div>
+    );
+  }
+  if (fileName.includes('.pdf')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <FileIcon extension="pdf" {...defaultStyles.pdf} />
+      </div>
+    );
+  }
+  
   // Check if it's a website PDF (starts with https_ or http and ends with .pdf)
   if ((fileName.startsWith('https_') || fileName.startsWith('http')) && 
-      fileName.toLowerCase().endsWith('.pdf')) {
+      fileName.toLowerCase().endsWith('.html')) {
     return (
       <div className="h-6 w-6 text-blue-500">
         <Globe className="h-6 w-6" />
