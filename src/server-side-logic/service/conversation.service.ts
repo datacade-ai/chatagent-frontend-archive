@@ -78,7 +78,7 @@ class ConversationService {
             phoneNumberId: whatsappAccount.phone_number_id
         }
 
-        await WhatsAppService.sendMessage(whatsappSendMessagePayload)
+        return WhatsAppService.sendMessage(whatsappSendMessagePayload)
     }
 
     private async sendMessageToChannel(detail: ConversationDetail, channel: ConversationChannel, customerId?:number ) {
