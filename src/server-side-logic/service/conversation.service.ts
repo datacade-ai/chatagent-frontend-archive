@@ -68,7 +68,7 @@ class ConversationService {
 
     private async sendWhatsappMessage( message: string, phone_number_id: string, customerPhone: string ) {
         const whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId(phone_number_id)  
-
+        console.log("whatsappAccount", whatsappAccount);
         if ( ! whatsappAccount ) throw new Error("Whatsapp account not found")
 
         const whatsappSendMessagePayload : SendMessageParams = {
@@ -365,13 +365,17 @@ class ConversationService {
         const conversation = await conversationManagerAdmin.getConversationByCustomerId(customerId)
 
         if ( ! conversation ) {
-            await WhatsAppService.markMessageReadWithTypingIndicator({
+            console.log("No conversation found, initiating conversation")
+            const typingResponse = await WhatsAppService.markMessageReadWithTypingIndicator({
                 accessToken: whatsappAccount.access_token,
                 phoneNumberId: whatsappAccount.phone_number_id,
                 messageId: messageId,
                 typingIndicatorType: 'text'
             })
+            console.log("typingResponse", typingResponse);
+
             const response = await this.initiateConversation(agent_id, organization_id, message,customerId )
+            console.log("initiated conversation response", response);
             return this.sendWhatsappMessage(response.message, phoneNumberId,customerPhone)
         }
 
