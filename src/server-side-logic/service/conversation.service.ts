@@ -309,22 +309,30 @@ class ConversationService {
     }
 
     async closeOpenConversation() {
-        const openConversations = await conversationManager.getOpenConversations()
+        const openConversations = await conversationManagerAdmin.getOpenConversations()
         const now = new Date()
-
-        for (const conversation of openConversations) {
-            if (!conversation.conversation_details || conversation.conversation_details.length === 0 ) continue
-
-            const lastMessage = conversation.conversation_details[conversation.conversation_details.length - 1]
-
-            const lastMessageTime = new Date( lastMessage.created_at || 0 )
-            const timeSinceLastMessage = now.getTime() - lastMessageTime.getTime()
-            const timeWindowMs = conversation.agents.max_time_to_close * 60 * 60 * 1000
-
         
-            if (timeSinceLastMessage > timeWindowMs && 
-                (lastMessage.sender_type === SenderDetailType.AI || lastMessage.sender_type === SenderDetailType.HUMAN)) {
-                await this.changeConversationResolution( conversation.id, true, APISource.CRON )
+        console.log("closing the open conversations", openConversations)
+        
+        for (const conversation of openConversations) {
+            try {
+                if (!conversation.conversation_details || conversation.conversation_details.length === 0 ) continue
+
+                const lastMessage = conversation.conversation_details[conversation.conversation_details.length - 1]
+
+                const lastMessageTime = new Date( lastMessage.created_at || 0 )
+                const timeSinceLastMessage = now.getTime() - lastMessageTime.getTime()
+                const timeWindowMs = conversation.agents.max_time_to_close * 60 * 60 * 1000
+
+                if (
+                    timeSinceLastMessage > timeWindowMs &&
+                    (lastMessage.sender_type === SenderDetailType.AI || lastMessage.sender_type === SenderDetailType.HUMAN)
+                ) {
+                    await this.changeConversationResolution(conversation.id, true, APISource.CRON)
+                }
+            } catch (error) {
+                console.error(`Failed to process conversation ${conversation.id}:`, error)
+                continue
             }
         }
 

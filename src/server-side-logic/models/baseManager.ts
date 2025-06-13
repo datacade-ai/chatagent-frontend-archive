@@ -62,6 +62,7 @@ import { createClient, createAdminClient } from "../../../supabase/server";
                   query = query.eq(key, value as any)
               }
           }
+
           const { data, error } = await query.limit(limit).order(orderBy,{ascending: ascending})
           if (error) throw error
 

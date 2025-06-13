@@ -79,7 +79,7 @@ export class ConversationManager extends BaseManager<Conversation> {
   async getOpenConversations() {
     return this.findMany(
       { is_closed: false },
-      ["id", "created_at", "agent_id", "conversation_details( id,sender_type,created_at )", "agents!agent_id(id, max_time_to_close)"]
+      ["id", "created_at", "agent_id","is_closed", "conversation_details( id,sender_type,created_at )", "agents!agent_id(id, max_time_to_close)"]
     )
   }
 
