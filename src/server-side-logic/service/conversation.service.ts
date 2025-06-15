@@ -2,7 +2,7 @@ import { SenderDetailType } from "../models/conversation-detail.repository";
 import { ConversationDetail } from "../models/conversation-detail.repository";
 import { ConversationStatus, conversationManager, CreateConversation, ConversationChannel,conversationManagerAdmin, ConversationManager, ConversationCloser, ConversationHandoverBy } from "../models/conversation.repository";
 import { conversationDetailManager, conversationDetailManagerAdmin } from "../models/conversation-detail.repository";
-import { fastApiRestApiService, ToolUsed } from "./fast-api.rest-api.service";
+import { fastApiRestApiService, Message, MessageType, ToolUsed} from "./fast-api.rest-api.service";
 import { supabaseChannels, SupabaseEvent } from "../models/supabase.channels";
 import {whatsappAccountManagerAdmin } from "../models/whatsapp_account.repository";
 import { WhatsAppService, SendMessageParams } from "./whatsapp-rest.service";
@@ -13,6 +13,33 @@ import { conversationDetailToolCallManagerAdmin } from "../models/conversation_d
 import { ConversationDetailToolCall } from "../models/conversation_detail_tool_call.repository";
 
 class ConversationService {
+
+    private mapMessageToMessagepayload(channel: ConversationChannel, type: MessageType, body?: string, mediaId?: string,phoneNumberId?:string) : Message {
+        if (  type === MessageType.TEXT && body ) {
+            return {
+                channel: channel,
+                messageType: type,
+                text: body,
+                metadata: {
+                    phoneNumberId: phoneNumberId || ""
+                }
+            }
+        }
+
+        else if ( channel === ConversationChannel.WHATSAPP && [ MessageType.IMAGE, MessageType.AUDIO ].includes(type) && mediaId && phoneNumberId ) {
+            return {
+                channel: channel,
+                messageType: type,
+                metadata: {
+                    mediaId,
+                    phoneNumberId,
+                    ...(type === MessageType.IMAGE && { caption: body })
+                }
+            }
+        }
+
+        throw new Error("Invalid message type")
+    }
 
     private async saveAndBroadcast(detail: ConversationDetail, toolUsed?: ToolUsed[]) {
         const [ conversationDetail ] = await Promise.all([
@@ -41,7 +68,7 @@ class ConversationService {
 
     private async sendWhatsappMessage( message: string, phone_number_id: string, customerPhone: string ) {
         const whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId(phone_number_id)  
-
+        console.log("whatsappAccount", whatsappAccount);
         if ( ! whatsappAccount ) throw new Error("Whatsapp account not found")
 
         const whatsappSendMessagePayload : SendMessageParams = {
@@ -51,7 +78,7 @@ class ConversationService {
             phoneNumberId: whatsappAccount.phone_number_id
         }
 
-        await WhatsAppService.sendMessage(whatsappSendMessagePayload)
+        return WhatsAppService.sendMessage(whatsappSendMessagePayload)
     }
 
     private async sendMessageToChannel(detail: ConversationDetail, channel: ConversationChannel, customerId?:number ) {
@@ -100,9 +127,12 @@ class ConversationService {
         return summary
     }
 
-    async initiateConversation(agentId: string, organizationId: string, message: string, channel: ConversationChannel, customerId?: number ) {
+    async initiateConversation(agentId: string, organizationId: string, message: Message , customerId?: number ) {
         let conversationStatus = ConversationStatus.AI
+        const { channel } = message
 
+        if ( ! channel ) throw new Error("Channel is required")
+            
         const subscriptionOrganization = await subscriptionOrganizationManagerAdmin.getSubscriptionOrganizationByOrganizationId(organizationId)
 
         if ( ! subscriptionOrganization ) throw new Error("Subscription for organization not found")
@@ -126,7 +156,7 @@ class ConversationService {
 
         const createHumanConversationDetail: ConversationDetail = {
             conversation_id: conversation.id,
-            message: message,
+            message: message.messageType === MessageType.TEXT ? message.text as string : message.metadata?.mediaId as string,
             sender_type: SenderDetailType.USER,
             organization_id: organizationId,
         }
@@ -153,7 +183,7 @@ class ConversationService {
         }
     }
 
-    async sendMessageToConversation(conversationId: string, message: string) {
+    async sendMessageToConversation(conversationId: string, message: Message ) {
         const conversation = await conversationManagerAdmin.getConversationById(conversationId)
 
         if( ! conversation ) throw new Error("Conversation not found")
@@ -162,7 +192,7 @@ class ConversationService {
 
         const createHumanConversationDetail: ConversationDetail = {
             conversation_id: conversationId,
-            message: message,
+            message: message.messageType === MessageType.TEXT ? message.text as string : message.messageType,
             sender_type: SenderDetailType.USER,
             organization_id: organization_id,
         }
@@ -263,7 +293,7 @@ class ConversationService {
 
         if( ! conversation ) throw new Error("Conversation not found")
 
-        const { is_closed: is_closed, channel, customer_id,thread_id } = conversation
+        const { is_closed, channel, customer_id,thread_id } = conversation
 
         if ( is_closed === isClosed) throw new Error(`Conversation is already ${ isClosed ? "open" : "closed" }`)
        
@@ -279,22 +309,30 @@ class ConversationService {
     }
 
     async closeOpenConversation() {
-        const openConversations = await conversationManager.getOpenConversations()
+        const openConversations = await conversationManagerAdmin.getOpenConversations()
         const now = new Date()
-
-        for (const conversation of openConversations) {
-            if (!conversation.conversation_details || conversation.conversation_details.length === 0 ) continue
-
-            const lastMessage = conversation.conversation_details[conversation.conversation_details.length - 1]
-
-            const lastMessageTime = new Date( lastMessage.created_at || 0 )
-            const timeSinceLastMessage = now.getTime() - lastMessageTime.getTime()
-            const timeWindowMs = conversation.agents.max_time_to_close * 60 * 60 * 1000
-
         
-            if (timeSinceLastMessage > timeWindowMs && 
-                (lastMessage.sender_type === SenderDetailType.AI || lastMessage.sender_type === SenderDetailType.HUMAN)) {
-                await this.changeConversationResolution( conversation.id, true, APISource.CRON )
+        console.log("closing the open conversations", openConversations)
+        
+        for (const conversation of openConversations) {
+            try {
+                if (!conversation.conversation_details || conversation.conversation_details.length === 0 ) continue
+
+                const lastMessage = conversation.conversation_details[conversation.conversation_details.length - 1]
+
+                const lastMessageTime = new Date( lastMessage.created_at || 0 )
+                const timeSinceLastMessage = now.getTime() - lastMessageTime.getTime()
+                const timeWindowMs = conversation.agents.max_time_to_close * 60 * 60 * 1000
+
+                if (
+                    timeSinceLastMessage > timeWindowMs &&
+                    (lastMessage.sender_type === SenderDetailType.AI || lastMessage.sender_type === SenderDetailType.HUMAN)
+                ) {
+                    await this.changeConversationResolution(conversation.id, true, APISource.CRON)
+                }
+            } catch (error) {
+                console.error(`Failed to process conversation ${conversation.id}:`, error)
+                continue
             }
         }
 
@@ -303,13 +341,11 @@ class ConversationService {
             message: "All open conversations have been closed"
         }
     }
-
-    async handleWhatsappMessage(message: string, phone_number_id: string, customerPhone: string, messageId: string) {  
+    
+    async handleWhatsappMessage( phoneNumberId: string, customerPhone: string, messageId: string, messageType: MessageType, body?:string, mediaId?:string ) {  
         let newCustomer: Customer | null = null
-        console.log("phone_number_id", phone_number_id)
-        console.log("customerPhone", customerPhone)
-        const whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( phone_number_id )  
-        const customer = await customerManager.getCustomerByPhoneNumberAndPhoneNumberId(customerPhone, phone_number_id)
+        const whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( phoneNumberId )  
+        const customer = await customerManager.getCustomerByPhoneNumberAndPhoneNumberId(customerPhone, phoneNumberId)
 
         if ( ! whatsappAccount ) throw new Error("Whatsapp account not found")
 
@@ -317,25 +353,30 @@ class ConversationService {
 
             const createCustomer: CreateCustomer = {
                 whatsapp_phone_number: customerPhone,
-                whatsapp_phone_number_id: phone_number_id
+                whatsapp_phone_number_id: phoneNumberId
             }
 
             newCustomer = await customerManager.createCustomer(createCustomer)
         }
-        
+
+        const message = this.mapMessageToMessagepayload(ConversationChannel.WHATSAPP, messageType, body, mediaId, phoneNumberId)
         const customerId = newCustomer ? newCustomer.id : customer.id
         const { agent_id, organization_id } = whatsappAccount
         const conversation = await conversationManagerAdmin.getConversationByCustomerId(customerId)
 
         if ( ! conversation ) {
-            await WhatsAppService.markMessageReadWithTypingIndicator({
+            console.log("No conversation found, initiating conversation")
+            const typingResponse = await WhatsAppService.markMessageReadWithTypingIndicator({
                 accessToken: whatsappAccount.access_token,
                 phoneNumberId: whatsappAccount.phone_number_id,
                 messageId: messageId,
                 typingIndicatorType: 'text'
             })
-            const response = await this.initiateConversation(agent_id, organization_id, message, ConversationChannel.WHATSAPP, customerId )
-            return this.sendWhatsappMessage(response.message, phone_number_id,customerPhone)
+            console.log("typingResponse", typingResponse);
+
+            const response = await this.initiateConversation(agent_id, organization_id, message,customerId )
+            console.log("initiated conversation response", response);
+            return this.sendWhatsappMessage(response.message, phoneNumberId,customerPhone)
         }
 
         if ( conversation.status === ConversationStatus.AI ) {
@@ -353,7 +394,7 @@ class ConversationService {
             return
         }
 
-        return this.sendWhatsappMessage(response.message, phone_number_id,customerPhone)
+        return this.sendWhatsappMessage(response.message, phoneNumberId,customerPhone)
     }
 
     async sendNotificationToConversation(conversationId: string, message: string) {

@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createClient } from "../../../../../supabase/client";
-import { FileText, Globe, Loader2, X, Upload, Check, ChevronDown, ChevronUp, AlertCircle, Search, AlignLeft } from "lucide-react";
+import { FileText, Globe, Loader2, X, Upload, Check, ChevronDown, ChevronUp, AlertCircle, Search, AlignLeft, Bell } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -12,13 +12,165 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+
+// Test Notification Window Component
+
+// Real-time URL Processing Status Tracker
+
+// Inline URL Status Display Component
+function InlineURLStatus({ userId, agentId, urls }: { userId: string | null; agentId: string; urls: string[] }) {
+  const [processingStatus, setProcessingStatus] = useState<Map<string, { status: 'pending' | 'processing' | 'completed' | 'failed'; message?: string; timestamp?: string }>>(new Map());
+  const [isListening, setIsListening] = useState(false);
+
+  // Initialize pending status for all URLs
+  useEffect(() => {
+    if (urls.length > 0) {
+      console.log('Initializing Inline URL Status with URLs:', urls);
+      const initialStatus = new Map();
+      urls.forEach(url => {
+        initialStatus.set(url, { status: 'pending' });
+      });
+      setProcessingStatus(initialStatus);
+    }
+  }, [urls]);
+
+  // Listen to notifications
+  useEffect(() => {
+    if (!userId || urls.length === 0) return;
+
+    console.log('Setting up Inline URL Status for URLs:', urls, 'Agent ID:', agentId);
+
+    const supabase = createClient();
+    const channel = supabase.channel(`notification-${userId}`);
+
+    const subscription = channel
+      .on('broadcast', { event: '*' }, (payload) => {
+        console.log('Inline URL Status notification received:', payload);
+        
+        // Check if this is a notification event
+        if (payload.event === 'notification' && payload.payload) {
+          const { url, message, name, agent_id } = payload.payload;
+          
+          console.log('Processing inline notification for URL:', url, 'Agent ID:', agent_id, 'Current Agent ID:', agentId);
+          
+          // Check if this notification is for our current agent and URL
+          if (url && agent_id === agentId && urls.includes(url)) {
+            console.log('Updating inline status for URL:', url);
+            setProcessingStatus(prev => {
+              const newStatus = new Map(prev);
+              newStatus.set(url, {
+                status: 'completed',
+                message: message || 'URL processed successfully',
+                timestamp: new Date().toLocaleTimeString()
+              });
+              return newStatus;
+            });
+          }
+        }
+      })
+      .subscribe((status) => {
+        console.log('Inline URL Status subscription status:', status);
+        setIsListening(status === 'SUBSCRIBED');
+        
+        // When subscription is successful, mark all URLs as processing
+        if (status === 'SUBSCRIBED') {
+          setProcessingStatus(prev => {
+            const newStatus = new Map(prev);
+            urls.forEach(url => {
+              if (newStatus.get(url)?.status === 'pending') {
+                newStatus.set(url, { 
+                  status: 'processing',
+                  message: 'Upload started - waiting for processing...',
+                  timestamp: new Date().toLocaleTimeString()
+                });
+              }
+            });
+            return newStatus;
+          });
+        }
+      });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [userId, urls, agentId]);
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case 'pending':
+        return <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" />;
+      case 'processing':
+        return <Loader2 className="w-3 h-3 animate-spin text-blue-500" />;
+      case 'completed':
+        return <Check className="w-3 h-3 text-green-500" />;
+      case 'failed':
+        return <X className="w-3 h-3 text-red-500" />;
+      default:
+        return <div className="w-2 h-2 bg-gray-400 rounded-full" />;
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'pending':
+        return 'text-gray-500';
+      case 'processing':
+        return 'text-blue-500';
+      case 'completed':
+        return 'text-green-600';
+      case 'failed':
+        return 'text-red-500';
+      default:
+        return 'text-gray-500';
+    }
+  };
+
+  if (urls.length === 0) return null;
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between text-sm text-muted-foreground">
+        <span>URL Processing Status</span>
+      </div>
+      
+      <div className="space-y-2 max-h-40 overflow-y-auto">
+        {urls.map((url) => {
+          const status = processingStatus.get(url);
+          return (
+            <div key={url} className="flex items-center justify-between p-2 bg-muted/20 rounded-lg">
+              <div className="flex items-center gap-2 flex-1 min-w-0">
+                {getStatusIcon(status?.status || 'pending')}
+                <span className={cn("text-sm font-medium", getStatusColor(status?.status || 'pending'))}>
+                  {status?.status?.toUpperCase() || 'PENDING'}
+                </span>
+                <span className="text-xs text-gray-600 truncate flex-1" title={url}>
+                  {url}
+                </span>
+              </div>
+              {status?.timestamp && (
+                <span className="text-xs text-gray-500 ml-2">
+                  {status.timestamp}
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      
+      <div className="flex justify-between items-center text-xs text-gray-600">
+        <span>Total: {urls.length}</span>
+        <span>Completed: {Array.from(processingStatus.values()).filter(s => s.status === 'completed').length}</span>
+      </div>
+    </div>
+  );
+}
+
 type InputMethod = "files" | "text" | "website";
 
 interface KnowledgeBaseFormProps {
   onKnowledgeBaseUploaded: (knowledgeBaseId: string) => void;
   savedState: {
     success: string;
-    summary: string;
     id: string;
     uploadedContent: { type: string; content: string[] } | null;
     stats: { files: number; urls: number; text: number };
@@ -52,7 +204,6 @@ export default function KnowledgeBaseForm({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [uploadSuccess, setUploadSuccess] = useState(savedState?.success || "");
-  const [uploadSummary, setUploadSummary] = useState(savedState?.summary || "");
   const [organizationId, setOrganizationId] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [urls, setUrls] = useState<string[]>([]);
@@ -60,7 +211,6 @@ export default function KnowledgeBaseForm({
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [textInput, setTextInput] = useState<string>("");
   const [showUploadForm, setShowUploadForm] = useState(!savedState?.success);
-  const [isSummaryExpanded, setIsSummaryExpanded] = useState(true);
   const [uploadedContent, setUploadedContent] = useState(savedState?.uploadedContent || null);
   const [uploadStats, setUploadStats] = useState(savedState?.stats || { files: 0, urls: 0, text: 0 });
   const [knowledgeBaseId, setKnowledgeBaseId] = useState<string>("");
@@ -69,14 +219,16 @@ export default function KnowledgeBaseForm({
   const [retrainAgentButton, setRetrainAgentButton] = useState(false);
   const [retrainAgentModal, setRetrainAgentModal] = useState(false);
   const [isClient, setIsClient] = useState(false);
+  const [lastUploadTime, setLastUploadTime] = useState<number>(0);
   
   // const [confirmationModal, setConfirmationModal] = useState(false);
 
   // for sources page
   const [currentKnowledgeBases, setCurrentKnowledgeBases] = useState<any[]>([]);
  
+  const [isUrlUploadInProgress, setIsUrlUploadInProgress] = useState(false);
+  const [urlStatus, setUrlStatus] = useState<Record<string, 'idle' | 'processing' | 'completed'>>({});
 
-  
   useEffect(() => {
     const fetchOrganization = async () => {
       setIsLoading(true);
@@ -122,17 +274,27 @@ export default function KnowledgeBaseForm({
     if (uploadSuccess) {
       onStateChange({
         success: uploadSuccess,
-        summary: uploadSummary,
         id: knowledgeBaseId,
         uploadedContent,
         stats: uploadStats
       });
     }
-  }, [uploadSuccess, uploadSummary, knowledgeBaseId, uploadedContent, uploadStats]);
+  }, [uploadSuccess,  knowledgeBaseId, uploadedContent, uploadStats]);
 
   useEffect(() => {
     const fetchAgentAndKnowledgeBases = async () => {
-      setIsLoading(true);
+      // Only refetch if we have a recent upload or if refetchSources is triggered
+      const now = Date.now();
+      const shouldRefetch = now - lastUploadTime < 5000 || (refetchSources !== undefined && refetchSources);
+      
+      if (!shouldRefetch) return;
+      
+      // Only show loading for non-immediate refetches to prevent flickering
+      const isImmediateRefetch = now - lastUploadTime < 1000;
+      if (!isImmediateRefetch) {
+        setIsLoading(true);
+      }
+      
       if(setRefetchSources) {
         setRefetchSources();
       }
@@ -151,20 +313,17 @@ export default function KnowledgeBaseForm({
 
         // Fetch associated knowledge bases
         const { data: knowledgeBasesData, error: kbError } = await supabase
-          .from("agents_knowledge_bases")
+          .from("knowledge_bases")
           .select(`
-            knowledge_bases (
-              id,
-              name,
-              summary,
-              created_at
-            )
+            id,
+            name,
+            created_at
           `)
           .eq("agent_id", agentId);
 
         if (kbError) throw kbError;
 
-        setCurrentKnowledgeBases(knowledgeBasesData.map((kb: any) => kb.knowledge_bases));
+        setCurrentKnowledgeBases(knowledgeBasesData);
         
 
           // setAgent({
@@ -180,7 +339,7 @@ export default function KnowledgeBaseForm({
     };
 
     fetchAgentAndKnowledgeBases();
-  }, [uploadSuccess, uploadError, refetchSources]);
+  }, [agentId, lastUploadTime, refetchSources]); // Removed uploadSuccess and uploadError from dependencies
 
   useEffect(() => {
     if (activeInputMethod && activeInputMethod !== activeMethod) {
@@ -258,7 +417,6 @@ export default function KnowledgeBaseForm({
     setIsUploading(true);
     setUploadError("");
     setUploadSuccess("");
-    setUploadSummary("");
 
     // Create a text file from the input
     const textFile = new File([textInput], "text-input.txt", { type: "text/plain" });
@@ -291,8 +449,8 @@ export default function KnowledgeBaseForm({
 
       setKnowledgeBaseId(knowledgeBaseId);
       setUploadSuccess("Text content uploaded successfully");
-      setUploadSummary(data.summary);
       setShowUploadForm(false);
+      setLastUploadTime(Date.now()); // Trigger refetch with timestamp instead of uploadSuccess
 
       // Store the knowledge base in Supabase
       if (knowledgeBaseId && organizationId && userId) {
@@ -304,7 +462,6 @@ export default function KnowledgeBaseForm({
             organization_id: organizationId,
             user_id: userId,
             name: "Text Knowledge Base",
-            summary: data.summary,
           });
 
         if (insertError) {
@@ -314,10 +471,10 @@ export default function KnowledgeBaseForm({
         // Create the relationship with the agent
         if (agentId) {
           const { error: relationError } = await supabase
-            .from("agents_knowledge_bases")
+            .from("knowledge_bases")
             .insert({
               agent_id: agentId,
-              knowledge_base_id: knowledgeBaseId,
+              id: knowledgeBaseId,
               user_id: userId
             });
 
@@ -422,8 +579,8 @@ export default function KnowledgeBaseForm({
 
       setKnowledgeBaseId(knowledgeBaseId);
       setUploadSuccess("Knowledge base uploaded successfully");
-      setUploadSummary(data.summary);
       setShowUploadForm(false);
+      setLastUploadTime(Date.now()); // Trigger refetch with timestamp instead of uploadSuccess
 
       // Store the knowledge base in Supabase
       if (knowledgeBaseId && organizationId && userId) {
@@ -440,7 +597,6 @@ export default function KnowledgeBaseForm({
                 organization_id: organizationId,
                 user_id: userId,
                 name: doc.file_name,
-                summary: doc.message,
               }))
             );
 
@@ -451,11 +607,10 @@ export default function KnowledgeBaseForm({
           // Create relationships with the agent for all documents
           if (agentId) {
             const { error: relationError } = await supabase
-              .from("agents_knowledge_bases")
+              .from("knowledge_bases")
               .insert(
                 data.documents.map((doc: any) => ({
                   agent_id: agentId,
-                  knowledge_base_id: doc.id,
                   user_id: userId,
                   organization_id: organizationId
                 }))
@@ -470,7 +625,6 @@ export default function KnowledgeBaseForm({
           const { error: insertError } = await supabase
             .from("knowledge_bases")
             .insert({
-              id: knowledgeBaseId,
               organization_id: organizationId,
               user_id: userId,
               name: selectedFiles.length > 0 
@@ -478,7 +632,6 @@ export default function KnowledgeBaseForm({
                 : urls.length > 0 
                   ? urls[0] 
                   : "Text Knowledge Base",
-              summary: data.summary,
             });
 
           if (insertError) {
@@ -488,10 +641,9 @@ export default function KnowledgeBaseForm({
           // Create the relationship with the agent
           if (agentId) {
             const { error: relationError } = await supabase
-              .from("agents_knowledge_bases")
+              .from("knowledge_bases")
               .insert({
                 agent_id: agentId,
-                knowledge_base_id: knowledgeBaseId,
                 user_id: userId,
                 organization_id: organizationId
               });
@@ -547,7 +699,7 @@ export default function KnowledgeBaseForm({
     }
 
     // Track uploaded docs for Supabase insert
-    const uploadedResults: { id: string; summary: string; name: string }[] = [];
+    const uploadedResults: { id: string;   name: string }[] = [];
     
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 600000);
@@ -559,6 +711,43 @@ export default function KnowledgeBaseForm({
         clearTimeout(timeoutId);
         setIsUploading(false);
         return handleTextInput();
+      }
+
+      // Special handling for URL-only uploads - start upload and rely on notifications
+      if (urls.length > 0 && !selectedFiles.length && !textInput) {
+        setIsUrlUploadInProgress(true);
+        setUrlStatus(urls.reduce((acc, url) => { acc[url] = 'processing'; return acc; }, {} as Record<string, 'idle' | 'processing' | 'completed'>));
+        
+        // Start the URL upload process
+        const response = await fetch('/api/knowledge-base/protected/upload-urls', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ agent_id: agentId, urls, user_id: userId, organization_id: organizationId }),
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to start URL upload process');
+        }
+
+        // For URL uploads, don't wait for completion - let notifications handle progress
+        setUploadSuccess("URL upload started - tracking progress in real-time");
+        setShowUploadForm(false);
+        
+        // Store uploaded content for display
+        setUploadedContent({
+          type: 'website',
+          content: urls
+        });
+
+        // Don't set knowledgeBaseId or trigger refetch - let notifications handle updates
+        setLastUploadTime(Date.now());
+        
+        if (onUploadSuccess) {
+          onUploadSuccess();
+        }
+        
+        return;
       }
 
       // 1. Process file uploads first (if any)
@@ -581,18 +770,20 @@ export default function KnowledgeBaseForm({
           }
 
           const data = await response.json();
-          uploadedResults.push({ id: data.id, summary: data.summary, name: file.name });
+          uploadedResults.push({ id: data.id, name: file.name });
         } catch (err) {
           console.error(`Error uploading ${file.name}:`, err);
         }
       }
 
-      // 2. Process URL uploads (if any)
-      if (urls.length > 0) {
+      // 2. Process URL uploads (if any) - only if there are also files or text
+      if (urls.length > 0 && (selectedFiles.length > 0 || textInput)) {
+        setIsUrlUploadInProgress(true);
+        setUrlStatus(urls.reduce((acc, url) => { acc[url] = 'processing'; return acc; }, {} as Record<string, 'idle' | 'processing' | 'completed'>));
         const response = await fetch('/api/knowledge-base/protected/upload-urls', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ agent_id: agentId, urls }),
+          body: JSON.stringify({ agent_id: agentId, urls, user_id: userId, organization_id: organizationId }),
           signal: controller.signal,
         });
 
@@ -601,7 +792,7 @@ export default function KnowledgeBaseForm({
           const documents = data.response;
           if (documents && documents.length) {
             documents.forEach((doc: any) => {
-              uploadedResults.push({ id: doc.id, summary: doc.message, name: doc.file_name });
+              uploadedResults.push({ id: doc.id, name: doc.file_name });
             });
           }
         } else {
@@ -626,7 +817,7 @@ export default function KnowledgeBaseForm({
 
           if (response.ok) {
             const data = await response.json();
-            uploadedResults.push({ id: data.id, summary: data.summary, name: 'Text Knowledge Base' });
+            uploadedResults.push({ id: data.id, name: 'Text Knowledge Base' });
           }
         } catch (err) {
           console.error("Error uploading text content:", err);
@@ -637,8 +828,8 @@ export default function KnowledgeBaseForm({
       if (uploadedResults.length) {
         setKnowledgeBaseId(uploadedResults[0].id);
         setUploadSuccess(`${uploadedResults.length} item(s) uploaded successfully`);
-        setUploadSummary(`Processed ${uploadedResults.length} document(s)`);
         setShowUploadForm(false);
+        setLastUploadTime(Date.now()); // Trigger refetch with timestamp instead of uploadSuccess
         
         // Store uploaded content for display
         setUploadedContent({
@@ -654,22 +845,20 @@ export default function KnowledgeBaseForm({
             .from('knowledge_bases')
             .insert(
               uploadedResults.map((doc) => ({ 
-                id: doc.id, 
                 organization_id: organizationId, 
                 user_id: userId, 
-                name: doc.name, 
-                summary: doc.summary 
+                name: doc.id,
               }))
             );
           if (insertError) console.error('Error storing knowledge bases:', insertError);
           
           if (agentId) {
             const { error: relationError } = await supabase
-              .from('agents_knowledge_bases')
+              .from('knowledge_bases')
               .insert(
                 uploadedResults.map((doc) => ({ 
                   agent_id: agentId, 
-                  knowledge_base_id: doc.id, 
+                  name: doc.id,
                   user_id: userId,
                   organization_id: organizationId
                 }))
@@ -704,7 +893,6 @@ export default function KnowledgeBaseForm({
     setIsUploading(true);
     setUploadError("");
     setUploadSuccess("");
-    setUploadSummary("");
 
     // Create a text file from the input
     const textFile = new File([textInput], "text-input.txt", { type: "text/plain" });
@@ -741,8 +929,8 @@ export default function KnowledgeBaseForm({
 
       setKnowledgeBaseId(knowledgeBaseId);
       setUploadSuccess(`Text content uploaded successfully`);
-      setUploadSummary(data.summary);
       setShowUploadForm(false);
+      setLastUploadTime(Date.now()); // Trigger refetch with timestamp instead of uploadSuccess
 
       // Store the knowledge base in Supabase
       if (knowledgeBaseId && organizationId && userId) {
@@ -750,11 +938,9 @@ export default function KnowledgeBaseForm({
         const { error: insertError } = await supabase
           .from("knowledge_bases")
           .insert({
-            id: knowledgeBaseId,
             organization_id: organizationId,
             user_id: userId,
             name: "Text Knowledge Base",
-            summary: data.summary,
           });
 
         if (insertError) {
@@ -764,12 +950,12 @@ export default function KnowledgeBaseForm({
         // Create the relationship with the agent
         if (agentId) {
           const { error: relationError } = await supabase
-            .from("agents_knowledge_bases")
+            .from("knowledge_bases")
             .insert({
               agent_id: agentId,
-              knowledge_base_id: knowledgeBaseId,
               user_id: userId,
-              organization_id: organizationId
+              organization_id: organizationId,
+              name: "Text Knowledge Base",
             });
 
           if (relationError) {
@@ -824,7 +1010,6 @@ export default function KnowledgeBaseForm({
 
   const clearForm = () => {
     setUploadSuccess("");
-    setUploadSummary("");
     setUploadedContent(null);
     setShowUploadForm(true);
     setUploadStats({ files: 0, urls: 0, text: 0 });
@@ -834,6 +1019,8 @@ export default function KnowledgeBaseForm({
     setUploadError("");
     setKnowledgeBaseId("");
     onStateChange(null);
+    setIsUrlUploadInProgress(false);
+    setUrlStatus({});
   };
 
   // Add new function to parse URLs from sitemap and robots.txt
@@ -882,7 +1069,32 @@ export default function KnowledgeBaseForm({
     }
   };
 
+  // Update urlStatus when URLs change (reset to idle)
+  useEffect(() => {
+    setUrlStatus(urls.reduce((acc, url) => {
+      acc[url] = urlStatus[url] || 'idle';
+      return acc;
+    }, {} as Record<string, 'idle' | 'processing' | 'completed'>));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urls]);
 
+  // Listen to notifications for URL completion
+  useEffect(() => {
+    if (!userId || urls.length === 0) return;
+    const supabase = createClient();
+    const channel = supabase.channel(`notification-${userId}`);
+    const subscription = channel
+      .on('broadcast', { event: '*' }, (payload) => {
+        if (payload.event === 'notification' && payload.payload) {
+          const { url, agent_id } = payload.payload;
+          if (url && agent_id === agentId && urls.includes(url)) {
+            setUrlStatus(prev => ({ ...prev, [url]: 'completed' }));
+          }
+        }
+      })
+      .subscribe();
+    return () => { subscription.unsubscribe(); };
+  }, [userId, urls, agentId]);
 
   return (
     <div className="space-y-6">
@@ -1042,10 +1254,13 @@ export default function KnowledgeBaseForm({
 
                       {activeMethod === "website" && (
                         <div className="space-y-4">
-                          <p className="text-sm text-muted-foreground flex items-center gap-2">
-                            <Globe className="h-4 w-4" />
-                            Add URLs to include web content
-                          </p>
+                          <div className="flex items-center justify-between">
+                            <p className="text-sm text-muted-foreground flex items-center gap-2">
+                              <Globe className="h-4 w-4" />
+                              Add URLs to include web content
+                            </p>
+                           
+                          </div>
                           <div className="flex gap-2">
                             <Input
                               type="url"
@@ -1120,6 +1335,13 @@ export default function KnowledgeBaseForm({
                                   <div className="flex items-center gap-2 flex-1 min-w-0">
                                     <Globe className="h-4 w-4 text-primary shrink-0" />
                                     <span className="text-sm truncate">{url}</span>
+                                    {isUrlUploadInProgress && (
+                                      urlStatus[url] === 'processing' ? (
+                                        <Loader2 className="h-4 w-4 text-blue-500 animate-spin ml-2" />
+                                      ) : urlStatus[url] === 'completed' ? (
+                                        <Check className="h-4 w-4 text-green-500 ml-2" />
+                                      ) : null
+                                    )}
                                   </div>
                                   <Button
                                     variant="ghost"
@@ -1192,6 +1414,7 @@ export default function KnowledgeBaseForm({
                   ) : null}
 
                   {uploadSuccess && (
+                    uploadedContent?.type === 'website' && uploadedContent.content.some((url: string) => urlStatus[url] !== 'completed') ? null : (
                     <motion.div
                       key="success-card"
                       initial={{ opacity: 0, y: 20 }}
@@ -1213,18 +1436,9 @@ export default function KnowledgeBaseForm({
                                 <h3 className="font-medium">Knowledge Base Created</h3>
                               </div>
                             </div>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setIsSummaryExpanded(!isSummaryExpanded)}
-                              className="hover:bg-primary/10"
-                            >
-                              {isSummaryExpanded ? (
-                                <ChevronUp className="h-4 w-4" />
-                              ) : (
-                                <ChevronDown className="h-4 w-4" />
-                              )}
-                            </Button>
+                            
+                            
+                            
                           </div>
                         </div>
                         <div className="overflow-y-auto shadow-sm max-h-[250px]" style={{
@@ -1233,7 +1447,7 @@ export default function KnowledgeBaseForm({
                           
                         }}>
                         <AnimatePresence>
-                          {isSummaryExpanded && (
+                          {/* {isSummaryExpanded && ( */}
                             <motion.div
                               initial={{ height: 0, opacity: 0 }}
                               animate={{ height: "auto", opacity: 1 }}
@@ -1243,9 +1457,19 @@ export default function KnowledgeBaseForm({
                                 <div className="px-6 py-4 border-b">
                                   <h4 className="font-medium text-sm text-muted-foreground mb-3">Uploaded Content</h4>
                                   <p className="text-sm text-muted-foreground mb-3">
-                                    Press <span className="font-bold text-black">{
-                                      getPathname().includes('sources') ? 'Retrain Agent' : 'Train Agent'
-                                    }</span> to train your agent with the uploaded knowledge base or press <span className="font-bold text-black">Upload Another</span> to add more knowledge bases
+                                    {uploadedContent.type === 'website' ? (
+                                      <>
+                                        All URLs have been successfully processed! Press <span className="font-bold text-black">{
+                                          getPathname().includes('sources') ? 'Retrain Agent' : 'Train Agent'
+                                        }</span> to train your agent with the uploaded knowledge base or press <span className="font-bold text-black">Upload Another</span> to add more knowledge bases
+                                      </>
+                                    ) : (
+                                      <>
+                                        Press <span className="font-bold text-black">{
+                                          getPathname().includes('sources') ? 'Retrain Agent' : 'Train Agent'
+                                        }</span> to train your agent with the uploaded knowledge base or press <span className="font-bold text-black">Upload Another</span> to add more knowledge bases
+                                      </>
+                                    )}
                                   </p>
                                   
                                   <div className="space-y-2">
@@ -1262,20 +1486,16 @@ export default function KnowledgeBaseForm({
                                           <FileText className="h-4 w-4 text-primary" />
                                         )}
                                         <span className="truncate flex-1">{item}</span>
+                                        {uploadedContent.type === 'website' && (
+                                          <Check className="h-4 w-4 text-green-500 ml-2" />
+                                        )}
                                       </motion.div>
                                     ))}
                                   </div>
                                 </div>
                               )}
-                              
-                              {uploadSummary && (
-                                <div className="px-6 py-4">
-                                  <h4 className="font-medium text-sm text-muted-foreground mb-3">Content Summary</h4>
-                                  <p className="text-sm leading-relaxed bg-muted/10 p-3 rounded">{uploadSummary}</p>
-                                </div>
-                              )}
                             </motion.div>
-                          )}
+                          {/* )} */}
                         </AnimatePresence>
                         </div>
                         <div className="bg-muted/5 px-6 py-4 flex items-center justify-between">
@@ -1294,6 +1514,43 @@ export default function KnowledgeBaseForm({
                               Next Step
                             </Button>
                           } */}
+                        </div>
+                      </div>
+                    </motion.div>
+                    )
+                  )}
+
+                  {/* Show URL processing status for website uploads that are still in progress */}
+                  {uploadedContent?.type === 'website' && uploadedContent.content.some((url: string) => urlStatus[url] !== 'completed') && (
+                    <motion.div
+                      key="url-processing-status"
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="bg-card border rounded-lg overflow-hidden"
+                    >
+                      <div className="bg-blue-50 border-b px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          <Loader2 className="h-5 w-5 text-blue-500 animate-spin" />
+                          <div>
+                            <h3 className="font-medium text-blue-900">Processing URLs</h3>
+                            <p className="text-sm text-blue-700">Please wait while your URLs are being processed...</p>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="px-6 py-4">
+                        <div className="space-y-2">
+                          {uploadedContent.content.map((url: string, index) => (
+                            <div key={index} className="flex items-center gap-2 text-sm bg-muted/10 p-2 rounded">
+                              <Globe className="h-4 w-4 text-primary" />
+                              <span className="truncate flex-1">{url}</span>
+                              {urlStatus[url] === 'processing' && <Loader2 className="h-4 w-4 text-blue-500 animate-spin ml-2" />}
+                              {urlStatus[url] === 'completed' && <Check className="h-4 w-4 text-green-500 ml-2" />}
+                            </div>
+                          ))}
+                        </div>
+                        <div className="flex justify-between items-center text-xs text-gray-600 mt-3">
+                          <span>Total: {uploadedContent.content.length}</span>
+                          <span>Completed: {uploadedContent.content.filter((url: string) => urlStatus[url] === 'completed').length}</span>
                         </div>
                       </div>
                     </motion.div>
@@ -1322,7 +1579,6 @@ export default function KnowledgeBaseForm({
                        
                         <div>
                           <p className="text-sm font-bold">
-                            {/* {currentKnowledgeBaseData && currentKnowledgeBaseData.length > 0  */}
                             {currentKnowledgeBases && currentKnowledgeBases.length > 0 
                               ? "SOURCES" 
                               : "No Sources Uploaded"}
@@ -1336,50 +1592,20 @@ export default function KnowledgeBaseForm({
                    
                     {currentKnowledgeBases && currentKnowledgeBases.length > 0 ? (
                       <div className="space-y-2">
-                        
-                        <div className="space-y-2">
-                          {/* {currentKnowledgeBaseData.filter((item: any) => !item.name.includes('://') && !item.name.includes('Text Knowledge Base')).length > 0 && ( */}
-                          {currentKnowledgeBases.filter((item: any) => !item.name.includes('://') && !item.name.includes('Text Knowledge Base')).length > 0 && (
-                            <div className="flex items-center gap-2">
-                              <FileText className="h-4 w-4 text-muted-foreground" />
-                              {/* <span className="text-sm">{currentKnowledgeBaseData.filter((item: any) => !item.name.includes('://') && !item.name.includes('Text Knowledge Base')).length} File{currentKnowledgeBaseData.filter((item: any) => !item.name.includes('://') && !item.name.includes('Text Knowledge Base')).length !== 1 ? 's' : ''}</span> */}
-                              <span className="text-sm">{currentKnowledgeBases.filter((item: any) => !item.name.includes('://') && !item.name.includes('Text Knowledge Base')).length} File{currentKnowledgeBases.filter((item: any) => !item.name.includes('://') && !item.name.includes('Text Knowledge Base')).length !== 1 ? 's' : ''}</span>
-                            </div>
-                          )}
-                          
-                          {/* {currentKnowledgeBaseData.filter((item: any) => item.name.includes('Text Knowledge Base')).length > 0 && ( */}
-                          {currentKnowledgeBases.filter((item: any) => item.name.includes('Text Knowledge Base')).length > 0 && (
-                            <div className="flex items-center gap-2">
-                              <AlignLeft className="h-4 w-4 text-muted-foreground" />
-                              <span className="text-sm">Text</span>
-                            </div>
-                          )}
-                          
-                          {/* {currentKnowledgeBaseData.filter((item: any) => item.name.includes('://')).length > 0 && ( */}
-                          
-                          {(() => {
-  const urlCount = currentKnowledgeBases.filter((item: any) => 
-    item.name.startsWith('https_') || item.name.startsWith('http_')).length;
-  return (
-    <div className="flex items-center gap-2">
-      <Globe className="h-4 w-4 text-muted-foreground" />
-      <span className="text-sm">{urlCount} {urlCount !== 1 ? 'URLs' : 'URL'}</span>
-    </div>
-  );
-})()}
+                        <div className="flex items-center gap-2">
+                          <FileText className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm">{currentKnowledgeBases.length} Knowledge Base{currentKnowledgeBases.length !== 1 ? 's' : ''}</span>
                         </div>
-                                            
                       </div>
                     ) : (
                       <div className="text-center py-6">
                         <p className="text-muted-foreground mb-2">No knowledge sources have been uploaded yet</p>
-                        
                       </div>
                     )}
                     {/* { window.location.pathname.includes('sources') && */}
                           <Button
                         onClick={handleRetrainAgentModal}
-                        disabled={window.location.pathname.includes('chatbot-builder') && currentKnowledgeBases.length === 0 ? true : false}
+                        disabled={uploadedContent?.type === 'website' && uploadedContent.content.some((url: string) => urlStatus[url] !== 'completed') || false}
                         className="ml-auto bg-primary hover:bg-primary/90 mt-10 w-full"
                       >
                         
@@ -1442,6 +1668,8 @@ export default function KnowledgeBaseForm({
           </DialogFooter>
         </DialogContent>
       </Dialog> */}
+
+      {/* Real-time URL Processing Status Tracker */}
 
     </div>
   );

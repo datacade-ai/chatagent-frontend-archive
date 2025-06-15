@@ -30,7 +30,6 @@ import { Loader2, Trash2, Globe } from "lucide-react";
 interface KnowledgeBase {
   id: string;
   name: string;
-  summary: string;
   created_at: string;
   file_size?: number;
   file_type?: string;
@@ -57,9 +56,59 @@ const KnowledgeBaseForm = dynamic(() => import('./knowledge-base-form'), {
 
 // Add this function to get the appropriate file icon based on extension
 const getFileIcon = (fileName: string) => {
+  if ((fileName.includes('http_') || fileName.includes('https_')) && fileName.includes('.html')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <Globe className="h-6 w-6" />
+      </div>
+    );
+  }
+  if (fileName.includes('.docx') || fileName.includes('.doc')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <FileIcon extension="docx" {...defaultStyles.docx} />
+      </div>
+    );
+  }
+  if (fileName.includes('.xlsx') || fileName.includes('.xls')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <FileIcon extension="xlsx" {...defaultStyles.xlsx} />
+      </div>
+    );
+  }
+  if (fileName.includes('.pptx') || fileName.includes('.ppt')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <FileIcon extension="pptx" {...defaultStyles.pptx} />
+      </div>
+    );
+  }
+  if (fileName.includes('.csv')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <FileIcon extension="csv" {...defaultStyles.csv} />
+      </div>
+    );
+  }
+  if (fileName.includes('.txt')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <FileIcon extension="txt" {...defaultStyles.txt} />
+      </div>
+    );
+  }
+  if (fileName.includes('.pdf')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <FileIcon extension="pdf" {...defaultStyles.pdf} />
+      </div>
+    );
+  }
+  
   // Check if it's a website PDF (starts with https_ or http and ends with .pdf)
   if ((fileName.startsWith('https_') || fileName.startsWith('http')) && 
-      fileName.toLowerCase().endsWith('.pdf')) {
+      fileName.toLowerCase().endsWith('.html')) {
     return (
       <div className="h-6 w-6 text-blue-500">
         <Globe className="h-6 w-6" />
@@ -184,7 +233,6 @@ export default function ChatbotBuilder() {
   // Add state for knowledge base form
   const [knowledgeBaseState, setKnowledgeBaseState] = useState<{
     success: string;
-    summary: string;
     id: string;
     uploadedContent: { type: string; content: string[] } | null;
     stats: { files: number; urls: number; text: number };
@@ -255,21 +303,18 @@ export default function ChatbotBuilder() {
     const fetchAgentKnowledgeBases = async () => {
       const supabase = createClient();
       const { data: knowledgeBasesData, error: kbError } = await supabase
-          .from("agents_knowledge_bases")
+          .from("knowledge_bases")
           .select(`
-            knowledge_bases (
-              id,
-              name,
-              summary,
-              created_at
-            )
+            id,
+            name,
+            created_at
           `)
           .eq("agent_id", selectedAgentId);
 
         if (kbError) throw kbError;
         console.log('agentId -->', selectedAgentId);
         
-        setKnowledgeBasesData(knowledgeBasesData.map((kb: any) => kb.knowledge_bases));
+        setKnowledgeBasesData(knowledgeBasesData);
 
 
         if (kbError) throw kbError;
@@ -289,12 +334,12 @@ export default function ChatbotBuilder() {
       const supabase = createClient();
       console.log('knowledgeBaseId for remove', knowledgeBaseId);
   
-      // First remove the relationship from agents_knowledge_bases table
+      // First remove the relationship from knowledge_bases table
       const { error: relationError } = await supabase
-        .from("agents_knowledge_bases")
+        .from("knowledge_bases")
         .delete()
         .eq("agent_id", selectedAgentId)
-        .eq("knowledge_base_id", knowledgeBaseId);
+        .eq("id", knowledgeBaseId);
   
       if (relationError) throw relationError;
   
@@ -322,15 +367,12 @@ export default function ChatbotBuilder() {
   
       // Refresh the data
       const { data: knowledgeBasesData, error: refreshError } = await supabase
-        .from("agents_knowledge_bases")
+        .from("knowledge_bases")
         .select(`
-          knowledge_bases (
             id,
             name,
-            summary,
             created_at
-          )
-        `)
+          `)
         .eq("agent_id", selectedAgentId);
   
       if (refreshError) throw refreshError;
