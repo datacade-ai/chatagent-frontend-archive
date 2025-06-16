@@ -318,10 +318,9 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
         WhatsAppService.unSubscribeAppToWhatsapp({
           accessToken: whatsappBusinessAccount.data.access_token,
           whatsappBusinessAccountId: whatsappBusinessAccount.data.wa_business_account_id
-        })
+        }),
       ])
-      
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      await WhatsAppService.disconnectWhatsapp(whatsappBusinessAccount.data.access_token)
       setConnectedChannels(prev => ({ ...prev, [channel]: false }));
       toast({
         title: "Channel Disconnected",

@@ -5,18 +5,17 @@ import { useParams } from "next/navigation";
 import { createClient } from "../../../../../../supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Loader2, Trash2, AlertCircle, Globe} from "lucide-react";
+import { Loader2, Trash2, AlertCircle, Globe, FileText } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import KnowledgeBaseForm from "../../chatbot-builder/knowledge-base-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { FileIcon, defaultStyles } from 'react-file-icon';
+
 
 interface KnowledgeBase {
   id: string;
   name: string;
-  summary: string;
   created_at: string;
   file_size?: number;
   file_type?: string;
@@ -30,25 +29,59 @@ interface Agent {
 
 // Add this function to get the appropriate file icon based on extension
 const getFileIcon = (fileName: string) => {
-  // Check if it's a website PDF (starts with https_ or http and ends with .pdf)
-  if ((fileName.startsWith('https_') || fileName.startsWith('http')) && 
-      fileName.toLowerCase().endsWith('.pdf')) {
+  if ((fileName.includes('http_') || fileName.includes('https_')) && fileName.includes('.html')) {
     return (
       <div className="h-6 w-6 text-blue-500">
         <Globe className="h-6 w-6" />
       </div>
     );
   }
-  
-  // Default behavior for other files - show icon based on extension
-  const extension = fileName.split('.').pop()?.toLowerCase() || '';
-  
+  if (fileName.includes('.docx') || fileName.includes('.doc')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <FileIcon extension="docx" {...defaultStyles.docx} />
+      </div>
+    );
+  }
+  if (fileName.includes('.xlsx') || fileName.includes('.xls')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <FileIcon extension="xlsx" {...defaultStyles.xlsx} />
+      </div>
+    );
+  }
+  if (fileName.includes('.pptx') || fileName.includes('.ppt')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <FileIcon extension="pptx" {...defaultStyles.pptx} />
+      </div>
+    );
+  }
+  if (fileName.includes('.csv')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <FileIcon extension="csv" {...defaultStyles.csv} />
+      </div>
+    );
+  }
+  if (fileName.includes('.txt')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <FileIcon extension="txt" {...defaultStyles.txt} />
+      </div>
+    );
+  }
+  if (fileName.includes('.pdf')) {
+    return (
+      <div className="h-6 w-6 text-blue-500">
+        <FileIcon extension="pdf" {...defaultStyles.pdf} />
+      </div>
+    );
+  }
+  // Since we're now using UUIDs for names, show a generic file icon
   return (
-    <div className="h-6 w-6">
-      <FileIcon 
-        extension={extension} 
-        {...defaultStyles[extension as keyof typeof defaultStyles]} 
-      />      
+    <div className="h-6 w-6 text-blue-500">
+      <FileText className="h-6 w-6" />
     </div>
   );
 };
@@ -157,9 +190,8 @@ export default function SourcesPage() {
   const [currentKnowledgeBases, setCurrentKnowledgeBases] = useState<KnowledgeBase[]>([]);
   const [deletingKnowledgeBaseId, setDeletingKnowledgeBaseId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("all");
-  const [dataDeleted, setDataDeleted] = useState(false);
-  const [refetchCounter, setRefetchCounter] = useState(0);
-  const [refetchSourcesFromPage, setRefetchSourcesFromPage] = useState(false);
+  const [lastUpdateTime, setLastUpdateTime] = useState<number>(0);
+  
   // Function to map between form input types and tab values
   const mapInputMethodToTab = (method: string) => {
     switch(method) {
@@ -182,15 +214,26 @@ export default function SourcesPage() {
 
   const handleUploadSuccess = () => {
     console.log('handleUploadSuccess');
-    setRefetchSourcesFromPage(!refetchSourcesFromPage);
+    // Use timestamp instead of boolean toggle to prevent unnecessary refetches
+    setLastUpdateTime(Date.now());
   }
 
-  const fetchAgentAndKnowledgeBases = async () => {
-    setIsLoading(true);
+  const fetchAgentAndKnowledgeBases = async (forceRefresh = false) => {
+    // Only fetch if forced or if we haven't fetched recently
+    const now = Date.now();
+    const shouldFetch = forceRefresh || now - lastUpdateTime > 5000 || isLoading;
+    
+    if (!shouldFetch && agent) return;
+    
+    if (forceRefresh || isLoading) {
+      setIsLoading(true);
+    }
+    
     setError(null);
     try {
       const supabase = createClient();
       console.log('User: ', await supabase.auth.getUser());
+      
       // Fetch agent details
       const { data: agentData, error: agentError } = await supabase
         .from("agents")
@@ -202,24 +245,21 @@ export default function SourcesPage() {
 
       // Fetch associated knowledge bases
       const { data: knowledgeBasesData, error: kbError } = await supabase
-        .from("agents_knowledge_bases")
+        .from("knowledge_bases")
         .select(`
-          knowledge_bases (
-            id,
-            name,
-            summary,
-            created_at
-          )
+          id,
+          name,
+          created_at
         `)
         .eq("agent_id", agentId);
 
       if (kbError) throw kbError;
 
-      setCurrentKnowledgeBases(knowledgeBasesData.map((kb: any) => kb.knowledge_bases));
+      setCurrentKnowledgeBases(knowledgeBasesData);
       
       setAgent({
         ...agentData,
-        knowledge_bases: knowledgeBasesData.map((kb: any) => kb.knowledge_bases)
+        knowledge_bases: knowledgeBasesData
       });
       
     } catch (err) {
@@ -230,39 +270,48 @@ export default function SourcesPage() {
     }
   };
 
+  // Initial load only
   useEffect(() => {
-    console.log('refetchCounter -->', refetchCounter);
-    fetchAgentAndKnowledgeBases();
-  }, [agentId, dataDeleted, refetchCounter, refetchSourcesFromPage]);
+    fetchAgentAndKnowledgeBases(true);
+  }, [agentId]);
 
- 
+  // Handle updates more efficiently
+  useEffect(() => {
+    if (lastUpdateTime > 0) {
+      fetchAgentAndKnowledgeBases();
+    }
+  }, [lastUpdateTime]);
 
   const handleKnowledgeBaseUploaded = async (knowledgeBaseId: string) => {
     console.log('knowledgeBaseUpload');
     try {
       const supabase = createClient();
       console.log('User: ', await supabase.auth.getUser());
-      // Refresh the data
-      const { data: knowledgeBasesData, error: kbError } = await supabase
-        .from("agents_knowledge_bases")
+      
+      // Only fetch the new knowledge base instead of all data
+      const { data: newKnowledgeBase, error: kbError } = await supabase
+        .from("knowledge_bases")
         .select(`
-          knowledge_bases (
-            id,
-            name,
-            summary,
-            created_at
-          )
+          id,
+          name,
+          created_at
         `)
-        .eq("agent_id", agentId);
+        .eq("id", knowledgeBaseId)
+        .single();
 
       if (kbError) throw kbError;
 
+      // Update state directly without refetching everything
       setAgent(prev => prev ? {
         ...prev,
-        knowledge_bases: knowledgeBasesData.map((kb: any) => kb.knowledge_bases)
+        knowledge_bases: [...(prev.knowledge_bases || []), newKnowledgeBase]
       } : null);
+      
+      setCurrentKnowledgeBases(prev => [...prev, newKnowledgeBase]);
       setShowKnowledgeBaseForm(true);
-      setRefetchCounter(prev => prev + 1);
+      
+      // Use timestamp for efficient updates
+      setLastUpdateTime(Date.now());
     } catch (err) {
       console.error("Error refreshing knowledge bases:", err);
       setError("Failed to refresh knowledge bases");
@@ -277,12 +326,12 @@ export default function SourcesPage() {
       const supabase = createClient();
       console.log('User: ', await supabase.auth.getUser());
 
-      // First remove the relationship from agents_knowledge_bases table
+      // First remove the relationship from knowledge_bases table
       const { error: relationError } = await supabase
-        .from("agents_knowledge_bases")
+        .from("knowledge_bases")
         .delete()
         .eq("agent_id", agentId)
-        .eq("knowledge_base_id", knowledgeBaseId);
+        .eq("id", knowledgeBaseId);
 
       if (relationError) throw relationError;
 
@@ -308,30 +357,19 @@ export default function SourcesPage() {
         throw new Error(errorData.message || 'Failed to delete knowledge base');
       }
 
-      // Refresh the data
-      const { data: knowledgeBasesData, error: refreshError } = await supabase
-        .from("agents_knowledge_bases")
-        .select(`
-          knowledge_bases (
-            id,
-            name,
-            summary,
-            created_at
-          )
-        `)
-        .eq("agent_id", agentId);
-
-      if (refreshError) throw refreshError;
-
+      // Update state directly instead of refetching everything
       setAgent(prev => prev ? {
         ...prev,
-        knowledge_bases: knowledgeBasesData.map((kb: any) => kb.knowledge_bases)
+        knowledge_bases: prev.knowledge_bases.filter(kb => kb.id !== knowledgeBaseId)
       } : null);
+
+      setCurrentKnowledgeBases(prev => prev.filter(kb => kb.id !== knowledgeBaseId));
 
       // After everything is done, reset the deleting state
       setDeletingKnowledgeBaseId(null);
-      setRefetchSourcesFromPage(!refetchSourcesFromPage);
-      // setDataDeleted(!dataDeleted);
+      
+      // Use timestamp for efficient updates
+      setLastUpdateTime(Date.now());
 
     } catch (err) {
       console.error("Error removing knowledge base:", err);
@@ -394,7 +432,6 @@ export default function SourcesPage() {
                   activeInputMethod={mapTabToInputMethod(activeTab)}
                   onInputMethodChange={handleInputMethodChange}
                   currentKnowledgeBaseData={currentKnowledgeBases}
-                  refetchSources={refetchSourcesFromPage}
                 />
               </motion.div>
             )}
@@ -409,88 +446,18 @@ export default function SourcesPage() {
           <h6 className="font-bold">Current Knowledge Bases for <span className="text-primary">{agent?.name}</span></h6>
         </div>
         
-        <Tabs 
-          value={activeTab} 
-          onValueChange={setActiveTab} 
-          className="w-full"
-        >
-          {/* <TabsList className="mb-4">
-            <TabsTrigger value="all">All</TabsTrigger>
-            <TabsTrigger value="files">Files</TabsTrigger>
-            <TabsTrigger value="text">Text</TabsTrigger>
-            <TabsTrigger value="url">URL</TabsTrigger>
-          </TabsList> */}
-          
-          <TabsContent value="all" className="mt-0">
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              <AnimatePresence>
-                {agent?.knowledge_bases.map((kb) => (
-                  <KnowledgeBaseCard 
-                    key={kb.id} 
-                    kb={kb} 
-                    onRemove={handleRemoveKnowledgeBase}
-                    deletingId={deletingKnowledgeBaseId}
-                  />
-                ))}
-              </AnimatePresence>
-            </div>
-          </TabsContent>
-          
-          <TabsContent value="files" className="mt-0">
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              <AnimatePresence>
-                {agent?.knowledge_bases
-                  .filter(kb => {
-                    const extension = kb.name.split('.').pop()?.toLowerCase() || '';
-                    return extension && ['pdf', 'docx', 'doc', 'xlsx', 'xls', 'csv', 'txt', 'md'].includes(extension);
-                  })
-                  .map((kb) => (
-                    <KnowledgeBaseCard 
-                      key={kb.id} 
-                      kb={kb} 
-                      onRemove={handleRemoveKnowledgeBase}
-                      deletingId={deletingKnowledgeBaseId}
-                    />
-                  ))}
-              </AnimatePresence>
-            </div>
-          </TabsContent>
-          
-          <TabsContent value="text" className="mt-0">
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              <AnimatePresence>
-                {agent?.knowledge_bases
-                  .filter(kb => kb.name === 'Text Knowledge Base')
-                  .map((kb) => (
-                    <KnowledgeBaseCard 
-                      
-                      key={kb.id} 
-                      kb={kb} 
-                      onRemove={handleRemoveKnowledgeBase}
-                      deletingId={deletingKnowledgeBaseId}
-                    />
-                  ))}
-              </AnimatePresence>
-            </div>
-          </TabsContent>
-          
-          <TabsContent value="url" className="mt-0">
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              <AnimatePresence>
-                {agent?.knowledge_bases
-                  .filter(kb => kb.name.startsWith('http') || kb.name.includes('https://example.invalid') || kb.name.includes('://'))
-                  .map((kb) => (
-                    <KnowledgeBaseCard 
-                      key={kb.id} 
-                      kb={kb} 
-                      onRemove={handleRemoveKnowledgeBase}
-                      deletingId={deletingKnowledgeBaseId}
-                    />
-                  ))}
-              </AnimatePresence>
-            </div>
-          </TabsContent>
-        </Tabs>
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <AnimatePresence>
+            {agent?.knowledge_bases.map((kb) => (
+              <KnowledgeBaseCard 
+                key={kb.id} 
+                kb={kb} 
+                onRemove={handleRemoveKnowledgeBase}
+                deletingId={deletingKnowledgeBaseId}
+              />
+            ))}
+          </AnimatePresence>
+        </div>
       </div>
     </div>
   );
