@@ -1,5 +1,4 @@
 import { BaseManager } from './baseManager';
-import { MessageType } from '../service/fast-api.rest-api.service';
 
 export enum SenderDetailType {
   AI = "ai",
@@ -13,8 +12,7 @@ export interface ConversationDetail {
   message: string;
   sender_type: SenderDetailType;
   organization_id: string;
-  file_url?: string;
-  message_type?: MessageType;
+  user_id?: string;
   created_at?: string;
   updated_at?: string;
   request_tokens?: number;
