@@ -9,6 +9,7 @@ export interface WhatsappAccount {
   organization_id: string;
   created_at: string;
   updated_at: string;
+  is_deleted: boolean;
 }
 
 class WhatsappAccountManager extends BaseManager<WhatsappAccount> {
@@ -19,7 +20,7 @@ class WhatsappAccountManager extends BaseManager<WhatsappAccount> {
   }
 
   async getWhatsappAccountByPhoneNumberId(phone_number_id: string){
-    return this.findOne({ phone_number_id: phone_number_id })
+    return this.findOne({ phone_number_id: phone_number_id, is_deleted: false })
   }
 }
 
