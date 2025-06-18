@@ -4,7 +4,7 @@ import { ConversationStatus, conversationManager, CreateConversation, Conversati
 import { conversationDetailManager, conversationDetailManagerAdmin } from "../models/conversation-detail.repository";
 import { fastApiRestApiService, Message, MessageType, ToolUsed} from "./fast-api.rest-api.service";
 import { supabaseChannels, SupabaseEvent } from "../models/supabase.channels";
-import {whatsappAccountManagerAdmin } from "../models/whatsapp_account.repository";
+import {WhatsappAccount, whatsappAccountManagerAdmin } from "../models/whatsapp_account.repository";
 import { WhatsAppService, SendMessageParams } from "./whatsapp-rest.service";
 import { CreateCustomer, Customer, customerManager } from "../models/customer.repository";
 import { APISource } from "@/enum/api.channel.enum";
@@ -12,9 +12,13 @@ import { subscriptionOrganizationManagerAdmin } from "../models/subscription_org
 import { conversationDetailToolCallManagerAdmin } from "../models/conversation_detail_tool_call.repository";
 import { ConversationDetailToolCall } from "../models/conversation_detail_tool_call.repository";
 
+
+
 class ConversationService {
 
-    private mapMessageToMessagepayload(channel: ConversationChannel, type: MessageType, body?: string, mediaId?: string,phoneNumberId?:string) : Message {
+    private async mapMessageToMessagepayload(whatsappAccount: WhatsappAccount, channel: ConversationChannel, type: MessageType, body?: string, mediaId?: string) : Promise<Message> {
+        const { phone_number_id: phoneNumberId, access_token: accessToken, organization_id: organizationId } = whatsappAccount
+
         if (  type === MessageType.TEXT && body ) {
             return {
                 channel: channel,
@@ -27,13 +31,15 @@ class ConversationService {
         }
 
         else if ( channel === ConversationChannel.WHATSAPP && [ MessageType.IMAGE, MessageType.AUDIO ].includes(type) && mediaId && phoneNumberId ) {
+            const media = await WhatsAppService.uploadMedia({ mediaId, accessToken: accessToken, organizationId: organizationId, mediaType: type })
             return {
                 channel: channel,
                 messageType: type,
+                text: body || "",
                 metadata: {
                     mediaId,
                     phoneNumberId,
-                    ...(type === MessageType.IMAGE && { caption: body })
+                    fileUrl: media.data?.fullPath
                 }
             }
         }
@@ -68,7 +74,6 @@ class ConversationService {
 
     private async sendWhatsappMessage( message: string, phone_number_id: string, customerPhone: string ) {
         const whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId(phone_number_id)  
-        console.log("whatsappAccount", whatsappAccount);
         if ( ! whatsappAccount ) throw new Error("Whatsapp account not found")
 
         const whatsappSendMessagePayload : SendMessageParams = {
@@ -129,7 +134,7 @@ class ConversationService {
 
     async initiateConversation(agentId: string, organizationId: string, message: Message , customerId?: number ) {
         let conversationStatus = ConversationStatus.AI
-        const { channel } = message
+        const { channel, messageType, text, metadata } = message
 
         if ( ! channel ) throw new Error("Channel is required")
             
@@ -156,9 +161,11 @@ class ConversationService {
 
         const createHumanConversationDetail: ConversationDetail = {
             conversation_id: conversation.id,
-            message: message.messageType === MessageType.TEXT ? message.text as string : message.metadata?.mediaId as string,
+            message: text,
             sender_type: SenderDetailType.USER,
             organization_id: organizationId,
+            message_type: messageType,
+            file_url: metadata?.fileUrl
         }
 
         const createAIChatbotConversationDetail: ConversationDetail = {
@@ -192,9 +199,11 @@ class ConversationService {
 
         const createHumanConversationDetail: ConversationDetail = {
             conversation_id: conversationId,
-            message: message.messageType === MessageType.TEXT ? message.text as string : message.messageType,
+            message: message.text,
             sender_type: SenderDetailType.USER,
             organization_id: organization_id,
+            message_type: message.messageType,
+            file_url: message.metadata?.fileUrl
         }
 
         await this.saveAndBroadcast(createHumanConversationDetail)
@@ -346,7 +355,6 @@ class ConversationService {
         let newCustomer: Customer | null = null
         const whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( phoneNumberId )  
         const customer = await customerManager.getCustomerByPhoneNumberAndPhoneNumberId(customerPhone, phoneNumberId)
-
         if ( ! whatsappAccount ) throw new Error("Whatsapp account not found")
 
         if ( ! customer ) {
@@ -359,23 +367,20 @@ class ConversationService {
             newCustomer = await customerManager.createCustomer(createCustomer)
         }
 
-        const message = this.mapMessageToMessagepayload(ConversationChannel.WHATSAPP, messageType, body, mediaId, phoneNumberId)
+        const message = await this.mapMessageToMessagepayload(whatsappAccount, ConversationChannel.WHATSAPP, messageType, body, mediaId)
         const customerId = newCustomer ? newCustomer.id : customer.id
         const { agent_id, organization_id } = whatsappAccount
         const conversation = await conversationManagerAdmin.getConversationByCustomerId(customerId)
 
         if ( ! conversation ) {
-            console.log("No conversation found, initiating conversation")
-            const typingResponse = await WhatsAppService.markMessageReadWithTypingIndicator({
+            await WhatsAppService.markMessageReadWithTypingIndicator({
                 accessToken: whatsappAccount.access_token,
                 phoneNumberId: whatsappAccount.phone_number_id,
                 messageId: messageId,
                 typingIndicatorType: 'text'
             })
-            console.log("typingResponse", typingResponse);
 
             const response = await this.initiateConversation(agent_id, organization_id, message,customerId )
-            console.log("initiated conversation response", response);
             return this.sendWhatsappMessage(response.message, phoneNumberId,customerPhone)
         }
 
@@ -396,6 +401,8 @@ class ConversationService {
 
         return this.sendWhatsappMessage(response.message, phoneNumberId,customerPhone)
     }
+
+   
 
     async sendNotificationToConversation(conversationId: string, message: string) {
         const conversation = await conversationManagerAdmin.getConversationById(conversationId)
