@@ -33,7 +33,6 @@ const styles = `
 
 type Conversation = {
   id: string;
-  thread_id: string;
   status: "AI" | "human";
   organization_id: string;
   agent_id: string;

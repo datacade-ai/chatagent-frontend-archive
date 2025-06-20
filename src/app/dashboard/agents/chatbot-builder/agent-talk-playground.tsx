@@ -31,7 +31,6 @@ enum ConversationChannel {
 
 interface ConversationResponse {
   id: string;
-  thread_id: string;
   status: string;
   message: string;
 }
@@ -66,7 +65,6 @@ export default function AgentTalkPlayground({
   // State for input fields
   const [userMessage, setUserMessage] = useState("");
   const [conversationId, setConversationId] = useState("");
-  const [threadId, setThreadId] = useState("");
   const [agentId, setAgentId] = useState(initialAgentId);
   const [organizationId, setOrganizationId] = useState(initialOrganizationId);
   const [knowledgeBases, setKnowledgeBases] = useState(knowledgeBaseId);
@@ -132,7 +130,6 @@ export default function AgentTalkPlayground({
 
         data = await response.json();
         setConversationId(data.id);
-        setThreadId(data.thread_id);
         
         // Add AI response to messages
         if (data.message) {
@@ -177,7 +174,6 @@ export default function AgentTalkPlayground({
   const resetConversation = () => {
     setMessages([]);
     setConversationId("");
-    setThreadId("");
     setError("");
   };
 
@@ -279,7 +275,7 @@ export default function AgentTalkPlayground({
       if (messagesSubscription) supabase.removeChannel(messagesSubscription);
       if (notificationSubscription) supabase.removeChannel(notificationSubscription);
     };
-  }, [threadId, organizationId, conversationId]);
+  }, [ organizationId, conversationId]);
 
   return (
     <div className="flex flex-col h-[600px] shadow-none border rounded-lg overflow-hidden mx-auto bg-background max-w-3xl">
