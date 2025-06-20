@@ -26,7 +26,6 @@ export enum ConversationHandoverBy {
 
 export interface Conversation {
   id: string;
-  thread_id: string;
   agent_id: string;
   status: ConversationStatus;
   organization_id: string;
@@ -45,7 +44,6 @@ export interface Conversation {
 }
 
 export interface CreateConversation {
-  thread_id: string;
   agent_id: string;
   status: ConversationStatus;
   organization_id: string;
@@ -62,10 +60,6 @@ export class ConversationManager extends BaseManager<Conversation> {
 
   async createConversation(conversation: CreateConversation){
     return this.createOne(conversation)
-  }
-
-  async getConversationByThreadId(threadId: string){
-    return this.findOne({thread_id: threadId})
   }
 
   async getConversationById(conversationId: string){

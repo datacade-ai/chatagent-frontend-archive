@@ -127,8 +127,8 @@ class ConversationService {
         await conversationDetailToolCallManagerAdmin.createConversationDetailToolCalls(conversationDetailToolCalls)
     }
 
-    async summarizeConversation(threadId: string) {
-        const { summary } = await fastApiRestApiService.summarizeConversation(threadId)
+    async summarizeConversation(conversationId: string) {
+        const { summary } = await fastApiRestApiService.summarizeConversation(conversationId)
         return summary
     }
 
@@ -146,10 +146,8 @@ class ConversationService {
 
         if ( feature_consumption.conversations >= feature_capacity.conversations ) conversationStatus = ConversationStatus.HUMAN
 
-        const aiResponse = await fastApiRestApiService.forwardMessageToAI(agentId, message)
-
+        // Create conversation first
         const createConversation: CreateConversation = {
-            thread_id: aiResponse.thread_id,
             agent_id: agentId,
             status: conversationStatus,
             organization_id: organizationId,
@@ -158,6 +156,9 @@ class ConversationService {
         }
 
         const conversation = await conversationManagerAdmin.createConversation(createConversation)
+
+        // Now pass conversationId to AI service
+        const aiResponse = await fastApiRestApiService.forwardMessageToAI(agentId, message, conversation.id)
 
         const createHumanConversationDetail: ConversationDetail = {
             conversation_id: conversation.id,
@@ -184,7 +185,7 @@ class ConversationService {
 
         return {
             id: conversation.id,
-            thread_id: aiResponse.thread_id,
+            thread_id: aiResponse.thread_id, // Keep for backward compatibility if needed
             status: conversation.status,
             message: aiResponse.message
         }
@@ -195,7 +196,7 @@ class ConversationService {
 
         if( ! conversation ) throw new Error("Conversation not found")
 
-        const { organization_id, status, agent_id, thread_id } = conversation
+        const { organization_id, status, agent_id } = conversation
 
         const createHumanConversationDetail: ConversationDetail = {
             conversation_id: conversationId,
@@ -210,7 +211,7 @@ class ConversationService {
 
         if ( status !== ConversationStatus.AI) return createHumanConversationDetail
 
-        const aiResponse = await fastApiRestApiService.forwardMessageToAI(agent_id, message, thread_id)
+        const aiResponse = await fastApiRestApiService.forwardMessageToAI(agent_id, message, conversationId)
 
         const createAIChatbotConversationDetail: ConversationDetail = {
             conversation_id: conversationId,    
@@ -266,11 +267,11 @@ class ConversationService {
 
         if( ! conversation ) throw new Error("Conversation not found")
 
-        const { status, channel, customer_id, thread_id } = conversation
+        const { status, channel, customer_id } = conversation
 
         if (status !== ConversationStatus.AI) throw new Error("Conversation is not an AI conversation")
         
-        const summary = await this.summarizeConversation(thread_id)
+        const summary = await this.summarizeConversation(conversationId)
         await Promise.all([
             manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary, handoff_by: handedoffBy, handoff_at: new Date()  }),
             this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, customer_id )
@@ -302,11 +303,11 @@ class ConversationService {
 
         if( ! conversation ) throw new Error("Conversation not found")
 
-        const { is_closed, channel, customer_id,thread_id } = conversation
+        const { is_closed, channel, customer_id } = conversation
 
         if ( is_closed === isClosed) throw new Error(`Conversation is already ${ isClosed ? "open" : "closed" }`)
        
-        const summary = await this.summarizeConversation(thread_id)
+        const summary = await this.summarizeConversation(conversationId)
         await Promise.all([
             manager.updateConversation(conversationId, { is_closed: isClosed, summary, closed_by: closedBy, closed_at: new Date() }),
             this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open"}`, channel, conversationId, customer_id )
