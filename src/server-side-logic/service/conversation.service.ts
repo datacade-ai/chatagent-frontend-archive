@@ -222,7 +222,6 @@ class ConversationService {
 
         return {
             id: conversation.id,
-            thread_id: aiResponse.thread_id, // Keep for backward compatibility if needed
             status: conversation.status,
             message: aiResponse.message
         }
