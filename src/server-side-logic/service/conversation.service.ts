@@ -183,6 +183,7 @@ class ConversationService {
 
         if ( feature_consumption.conversations >= feature_capacity.conversations ) conversationStatus = ConversationStatus.HUMAN
 
+        // Create conversation first
         const createConversation: CreateConversation = {
             agent_id: agentId,
             status: conversationStatus,
@@ -193,6 +194,7 @@ class ConversationService {
 
         const conversation = await conversationManagerAdmin.createConversation(createConversation)
 
+        // Now pass conversationId to AI service
         const aiResponse = await fastApiRestApiService.forwardMessageToAI(agentId, message, conversation.id)
 
         const createHumanConversationDetail: ConversationDetail = {
@@ -220,6 +222,7 @@ class ConversationService {
 
         return {
             id: conversation.id,
+            thread_id: aiResponse.thread_id, // Keep for backward compatibility if needed
             status: conversation.status,
             message: aiResponse.message
         }
