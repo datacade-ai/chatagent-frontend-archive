@@ -10,11 +10,19 @@ class SupabaseStorage {
     }
 
     async uploadFile( filePath: string, file: File ) {
-        const { data, error } = await this.supabase.storage.from("audio-image").upload(filePath, file)
-        if (error) {
-            throw error
-        } else {
-            return data
+        
+        try {
+            const { data, error } = await this.supabase.storage.from("audio-image").upload(filePath, file)
+            
+            if (error) {
+                console.error('Storage upload error:', error);
+                throw error
+            } else {
+                return data
+            }
+        } catch (catchError) {
+            console.error('Exception in uploadFile:', catchError);
+            throw catchError;
         }
     }
 }
