@@ -128,7 +128,7 @@ const formatRelativeTime = (dateString: string): string => {
 };
 
 // Now, update the card component across all tabs
-const KnowledgeBaseCard = ({ kb, onRemove, deletingId }: { kb: KnowledgeBase, onRemove: (id: string) => void, deletingId: string | null }) => {
+const KnowledgeBaseCard = ({ kb, onRemove, deletingId }: { kb: KnowledgeBase, onRemove: (id: string, name: string) => void, deletingId: string | null }) => {
   const isDeleting = deletingId === kb.id;
   
   return (
@@ -158,7 +158,7 @@ const KnowledgeBaseCard = ({ kb, onRemove, deletingId }: { kb: KnowledgeBase, on
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => onRemove(kb.id)}
+                  onClick={() => onRemove(kb.id, kb.name)}
                   className="h-8 w-8 rounded-full hover:bg-red-50 hover:text-red-500 transition-colors"
                   disabled={isDeleting}
                 >
@@ -318,7 +318,7 @@ export default function SourcesPage() {
     }
   };
 
-  const handleRemoveKnowledgeBase = async (knowledgeBaseId: string) => {
+  const handleRemoveKnowledgeBase = async (knowledgeBaseId: string, name: string) => {
     try {
       // Set the ID of the knowledge base being deleted
       setDeletingKnowledgeBaseId(knowledgeBaseId);
@@ -349,7 +349,7 @@ export default function SourcesPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ id: knowledgeBaseId }),
+        body: JSON.stringify({ id: knowledgeBaseId, agent_id: agentId, name: name}),
       });
 
       if (!response.ok) {
