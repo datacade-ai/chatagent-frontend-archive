@@ -210,7 +210,7 @@ class ConversationService {
             organization_id: organizationId,
             request_tokens: aiResponse.usage.request_tokens,
             response_tokens: aiResponse.usage.response_tokens,
-            cached_tokens: aiResponse.usage.details.cached_tokens,
+            cached_tokens: aiResponse.usage?.details?.cached_tokens || 0,
             no_of_requests: aiResponse.usage.requests,
         }
 
@@ -253,7 +253,7 @@ class ConversationService {
             organization_id: organization_id,
             request_tokens: aiResponse.usage.request_tokens,
             response_tokens: aiResponse.usage.response_tokens,
-            cached_tokens: aiResponse.usage.details.cached_tokens,
+            cached_tokens: aiResponse.usage?.details?.cached_tokens || 0,
             no_of_requests: aiResponse.usage.requests,
         }   
 
