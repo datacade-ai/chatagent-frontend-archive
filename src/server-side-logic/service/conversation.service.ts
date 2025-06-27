@@ -4,38 +4,80 @@ import { ConversationStatus, conversationManager, CreateConversation, Conversati
 import { conversationDetailManager, conversationDetailManagerAdmin } from "../models/conversation-detail.repository";
 import { fastApiRestApiService, Message, MessageType, ToolUsed} from "./fast-api.rest-api.service";
 import { supabaseChannels, SupabaseEvent } from "../models/supabase.channels";
-import {whatsappAccountManagerAdmin } from "../models/whatsapp_account.repository";
+import {WhatsappAccount, whatsappAccountManagerAdmin } from "../models/whatsapp_account.repository";
 import { WhatsAppService, SendMessageParams } from "./whatsapp-rest.service";
+import { WidgetService } from "./widget-rest.service";
 import { CreateCustomer, Customer, customerManager } from "../models/customer.repository";
 import { APISource } from "@/enum/api.channel.enum";
 import { subscriptionOrganizationManagerAdmin } from "../models/subscription_organization.repository";
 import { conversationDetailToolCallManagerAdmin } from "../models/conversation_detail_tool_call.repository";
 import { ConversationDetailToolCall } from "../models/conversation_detail_tool_call.repository";
+import { randomUUID } from "crypto";
+
+
 
 class ConversationService {
 
-    private mapMessageToMessagepayload(channel: ConversationChannel, type: MessageType, body?: string, mediaId?: string,phoneNumberId?:string) : Message {
+    private async mapMessageToMessagepayload(whatsappAccount: WhatsappAccount, channel: ConversationChannel, type: MessageType, body?: string, mediaId?: string, widgetMediaFile?: File, conversationId?: string, organizationId?: string) : Promise<Message> {
+        const { phone_number_id: phoneNumberId, access_token: accessToken, organization_id: whatsappOrganizationId } = whatsappAccount
+
+
         if (  type === MessageType.TEXT && body ) {
             return {
                 channel: channel,
                 messageType: type,
                 text: body,
-                metadata: {
+                metadata: channel === ConversationChannel.WHATSAPP ? {
                     phoneNumberId: phoneNumberId || ""
-                }
+                } : undefined
             }
         }
 
         else if ( channel === ConversationChannel.WHATSAPP && [ MessageType.IMAGE, MessageType.AUDIO ].includes(type) && mediaId && phoneNumberId ) {
+            const media = await WhatsAppService.uploadMedia({ mediaId, accessToken: accessToken, organizationId: whatsappOrganizationId, mediaType: type })
             return {
                 channel: channel,
                 messageType: type,
+                text: body || "",
                 metadata: {
                     mediaId,
                     phoneNumberId,
-                    ...(type === MessageType.IMAGE && { caption: body })
+                    fileUrl: media.data?.fullPath,
+                    media_path: media.data?.fullPath
                 }
             }
+        }
+
+        else if ( channel === ConversationChannel.WIDGET && [ MessageType.IMAGE, MessageType.AUDIO ].includes(type) && widgetMediaFile && organizationId ) {
+            
+            // Upload media with a unique identifier (not conversation ID)
+            const mediaUploadId = randomUUID();
+            
+            const media = await WidgetService.uploadMedia({ 
+                file: widgetMediaFile, 
+                organizationId: organizationId, 
+                conversationId: mediaUploadId, // Use unique ID for upload, not conversation ID
+                mediaType: type 
+            })
+            
+            // Ensure we have a valid fileUrl
+            if (!media.data?.path) {
+                console.error('No file path returned from WidgetService');
+                throw new Error("Failed to upload media file");
+            }
+            
+            const result = {
+                channel: channel,
+                messageType: type,
+                text: body || "",
+                metadata: {
+                    fileUrl: `/audio-image/${media.data.path}`,
+                    fileName: media.data.name,
+                    filePath: media.data.path,
+                    media_path: `/audio-image/${media.data.path}`
+                }
+            };
+            return result;
         }
 
         throw new Error("Invalid message type")
@@ -68,7 +110,6 @@ class ConversationService {
 
     private async sendWhatsappMessage( message: string, phone_number_id: string, customerPhone: string ) {
         const whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId(phone_number_id)  
-        console.log("whatsappAccount", whatsappAccount);
         if ( ! whatsappAccount ) throw new Error("Whatsapp account not found")
 
         const whatsappSendMessagePayload : SendMessageParams = {
@@ -122,14 +163,14 @@ class ConversationService {
         await conversationDetailToolCallManagerAdmin.createConversationDetailToolCalls(conversationDetailToolCalls)
     }
 
-    async summarizeConversation(threadId: string) {
-        const { summary } = await fastApiRestApiService.summarizeConversation(threadId)
+    async summarizeConversation(conversationId: string) {
+        const { summary } = await fastApiRestApiService.summarizeConversation(conversationId)
         return summary
     }
 
     async initiateConversation(agentId: string, organizationId: string, message: Message , customerId?: number ) {
         let conversationStatus = ConversationStatus.AI
-        const { channel } = message
+        const { channel, messageType, text, metadata } = message
 
         if ( ! channel ) throw new Error("Channel is required")
             
@@ -141,10 +182,7 @@ class ConversationService {
 
         if ( feature_consumption.conversations >= feature_capacity.conversations ) conversationStatus = ConversationStatus.HUMAN
 
-        const aiResponse = await fastApiRestApiService.forwardMessageToAI(agentId, message)
-
         const createConversation: CreateConversation = {
-            thread_id: aiResponse.thread_id,
             agent_id: agentId,
             status: conversationStatus,
             organization_id: organizationId,
@@ -154,11 +192,15 @@ class ConversationService {
 
         const conversation = await conversationManagerAdmin.createConversation(createConversation)
 
+        const aiResponse = await fastApiRestApiService.forwardMessageToAI(agentId, message, conversation.id)
+
         const createHumanConversationDetail: ConversationDetail = {
             conversation_id: conversation.id,
-            message: message.messageType === MessageType.TEXT ? message.text as string : message.metadata?.mediaId as string,
+            message: text,
             sender_type: SenderDetailType.USER,
             organization_id: organizationId,
+            message_type: messageType,
+            file_url: metadata?.fileUrl
         }
 
         const createAIChatbotConversationDetail: ConversationDetail = {
@@ -168,7 +210,7 @@ class ConversationService {
             organization_id: organizationId,
             request_tokens: aiResponse.usage.request_tokens,
             response_tokens: aiResponse.usage.response_tokens,
-            cached_tokens: aiResponse.usage.details.cached_tokens,
+            cached_tokens: aiResponse.usage?.details?.cached_tokens || 0,
             no_of_requests: aiResponse.usage.requests,
         }
 
@@ -177,7 +219,6 @@ class ConversationService {
 
         return {
             id: conversation.id,
-            thread_id: aiResponse.thread_id,
             status: conversation.status,
             message: aiResponse.message
         }
@@ -188,20 +229,22 @@ class ConversationService {
 
         if( ! conversation ) throw new Error("Conversation not found")
 
-        const { organization_id, status, agent_id, thread_id } = conversation
+        const { organization_id, status, agent_id } = conversation
 
         const createHumanConversationDetail: ConversationDetail = {
             conversation_id: conversationId,
-            message: message.messageType === MessageType.TEXT ? message.text as string : message.messageType,
+            message: message.text,
             sender_type: SenderDetailType.USER,
             organization_id: organization_id,
+            message_type: message.messageType,
+            file_url: message.metadata?.fileUrl
         }
 
         await this.saveAndBroadcast(createHumanConversationDetail)
 
         if ( status !== ConversationStatus.AI) return createHumanConversationDetail
 
-        const aiResponse = await fastApiRestApiService.forwardMessageToAI(agent_id, message, thread_id)
+        const aiResponse = await fastApiRestApiService.forwardMessageToAI(agent_id, message, conversationId)
 
         const createAIChatbotConversationDetail: ConversationDetail = {
             conversation_id: conversationId,    
@@ -210,7 +253,7 @@ class ConversationService {
             organization_id: organization_id,
             request_tokens: aiResponse.usage.request_tokens,
             response_tokens: aiResponse.usage.response_tokens,
-            cached_tokens: aiResponse.usage.details.cached_tokens,
+            cached_tokens: aiResponse.usage?.details?.cached_tokens || 0,
             no_of_requests: aiResponse.usage.requests,
         }   
 
@@ -257,11 +300,11 @@ class ConversationService {
 
         if( ! conversation ) throw new Error("Conversation not found")
 
-        const { status, channel, customer_id, thread_id } = conversation
+        const { status, channel, customer_id } = conversation
 
         if (status !== ConversationStatus.AI) throw new Error("Conversation is not an AI conversation")
         
-        const summary = await this.summarizeConversation(thread_id)
+        const summary = await this.summarizeConversation(conversationId)
         await Promise.all([
             manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary, handoff_by: handedoffBy, handoff_at: new Date()  }),
             this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, customer_id )
@@ -293,11 +336,11 @@ class ConversationService {
 
         if( ! conversation ) throw new Error("Conversation not found")
 
-        const { is_closed, channel, customer_id,thread_id } = conversation
+        const { is_closed, channel, customer_id } = conversation
 
         if ( is_closed === isClosed) throw new Error(`Conversation is already ${ isClosed ? "open" : "closed" }`)
        
-        const summary = await this.summarizeConversation(thread_id)
+        const summary = await this.summarizeConversation(conversationId)
         await Promise.all([
             manager.updateConversation(conversationId, { is_closed: isClosed, summary, closed_by: closedBy, closed_at: new Date() }),
             this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open"}`, channel, conversationId, customer_id )
@@ -311,8 +354,6 @@ class ConversationService {
     async closeOpenConversation() {
         const openConversations = await conversationManagerAdmin.getOpenConversations()
         const now = new Date()
-        
-        console.log("closing the open conversations", openConversations)
         
         for (const conversation of openConversations) {
             try {
@@ -346,7 +387,6 @@ class ConversationService {
         let newCustomer: Customer | null = null
         const whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( phoneNumberId )  
         const customer = await customerManager.getCustomerByPhoneNumberAndPhoneNumberId(customerPhone, phoneNumberId)
-
         if ( ! whatsappAccount ) throw new Error("Whatsapp account not found")
 
         if ( ! customer ) {
@@ -359,23 +399,20 @@ class ConversationService {
             newCustomer = await customerManager.createCustomer(createCustomer)
         }
 
-        const message = this.mapMessageToMessagepayload(ConversationChannel.WHATSAPP, messageType, body, mediaId, phoneNumberId)
+        const message = await this.mapMessageToMessagepayload(whatsappAccount, ConversationChannel.WHATSAPP, messageType, body, mediaId)
         const customerId = newCustomer ? newCustomer.id : customer.id
         const { agent_id, organization_id } = whatsappAccount
         const conversation = await conversationManagerAdmin.getConversationByCustomerId(customerId)
 
         if ( ! conversation ) {
-            console.log("No conversation found, initiating conversation")
-            const typingResponse = await WhatsAppService.markMessageReadWithTypingIndicator({
+            await WhatsAppService.markMessageReadWithTypingIndicator({
                 accessToken: whatsappAccount.access_token,
                 phoneNumberId: whatsappAccount.phone_number_id,
                 messageId: messageId,
                 typingIndicatorType: 'text'
             })
-            console.log("typingResponse", typingResponse);
 
             const response = await this.initiateConversation(agent_id, organization_id, message,customerId )
-            console.log("initiated conversation response", response);
             return this.sendWhatsappMessage(response.message, phoneNumberId,customerPhone)
         }
 
@@ -397,7 +434,96 @@ class ConversationService {
         return this.sendWhatsappMessage(response.message, phoneNumberId,customerPhone)
     }
 
-   
+    async handleWidgetMessage(agentId: string, organizationId: string, messageType: MessageType, body?: string, mediaFile?: File, conversationId?: string) {
+        try {
+            // Debug logging
+
+            // Create a mock WhatsApp account for the mapMessageToMessagepayload method
+            // This is needed because the method expects a WhatsApp account structure
+            const mockWhatsappAccount: WhatsappAccount = {
+                id: 0,
+                phone_number_id: "",
+                access_token: "",
+                organization_id: organizationId,
+                display_phone_number: "",
+                agent_id: "",
+                is_deleted: false,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            };
+
+            const message = await this.mapMessageToMessagepayload(
+                mockWhatsappAccount, 
+                ConversationChannel.WIDGET, 
+                messageType, 
+                body, 
+                undefined, // mediaId for WhatsApp
+                mediaFile, // widget media file
+                conversationId, 
+                organizationId
+            );
+
+            if (!conversationId) {
+                // Initiate new conversation
+                const response = await this.initiateConversation(agentId, organizationId, message);
+                return response;
+            } else {
+                // Send message to existing conversation
+                const response = await this.sendMessageToConversation(conversationId, message);
+                return response;
+            }
+        } catch (error) {
+            console.error('Error handling widget message:', error);
+            throw error;
+        }
+    }
+
+    async handleWidgetMessageWithBase64(agentId: string, organizationId: string, messageType: MessageType, body?: string, base64Data?: string, fileName?: string, conversationId?: string) {
+        try {
+            if (!base64Data) {
+                throw new Error("Base64 data is required for media messages");
+            }
+
+            // Upload media from base64 with a unique identifier
+            const mediaUploadId = randomUUID();
+            const media = await WidgetService.uploadMediaFromBase64({
+                base64Data,
+                organizationId,
+                conversationId: mediaUploadId, // Use unique ID for upload, not conversation ID
+                mediaType: messageType,
+                fileName
+            });
+
+            if (!media.success) {
+                throw new Error("Failed to upload media");
+            }
+
+            // Create message with uploaded media
+            const message: Message = {
+                channel: ConversationChannel.WIDGET,
+                messageType: messageType,
+                text: body || "",
+                metadata: {
+                    fileUrl: `/audio-image/${media.data?.path}`,
+                    fileName: media.data?.name,
+                    filePath: media.data?.path
+                }
+            };
+
+            if (!conversationId) {
+                // Initiate new conversation
+                const response = await this.initiateConversation(agentId, organizationId, message);
+                return response;
+            } else {
+                // Send message to existing conversation
+                const response = await this.sendMessageToConversation(conversationId, message);
+                return response;
+            }
+        } catch (error) {
+            console.error('Error handling widget message with base64:', error);
+            throw error;
+        }
+    }
 
     async sendNotificationToConversation(conversationId: string, message: string) {
         const conversation = await conversationManagerAdmin.getConversationById(conversationId)
