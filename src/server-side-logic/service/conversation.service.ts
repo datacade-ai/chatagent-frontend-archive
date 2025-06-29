@@ -44,7 +44,7 @@ class ConversationService {
                     phoneNumberId,
                     fileUrl: media.data?.fullPath,
                     media_path: media.data?.fullPath,
-                    mimeType
+                    mime_type: mimeType
                 }
             }
         }
