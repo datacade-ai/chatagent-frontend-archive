@@ -399,6 +399,7 @@ class ConversationService {
     }
     
     async handleWhatsappMessage( phoneNumberId: string, customerPhone: string ) {  
+        console.log("handleWhatsappMessage->",phoneNumberId, customerPhone)
         let newCustomer: Customer | null = null
         const whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( phoneNumberId )  
         const customer = await customerManager.getCustomerByPhoneNumberAndPhoneNumberId(customerPhone, phoneNumberId)
