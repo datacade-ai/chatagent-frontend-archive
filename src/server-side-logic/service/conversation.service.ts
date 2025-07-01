@@ -80,7 +80,8 @@ class ConversationService {
                     fileUrl: `/audio-image/${media.data.path}`,
                     fileName: media.data.name,
                     filePath: media.data.path,
-                    media_path: `/audio-image/${media.data.path}`
+                    media_path: `/audio-image/${media.data.path}`,
+                    mime_type: mimeType
                 }
             };
             return result;
@@ -273,7 +274,6 @@ class ConversationService {
         }   
 
         await this.saveAndBroadcast(createAIChatbotConversationDetail, aiResponse.tools_used)
-
         return createAIChatbotConversationDetail
     }
         
@@ -417,7 +417,7 @@ class ConversationService {
         const redis = await getRedisClient();
         const redisData = await redis.get(`whatsapp:${phoneNumberId}:${customerPhone}`) 
         const messages = JSON.parse(redisData as string) as WhatsappWebhookMessage[]
-        const messagePromises = messages.map((message: WhatsappWebhookMessage) => this.mapMessageToMessagepayload(whatsappAccount, ConversationChannel.WHATSAPP, message.messageType, message.text, message.mediaId ))
+        const messagePromises = messages.map((message: WhatsappWebhookMessage) => this.mapMessageToMessagepayload(whatsappAccount, ConversationChannel.WHATSAPP, message.messageType, message.text, message.mediaId, message.mimeType as string ))
         const parsedMessages = await Promise.all(messagePromises)
 
         const customerId = newCustomer ? newCustomer.id : customer.id

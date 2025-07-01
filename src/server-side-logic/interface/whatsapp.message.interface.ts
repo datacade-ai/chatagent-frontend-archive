@@ -7,4 +7,5 @@ export interface WhatsappWebhookMessage {
   messageId: string;
   mediaId: string | null;
   messageType: MessageType;
+  mimeType: string | null;
 }
