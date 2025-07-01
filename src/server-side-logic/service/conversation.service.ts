@@ -26,7 +26,7 @@ class ConversationService {
         await redis.set(`whatsapp:${phoneNumberId}:${customerPhone}`, JSON.stringify(filteredMessages))
     }
 
-    private async mapMessageToMessagepayload(whatsappAccount: WhatsappAccount, channel: ConversationChannel, type: MessageType, body?: string | null, mediaId?: string | null, widgetMediaFile?: File, conversationId?: string, organizationId?: string) : Promise<Message> {
+    private async mapMessageToMessagepayload(whatsappAccount: WhatsappAccount, channel: ConversationChannel, type: MessageType, body?: string | null, mediaId?: string | null, mimeType?: string, widgetMediaFile?: File, conversationId?: string, organizationId?: string) : Promise<Message> {
         const { phone_number_id: phoneNumberId, access_token: accessToken, organization_id: whatsappOrganizationId } = whatsappAccount
 
 
@@ -477,6 +477,7 @@ class ConversationService {
                 ConversationChannel.WIDGET, 
                 messageType, 
                 body, 
+                undefined,
                 undefined,
                 mediaFile, 
                 conversationId, 
