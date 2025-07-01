@@ -235,7 +235,6 @@ class ConversationService {
     }
 
     async sendMessageToConversation(conversationId: string, messages: Message[] ) {
-        console.log("messages->",messages)
         let createHumanConversationDetails: Array<ConversationDetail> = []
         const conversation = await conversationManagerAdmin.getConversationById(conversationId)
 
@@ -411,7 +410,6 @@ class ConversationService {
                 whatsapp_phone_number: customerPhone,
                 whatsapp_phone_number_id: phoneNumberId
             }
-            console.log("creating customer")
             newCustomer = await customerManager.createCustomer(createCustomer)
         }
 
@@ -423,7 +421,6 @@ class ConversationService {
 
         const customerId = newCustomer ? newCustomer.id : customer.id
         const { agent_id, organization_id } = whatsappAccount
-        console.log("customerId", customerId)
         const conversation = await conversationManagerAdmin.getConversationByCustomerId(customerId)
 
         if ( ! conversation ) {
