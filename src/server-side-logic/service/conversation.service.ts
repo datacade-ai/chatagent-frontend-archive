@@ -18,7 +18,7 @@ import { randomUUID } from "crypto";
 
 class ConversationService {
 
-    private async mapMessageToMessagepayload(whatsappAccount: WhatsappAccount, channel: ConversationChannel, type: MessageType, body?: string, mediaId?: string, widgetMediaFile?: File, conversationId?: string, organizationId?: string) : Promise<Message> {
+    private async mapMessageToMessagepayload(whatsappAccount: WhatsappAccount, channel: ConversationChannel, type: MessageType, body?: string, mediaId?: string, mimeType?: string, widgetMediaFile?: File, conversationId?: string, organizationId?: string) : Promise<Message> {
         const { phone_number_id: phoneNumberId, access_token: accessToken, organization_id: whatsappOrganizationId } = whatsappAccount
 
 
@@ -43,7 +43,8 @@ class ConversationService {
                     mediaId,
                     phoneNumberId,
                     fileUrl: media.data?.fullPath,
-                    media_path: media.data?.fullPath
+                    media_path: media.data?.fullPath,
+                    mime_type: mimeType
                 }
             }
         }
@@ -182,6 +183,7 @@ class ConversationService {
 
         if ( feature_consumption.conversations >= feature_capacity.conversations ) conversationStatus = ConversationStatus.HUMAN
 
+        // Create conversation first
         const createConversation: CreateConversation = {
             agent_id: agentId,
             status: conversationStatus,
@@ -192,6 +194,7 @@ class ConversationService {
 
         const conversation = await conversationManagerAdmin.createConversation(createConversation)
 
+        // Now pass conversationId to AI service
         const aiResponse = await fastApiRestApiService.forwardMessageToAI(agentId, message, conversation.id)
 
         const createHumanConversationDetail: ConversationDetail = {
@@ -383,7 +386,7 @@ class ConversationService {
         }
     }
     
-    async handleWhatsappMessage( phoneNumberId: string, customerPhone: string, messageId: string, messageType: MessageType, body?:string, mediaId?:string ) {  
+    async handleWhatsappMessage( phoneNumberId: string, customerPhone: string, messageId: string, messageType: MessageType, body?:string, mediaId?:string, mimeType?:string ) {  
         let newCustomer: Customer | null = null
         const whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( phoneNumberId )  
         const customer = await customerManager.getCustomerByPhoneNumberAndPhoneNumberId(customerPhone, phoneNumberId)
@@ -395,13 +398,14 @@ class ConversationService {
                 whatsapp_phone_number: customerPhone,
                 whatsapp_phone_number_id: phoneNumberId
             }
-
+            console.log("creating customer")
             newCustomer = await customerManager.createCustomer(createCustomer)
         }
 
-        const message = await this.mapMessageToMessagepayload(whatsappAccount, ConversationChannel.WHATSAPP, messageType, body, mediaId)
+        const message = await this.mapMessageToMessagepayload(whatsappAccount, ConversationChannel.WHATSAPP, messageType, body, mediaId, mimeType)
         const customerId = newCustomer ? newCustomer.id : customer.id
         const { agent_id, organization_id } = whatsappAccount
+        console.log("customerId", customerId)
         const conversation = await conversationManagerAdmin.getConversationByCustomerId(customerId)
 
         if ( ! conversation ) {
@@ -458,6 +462,7 @@ class ConversationService {
                 messageType, 
                 body, 
                 undefined, // mediaId for WhatsApp
+                undefined, // mimeType for WhatsApp
                 mediaFile, // widget media file
                 conversationId, 
                 organizationId
