@@ -476,7 +476,7 @@ class ConversationService {
                 messageType, 
                 body, 
                 undefined,
-                undefined,
+                mediaFile?.type,
                 mediaFile, 
                 conversationId, 
                 organizationId
