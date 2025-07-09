@@ -2,6 +2,7 @@ import { ConversationChannel } from "../../models/conversation.repository";
 import { BaseConversation } from "./base.conversation";
 import { WhatsappConversation } from "./whatsapp-conversation";
 import { WidgetConversation } from "./widget.conversation";
+import { InstagramConversation } from "./instagram-conversation";
 
 export class ConversationChannelFactory {
   static create(channel: ConversationChannel, necsessaryData?: unknown): BaseConversation {
@@ -20,6 +21,17 @@ export class ConversationChannelFactory {
 
       case ConversationChannel.WIDGET || ConversationChannel.PLAYGROUND:
         return new WidgetConversation(channel);
+
+      case ConversationChannel.INSTAGRAM:
+
+        if(necsessaryData) {
+          const { instagramAccountId, senderId } = necsessaryData as { instagramAccountId: string, senderId: string };
+          if ( ! instagramAccountId || ! senderId ) {
+            throw new Error("Instagram account and sender ID are required");
+          }
+        }
+
+        return new InstagramConversation(necsessaryData as { instagramAccountId: string, senderId: string });
 
       default:
         throw new Error(`Unsupported channel ${channel}`);

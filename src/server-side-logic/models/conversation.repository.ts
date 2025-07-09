@@ -11,7 +11,8 @@ export enum ConversationStatus {
 export enum ConversationChannel {
   WIDGET = "widget",
   WHATSAPP = "whatsapp",
-  PLAYGROUND = "playground"
+  PLAYGROUND = "playground",
+  INSTAGRAM = "instagram"
 }
 
 export enum ConversationCloser {
@@ -80,7 +81,12 @@ export class ConversationManager extends BaseManager<Conversation> {
   }
 
   async getConversationWithCustomerDetails(conversationId: string) {
-    return this.findOne({ id: conversationId }, ["id", "customer_id",  "customer!customer_id(id, whatsapp_phone_number, whatsapp_phone_number_id)"])
+    try {
+      return this.findOne( { id: conversationId }, ["id", "customer_id", "customer!customer_id(id, whatsapp_phone_number, whatsapp_phone_number_id, instagram_account_id)"])
+    } catch (error) {
+      console.error("Error getting conversation with customer details", error)
+      throw error
+    }
   }
 
   async getConversationByCustomerId(customerId: number) {

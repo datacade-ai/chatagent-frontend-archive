@@ -3,14 +3,16 @@ import { ConversationDetail } from "../models/conversation-detail.repository";
 import { ConversationStatus, conversationManager, CreateConversation, ConversationChannel,conversationManagerAdmin, ConversationManager, ConversationCloser, ConversationHandoverBy } from "../models/conversation.repository";
 import { fastApiRestApiService} from "./fast-api.rest-api.service";
 import { whatsappAccountManagerAdmin } from "../models/whatsapp_account.repository";
-import { CreateCustomer, Customer, customerManager } from "../models/customer.repository";
+import { CreateInstagramCustomer, CreateWhatsappCustomer, Customer, customerManager } from "../models/customer.repository";
 import { APISource } from "@/enum/api.channel.enum";
 import { subscriptionOrganizationManagerAdmin } from "../models/subscription_organization.repository";
 import { BaseConversation } from "./conversation-factory/base.conversation";
 import { ConversationChannelFactory } from "./conversation-factory/factory";
 import { WidgetMessage } from "../interface/widget.message.interface";
+import { instagramAccountManagerAdmin } from "../models/instagram-account.repository";
 
 class ConversationService {
+
     private async sendNotificationToChannel(message: string, channel:ConversationChannel, conversationId: string) {
         const conversationAdapter = ConversationChannelFactory.create(channel)
         conversationAdapter.sendNotificationToChannel(message, conversationId)
@@ -89,7 +91,7 @@ class ConversationService {
 
         const { agent_id, organization_id } = whatsappAccount
         if ( ! customer ) {
-            const createCustomer: CreateCustomer = {
+            const createCustomer: CreateWhatsappCustomer = {
                 whatsapp_phone_number: customerPhone,
                 whatsapp_phone_number_id: phoneNumberId
             }
@@ -106,6 +108,35 @@ class ConversationService {
         }
 
         await this.sendMessageToConversation(conversation.id, whatsappConversationAdapter)
+    }
+
+    async handleInstagramMessage( instagramAccountId: string, senderId: string ) {  
+        let newCustomer: Customer | null = null
+        const instagramAccount = await instagramAccountManagerAdmin.getInstagramAccountByAccountId( instagramAccountId )  
+        const customer = await customerManager.getCustomerByInstagramAccountId(senderId)
+
+        if ( ! instagramAccount ) throw new Error("Instagram account not found")
+
+        const { agent_id, organization_id } = instagramAccount
+
+        if ( ! customer ) {
+            const createCustomer: CreateInstagramCustomer = {
+                instagram_account_id: senderId
+            }
+
+            newCustomer = await customerManager.createCustomer(createCustomer)
+        }
+
+        const customerId = newCustomer ? newCustomer.id : customer.id
+        const conversation = await conversationManagerAdmin.getConversationByCustomerId(customerId)
+        const instagramConversationAdapter = ConversationChannelFactory.create(ConversationChannel.INSTAGRAM, { instagramAccountId, senderId })
+        await instagramConversationAdapter.mapIncomingPayload()
+
+        if ( ! conversation ) {
+            await this.initiateConversation(agent_id, organization_id, instagramConversationAdapter,customerId )
+        }
+        
+        await this.sendMessageToConversation(conversation.id, instagramConversationAdapter)
     }
         
     async sendHumanMessageToConversation(conversationId: string, message: string) {

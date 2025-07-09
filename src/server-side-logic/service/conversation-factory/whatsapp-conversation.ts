@@ -37,16 +37,7 @@ export class WhatsappConversation extends BaseConversation {
         await redis.set(`whatsapp:${phoneNumberId}:${customerPhone}`, JSON.stringify(filteredMessages))
     }
 
-    private async getWhatsappDataFromCustomerId(customerId: number) {
-        const customer = await customerManager.findOne({ id: customerId })
 
-        if ( ! customer ) throw new Error("Customer not found")
-
-        const { whatsapp_phone_number: whatsappPhoneNumber, whatsapp_phone_number_id: whatsappPhoneNumberId } = customer
-
-        return { whatsappPhoneNumber, whatsappPhoneNumberId }
-    }
-  
     async mapIncomingPayload(): Promise<void> {
         const account = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( this.phoneNumberId );
 
@@ -145,4 +136,4 @@ export class WhatsappConversation extends BaseConversation {
             phoneNumberId: this.whatsappAccount.phone_number_id,
         })
     }
-  }
+}
