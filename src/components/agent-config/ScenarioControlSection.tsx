@@ -23,10 +23,11 @@ interface Scenario {
 interface ScenarioHandlingSectionProps {
   onModify: () => void;
   onScenariosChange: (scenarios: Scenario[]) => void;
+  initialScenarios?: Scenario[];
 }
 
-export function ScenarioHandlingSection({ onModify, onScenariosChange }: ScenarioHandlingSectionProps) {
-  const [scenarios, setScenarios] = useState<Scenario[]>([
+export function ScenarioHandlingSection({ onModify, onScenariosChange, initialScenarios }: ScenarioHandlingSectionProps) {
+  const [scenarios, setScenarios] = useState<Scenario[]>(initialScenarios || [
     {
       id: '1',
       name: 'Order Status Question',
@@ -62,6 +63,7 @@ export function ScenarioHandlingSection({ onModify, onScenariosChange }: Scenari
     steps: [],
     currentStep: { action: '', instruction: '' }
   });
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
 
   const actionOptions = [
     { value: 'ask-details', label: 'Ask for More Details', needsInstruction: true },
@@ -75,8 +77,29 @@ export function ScenarioHandlingSection({ onModify, onScenariosChange }: Scenari
   const needsInstruction = selectedAction?.needsInstruction ?? true;
 
   useEffect(() => {
-    onScenariosChange(scenarios);
-  }, [scenarios, onScenariosChange]);
+    // Skip calling onScenariosChange during initial load to prevent infinite loops
+    if (!isInitialLoad) {
+      onScenariosChange(scenarios);
+    }
+  }, [scenarios, isInitialLoad]);
+
+  // Update component state when initialScenarios prop changes (e.g., when data is loaded from database)
+  useEffect(() => {
+    if (initialScenarios !== undefined) {
+      setScenarios(initialScenarios);
+      // Set isInitialLoad to false after initial data is loaded
+      setIsInitialLoad(false);
+    }
+  }, [initialScenarios]);
+  
+  // Set isInitialLoad to false after component mounts (for cases where there's no initialScenarios)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsInitialLoad(false);
+    }, 100); // Small delay to ensure initial render is complete
+    
+    return () => clearTimeout(timer);
+  }, []);
 
   const addStep = () => {
     if (newScenario.currentStep?.action && (needsInstruction ? newScenario.currentStep?.instruction : true)) {

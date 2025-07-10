@@ -15,25 +15,40 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/compon
 interface PersonalitySectionProps {
   onModify: () => void;
   onDataChange: (data: any) => void;
+  initialData?: {
+    botIdentity?: string;
+    toneStyle?: string;
+    understandsLanguages?: string[];
+    respondsLanguages?: string[];
+    emojiUsage?: string;
+    responseLength?: string;
+    customTonePrompt?: string;
+    customEmojiPrompt?: string;
+    customLengthPrompt?: string;
+    customFallbackPrompt?: string;
+    fallbackMessage?: string;
+    fallbackBehavior?: string;
+  };
 }
 
-export function PersonalitySection({ onModify, onDataChange }: PersonalitySectionProps) {
-  const [botIdentity, setBotIdentity] = useState(`You are Alex, a professional customer support assistant working for TechCorp Solutions. You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
-  const [toneStyle, setToneStyle] = useState('professional');
-  const [understandsLanguages, setUnderstandsLanguages] = useState(['english']);
-  const [respondsLanguages, setRespondsLanguages] = useState(['english']);
-  const [emojiUsage, setEmojiUsage] = useState('avoid');
-  const [responseLength, setResponseLength] = useState('medium');
+export function PersonalitySection({ onModify, onDataChange, initialData }: PersonalitySectionProps) {
+  const [botIdentity, setBotIdentity] = useState(initialData?.botIdentity || `You are Alex, a professional customer support assistant working for TechCorp Solutions. You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
+  const [toneStyle, setToneStyle] = useState(initialData?.toneStyle || 'professional');
+  const [understandsLanguages, setUnderstandsLanguages] = useState(initialData?.understandsLanguages || ['english']);
+  const [respondsLanguages, setRespondsLanguages] = useState(initialData?.respondsLanguages || ['english']);
+  const [emojiUsage, setEmojiUsage] = useState(initialData?.emojiUsage || 'avoid');
+  const [responseLength, setResponseLength] = useState(initialData?.responseLength || 'medium');
 
   // Fallback behavior states
   const [fallbackMessage, setFallbackMessage] = useState("I'm not sure about that specific question. Let me connect you with one of our team members who can better assist you.");
   const [fallbackBehavior, setFallbackBehavior] = useState('escalate');
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
 
   // Custom prompt states
-  const [customTonePrompt, setCustomTonePrompt] = useState('');
-  const [customEmojiPrompt, setCustomEmojiPrompt] = useState('');
-  const [customLengthPrompt, setCustomLengthPrompt] = useState('');
-  const [customFallbackPrompt, setCustomFallbackPrompt] = useState('');
+  const [customTonePrompt, setCustomTonePrompt] = useState(initialData?.customTonePrompt || '');
+  const [customEmojiPrompt, setCustomEmojiPrompt] = useState(initialData?.customEmojiPrompt || '');
+  const [customLengthPrompt, setCustomLengthPrompt] = useState(initialData?.customLengthPrompt || '');
+  const [customFallbackPrompt, setCustomFallbackPrompt] = useState(initialData?.customFallbackPrompt || '');
   const [showCustomTone, setShowCustomTone] = useState(false);
   const [showCustomEmoji, setShowCustomEmoji] = useState(false);
   const [showCustomLength, setShowCustomLength] = useState(false);
@@ -122,19 +137,54 @@ export function PersonalitySection({ onModify, onDataChange }: PersonalitySectio
   };
 
   useEffect(() => {
-    onDataChange({
-      botIdentity,
-      toneStyle,
-      understandsLanguages,
-      respondsLanguages,
-      emojiUsage,
-      responseLength,
-      customTonePrompt,
-      customEmojiPrompt,
-      customLengthPrompt,
-      customFallbackPrompt
-    });
-  }, [botIdentity, toneStyle, understandsLanguages, respondsLanguages, emojiUsage, responseLength, customTonePrompt, customEmojiPrompt, customLengthPrompt, customFallbackPrompt, onDataChange]);
+    // Skip calling onDataChange during initial load to prevent infinite loops
+    if (!isInitialLoad) {
+      onDataChange({
+        botIdentity,
+        toneStyle,
+        understandsLanguages,
+        respondsLanguages,
+        emojiUsage,
+        responseLength,
+        customTonePrompt,
+        customEmojiPrompt,
+        customLengthPrompt,
+        customFallbackPrompt,
+        fallbackMessage,
+        fallbackBehavior
+      });
+    }
+  }, [botIdentity, toneStyle, understandsLanguages, respondsLanguages, emojiUsage, responseLength, customTonePrompt, customEmojiPrompt, customLengthPrompt, customFallbackPrompt, fallbackMessage, fallbackBehavior, isInitialLoad]);
+
+  // Update component state when initialData prop changes (e.g., when data is loaded from database)
+  useEffect(() => {
+    if (initialData) {
+      if (initialData.botIdentity !== undefined) setBotIdentity(initialData.botIdentity);
+      if (initialData.toneStyle !== undefined) setToneStyle(initialData.toneStyle);
+      if (initialData.understandsLanguages !== undefined) setUnderstandsLanguages(initialData.understandsLanguages);
+      if (initialData.respondsLanguages !== undefined) setRespondsLanguages(initialData.respondsLanguages);
+      if (initialData.emojiUsage !== undefined) setEmojiUsage(initialData.emojiUsage);
+      if (initialData.responseLength !== undefined) setResponseLength(initialData.responseLength);
+      if (initialData.customTonePrompt !== undefined) setCustomTonePrompt(initialData.customTonePrompt);
+      if (initialData.customEmojiPrompt !== undefined) setCustomEmojiPrompt(initialData.customEmojiPrompt);
+      if (initialData.customLengthPrompt !== undefined) setCustomLengthPrompt(initialData.customLengthPrompt);
+      if (initialData.customFallbackPrompt !== undefined) setCustomFallbackPrompt(initialData.customFallbackPrompt);
+      if (initialData.fallbackMessage !== undefined) setFallbackMessage(initialData.fallbackMessage);
+      if (initialData.fallbackBehavior !== undefined) setFallbackBehavior(initialData.fallbackBehavior);
+      
+      // Set isInitialLoad to false after initial data is loaded
+      setIsInitialLoad(false);
+    }
+  }, [initialData]);
+  
+  // Set isInitialLoad to false after component mounts (for cases where there's no initialData)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsInitialLoad(false);
+    }, 100); // Small delay to ensure initial render is complete
+    
+    return () => clearTimeout(timer);
+  }, []);
 
   // Generate dynamic preview message based on all settings
   const generatePreviewMessage = () => {
