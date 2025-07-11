@@ -204,9 +204,9 @@ const KnowledgeBaseCard = ({ kb, onRemove, deletingId }: { kb: KnowledgeBase, on
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <h3 className="font-medium text-base truncate max-w-[180px]">
+              <h3 className="font-medium text-base truncate max-w-[180px]">
                       {formatWebsiteName(kb.name)}
-                    </h3>
+              </h3>
                   </TooltipTrigger>
                   <TooltipContent>
                     <p className="max-w-xs break-words">{formatWebsiteName(kb.name)}</p>
