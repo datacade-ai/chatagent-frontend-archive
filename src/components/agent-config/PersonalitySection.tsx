@@ -50,7 +50,9 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
 
   // Response guidelines state
   const [responseGuidelines, setResponseGuidelines] = useState(currentData?.responseGuidelines || []);
-
+  const [complexIssues, setComplexIssues] = useState(currentData?.complexIssues || []);
+  const [resolutionSteps, setResolutionSteps] = useState(currentData?.resolutionSteps || []);
+  
   const availableLanguages = [
     { value: 'english', label: 'English' },
     { value: 'spanish', label: 'Spanish' },
@@ -79,6 +81,16 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
 
   const handleResponseGuidelinesChange = (data: string[]) => {
     setResponseGuidelines(data);
+    onModify();
+  };
+
+  const handleComplexIssuesChange = (data: string[]) => {
+    setComplexIssues(data);
+    onModify();
+  };
+
+  const handleResolutionStepsChange = (data: string[]) => {
+    setResolutionSteps(data);
     onModify();
   };
 
@@ -231,7 +243,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   return (
     <div className="space-y-6">
       <div className="text-center">
-        <h2 className="text-2xl font-semibold text-gray-900 mb-2">Personality & Response Style</h2>
+        <h2 className="text-lg font-semibold text-gray-900 mb-2">Personality & Response Style</h2>
         <p className="text-gray-600 max-w-2xl mx-auto">
           Set up your AI assistant's identity and how it communicates with customers
         </p>
@@ -727,8 +739,8 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
       <Card className="border-sm hover:border-gray-200 transition-colors col-span-full">
           <CardContent className="p-0 m-0">
             <ComplexIssues
-              data={responseGuidelines}
-              onChange={handleResponseGuidelinesChange}
+              data={complexIssues}
+              onChange={handleComplexIssuesChange}
             />
             </CardContent>
       </Card>
@@ -737,8 +749,8 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
       <Card className="border-sm hover:border-red-200 transition-colors col-span-full">
           <CardContent className="p-0 m-0">
             <ResolutionSection
-              data={responseGuidelines}
-              onChange={handleResponseGuidelinesChange}
+              data={resolutionSteps}
+              onChange={handleResolutionStepsChange}
             />
             </CardContent>
       </Card>
