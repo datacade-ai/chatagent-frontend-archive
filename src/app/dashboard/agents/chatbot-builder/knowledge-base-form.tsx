@@ -1588,11 +1588,48 @@ export default function KnowledgeBaseForm({
                 <div className="px-6 py-4 min-h-40 flex flex-col justify-between">
 
                   {currentKnowledgeBases && currentKnowledgeBases.length > 0 ? (
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <FileText className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm">{currentKnowledgeBases.length} Knowledge Base{currentKnowledgeBases.length !== 1 ? 's' : ''}</span>
-                      </div>
+                    <div className="space-y-3">
+                      {(() => {
+                        // Categorize knowledge bases by type
+                        const websites = currentKnowledgeBases.filter((kb: any) => 
+                          (kb.name.includes('http_') || kb.name.includes('https_')) && kb.name.includes('.html')
+                        );
+                        const textFiles = currentKnowledgeBases.filter((kb: any) => 
+                          kb.name.includes('/') && kb.name.includes(':') && kb.name.toLowerCase().includes('.txt')
+                        );
+                        const otherFiles = currentKnowledgeBases.filter((kb: any) => 
+                          kb.name.includes('/') && kb.name.includes(':') && !kb.name.toLowerCase().includes('.txt')
+                        );
+
+                        return (
+                          <>
+                            {websites.length > 0 && (
+                              <div className="flex items-center gap-2">
+                                <Globe className="h-4 w-4 text-blue-500" />
+                                <span className="text-sm">{websites.length} Website{websites.length !== 1 ? 's' : ''}</span>
+                              </div>
+                            )}
+                            {otherFiles.length > 0 && (
+                              <div className="flex items-center gap-2">
+                                <FileText className="h-4 w-4 text-green-500" />
+                                <span className="text-sm">{otherFiles.length} File{otherFiles.length !== 1 ? 's' : ''}</span>
+                              </div>
+                            )}
+                            {textFiles.length > 0 && (
+                              <div className="flex items-center gap-2">
+                                <AlignLeft className="h-4 w-4 text-orange-500" />
+                                <span className="text-sm">{textFiles.length} Text File{textFiles.length !== 1 ? 's' : ''}</span>
+                              </div>
+                            )}
+                            <div className="border-t pt-2 mt-3">
+                              <div className="flex items-center gap-2">
+                                <FileText className="h-4 w-4 text-muted-foreground" />
+                                <span className="text-sm font-medium">Total: {currentKnowledgeBases.length} Knowledge Base{currentKnowledgeBases.length !== 1 ? 's' : ''}</span>
+                              </div>
+                            </div>
+                          </>
+                        );
+                      })()}
                     </div>
                   ) : (
                     <div className="text-center py-6">
