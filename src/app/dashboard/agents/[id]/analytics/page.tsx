@@ -6,89 +6,23 @@ import { HumanMetricsTab } from "@/components/analyticsV2/HumanMetricsTab";
 import { OverviewTab } from "@/components/analyticsV2/OverviewTab";
 import { DashboardHeader } from "@/components/analyticsV2/DashboardHeader";
 import { Bot, Users, TrendingUp, MessageSquare } from "lucide-react";
-import { useEffect, useState } from "react";
-import { AnalyticsRepository } from "@/client-side-logic/models/analytics.repository";
-import { useParams } from "next/navigation";
-import DateRangePicker, { DateRangeValue } from "@/components/ui/date-range-picker";
+import { useState } from "react";
+import { useAnalytics } from "@/hooks/use-analytics";
+import { DateRangeValue } from "@/components/ui/date-range-picker";
 import { addDays } from "date-fns";
 
-// Utility function to convert seconds to human-readable format
-const formatTimeToHumanReadable = (seconds: number): string => {
-  if (seconds < 60) {
-    return `${seconds.toFixed(2)}s`;
-  } else if (seconds < 3600) {
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = (seconds % 60).toFixed(2);
-    return `${minutes}m ${remainingSeconds}s`;
-  } else {
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    return `${hours}h ${minutes}m`;
-  }
-};
-
 const Index = () => {
-
-  const [conversationCount, setConversationCount] = useState(0);
-  const [aiResolutionRate, setAiResolutionRate] = useState(0);
-  const [humanHandoffs, setHumanHandoffs] = useState(0);
-  const [avgResponseTime, setAvgResponseTime] = useState('0s');
   const [dateRange, setDateRange] = useState<DateRangeValue>({
     startDate: addDays(new Date(), -30),
     endDate: new Date(),
     key: "selection",
   });
 
-  const getConversationCount = async () => {
-    const agentId = window.location.pathname.split("/")[3];
-    const analyticsRepository = new AnalyticsRepository();
-    
-    // Use the selected date range from the date picker
-    const fromDate = dateRange.startDate.toISOString();
-    const toDate = dateRange.endDate.toISOString();
-    
-    const agentSummary = await analyticsRepository.getAgentSummary(agentId as string, fromDate, toDate);
-    const conversationSummary = await analyticsRepository.getConversationSummary(agentId as string, fromDate, toDate);
-    if (agentSummary) {
-      setConversationCount(agentSummary?.conversation_count_total ?? 0);
-      setAiResolutionRate(agentSummary?.ai_resolved ?? 0);
-      setHumanHandoffs(agentSummary?.conversation_human_handoff ?? 0);
-    }
-
-    const conversationSummaryArr = Array.isArray(conversationSummary)
-      ? conversationSummary
-      : (conversationSummary?.data ?? []);
-
-
-    let totalSeconds = 0;
-    let count = 0;
-    conversationSummaryArr.forEach((c: any) => {
-      console.log('avg_response_time_blended:', c.avg_response_time_blended);
-      if (c.avg_response_time_blended) {
-        const parts = c.avg_response_time_blended.split(':');
-        if (parts.length === 3) {
-          const hours = parseInt(parts[0], 10);
-          const minutes = parseInt(parts[1], 10);
-          const secondsWithMicro = parseFloat(parts[2]);
-          const responseTimeSeconds = hours * 3600 + minutes * 60 + secondsWithMicro;
-          console.log('Parsed seconds:', responseTimeSeconds);
-          totalSeconds += responseTimeSeconds;
-          count++;
-        }
-      }
-    });
-    console.log('Total response time seconds:', totalSeconds, 'Count:', count);
-    const avgSeconds = count > 0 ? totalSeconds / count : 0;
-    console.log('Average response time seconds:', avgSeconds);
-
-    setAvgResponseTime(
-      formatTimeToHumanReadable(avgSeconds) || '0s'
-    );
-  }
-
-  useEffect(() => {
-    getConversationCount();
-  }, [dateRange]); // Re-fetch data when date range changes
+  // Get agent ID from URL
+  const agentId = typeof window !== 'undefined' ? window.location.pathname.split("/")[3] : '';
+  
+  // Use the centralized analytics hook
+  const analytics = useAnalytics(agentId, dateRange);
 
   const handleDateRangeChange = (range: DateRangeValue) => {
     setDateRange(range);
@@ -118,43 +52,40 @@ const Index = () => {
               <MessageSquare className="h-4 w-4 text-blue-600" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-slate-900">{conversationCount}</div>
+              <div className="text-2xl font-bold text-slate-900">{analytics.totalConversations}</div>
               <p className="text-xs text-green-600 font-medium">↑ 12.3% from last month</p>
             </CardContent>
           </Card>
           
-          {/* <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"> */}
           <Card className="bg-white border shadow-none hover:shadow-md transition-all duration-300 hover:scale-105">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-slate-600">AI Resolution Rate</CardTitle>
               <Bot className="h-4 w-4 text-emerald-600" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-slate-900">{aiResolutionRate}%</div>
+              <div className="text-2xl font-bold text-slate-900">{analytics.aiResolutionRate}%</div>
               <p className="text-xs text-green-600 font-medium">↑ 5.2% from last month</p>
             </CardContent>
           </Card>
           
-          {/* <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"> */}
           <Card className="bg-white border shadow-none hover:shadow-md transition-all duration-300 hover:scale-105">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-slate-600">Avg Response Time</CardTitle>
               <TrendingUp className="h-4 w-4 text-purple-600" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-slate-900">{avgResponseTime}</div>
+              <div className="text-2xl font-bold text-slate-900">{analytics.avgResponseTime}</div>
               <p className="text-xs text-green-600 font-medium">↓ 0.3s from last month</p>
             </CardContent>
           </Card>
           
-          {/* <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"> */}
           <Card className="bg-white border shadow-none hover:shadow-md transition-all duration-300 hover:scale-105">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-slate-600">Human Handoffs</CardTitle>
               <Users className="h-4 w-4 text-orange-600" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-slate-900">{humanHandoffs}</div>
+              <div className="text-2xl font-bold text-slate-900">{analytics.humanHandoff}</div>
               <p className="text-xs text-orange-600 font-medium">↓ 8.1% from last month</p>
             </CardContent>
           </Card>
@@ -187,15 +118,13 @@ const Index = () => {
               
               <TabsContent value="overview" className="mt-6">
                 <OverviewTab 
-                  dateRange={dateRange} 
-                  agentId={window.location.pathname.split("/")[3]} 
+                  analytics={analytics}
                 />
               </TabsContent>
               
               <TabsContent value="ai-metrics" className="mt-6">
                 <AIMetricsTab 
-                  dateRange={dateRange} 
-                  agentId={window.location.pathname.split("/")[3]} 
+                  analytics={analytics}
                 />
               </TabsContent>
               
