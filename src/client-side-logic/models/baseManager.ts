@@ -10,6 +10,9 @@ export abstract class ClientBaseManager<T> {
   constructor() {
     this.supabase = createClient();
   }
+  getClient() {
+    return this.supabase;
+  }
 
   async findBy( where: Partial<T>,select: string[] = ["*"],limit: number = 1,orderBy: string = "id",ascending: boolean = false ): Promise<T[]> {
 
