@@ -364,7 +364,7 @@ const Index = () => {
         </div>
 
         {/* Main Configuration Panel */}
-        <Card className="shadow-sm">
+        <Card className="shadow-sm border-sm">
           <CardContent className="p-0">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
               <div className="border-b bg-gray-50/50">

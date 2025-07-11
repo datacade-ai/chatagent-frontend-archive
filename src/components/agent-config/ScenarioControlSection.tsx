@@ -409,7 +409,7 @@ export function ScenarioHandlingSection({ onModify, onScenariosChange, currentSc
         </div>
 
         {/* Add/Edit Scenario Form */}
-        <Card className="border-dashed border-2 border-gray-300 hover:border-blue-300 transition-colors">
+        <Card className="border-dashed border-2 border-gray-300 hover:border-blue-300 transition-colors shadow-lg">
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
               <Plus className="h-5 w-5 text-blue-500" />

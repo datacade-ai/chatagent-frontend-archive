@@ -7,9 +7,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Bot, MessageCircle, Globe, Smile, AlignLeft, Plus, X, User, ChevronDown, HelpCircle } from 'lucide-react';
+import { Bot, MessageCircle, Globe, Smile, AlignLeft, Plus, X, User, ChevronDown, HelpCircle, FileText } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-
+import ResponseGuidelinesSection from '@/components/config/ResponseGuidelinesSection';
+import ComplexIssues from './ComplexIssues';
+import ResolutionSection from './ResolutionSection';
 interface PersonalitySectionProps {
   onModify: () => void;
   onDataChange: (data: any) => void;
@@ -46,6 +48,9 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   const [respondsLanguageSearch, setRespondsLanguageSearch] = useState('');
   const [isRespondsLanguageDropdownOpen, setIsRespondsLanguageDropdownOpen] = useState(false);
 
+  // Response guidelines state
+  const [responseGuidelines, setResponseGuidelines] = useState(currentData?.responseGuidelines || []);
+
   const availableLanguages = [
     { value: 'english', label: 'English' },
     { value: 'spanish', label: 'Spanish' },
@@ -69,6 +74,11 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
 
   const handleChange = (callback: (value: string) => void) => (value: string) => {
     callback(value);
+    onModify();
+  };
+
+  const handleResponseGuidelinesChange = (data: string[]) => {
+    setResponseGuidelines(data);
     onModify();
   };
 
@@ -135,6 +145,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
       setCustomEmojiPrompt(currentData.customEmojiPrompt || '');
       setCustomLengthPrompt(currentData.customLengthPrompt || '');
       setCustomFallbackPrompt(currentData.customFallbackPrompt || '');
+      setResponseGuidelines(currentData.responseGuidelines || []);
     }
   }, [currentData]);
 
@@ -228,7 +239,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
 
       <div className="grid gap-6 md:grid-cols-2 max-w-5xl mx-auto">
         {/* Bot Identity */}
-        <Card className="border-2 hover:border-blue-200 transition-colors md:col-span-2">
+        <Card className="border-sm hover:border-blue-200 transition-colors md:col-span-2">
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
               <User className="h-5 w-5 text-blue-500" />
@@ -255,7 +266,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
         </Card>
 
         {/* Communication Tone */}
-        <Card className="border-2 hover:border-purple-200 transition-colors">
+        <Card className="border-sm hover:border-purple-200 transition-colors">
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
               <MessageCircle className="h-5 w-5 text-purple-500" />
@@ -347,8 +358,97 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
           </CardContent>
         </Card>
 
+         {/* Fallback Behavior */}
+         <Card className="border-sm hover:border-amber-200 transition-colors">
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <HelpCircle className="h-5 w-5 text-amber-500" />
+              Fallback Behavior
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowCustomFallback(!showCustomFallback)}
+                className="ml-auto h-6 w-6 p-0"
+              >
+                <Plus className="h-3 w-3" />
+              </Button>
+            </CardTitle>
+            <CardDescription>What should your AI do when it can't answer a question?</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <Label className="text-base font-medium mb-3 block">Behavior Type</Label>
+              <RadioGroup value={fallbackBehavior} onValueChange={handleChange(setFallbackBehavior)} className="space-y-3">
+                <div className="flex items-start space-x-3 p-3 rounded-lg border hover:bg-gray-50 transition-colors">
+                  <RadioGroupItem value="ask-rephrase" id="ask-rephrase" className="mt-1" />
+                  <div>
+                    <Label htmlFor="ask-rephrase" className="font-medium cursor-pointer text-base">
+                      Ask customer to rephrase
+                    </Label>
+                    <p className="text-sm text-gray-600 mt-1">
+                      "I didn't quite understand that. Could you try asking in a different way?"
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start space-x-3 p-3 rounded-lg border hover:bg-gray-50 transition-colors">
+                  <RadioGroupItem value="escalate" id="escalate" className="mt-1" />
+                  <div>
+                    <Label htmlFor="escalate" className="font-medium cursor-pointer text-base">
+                      Connect to human support
+                    </Label>
+                    <p className="text-sm text-gray-600 mt-1">
+                      "Let me connect you with someone who can help you better!"
+                    </p>
+                  </div>
+                </div>
+              </RadioGroup>
+
+              {showCustomFallback && (
+                <div className="mt-4 p-4 bg-gray-50 rounded-lg border">
+                  <div className="flex items-center justify-between mb-2">
+                    <Label className="text-sm font-medium">Custom Fallback Prompt</Label>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowCustomFallback(false)}
+                      className="h-6 w-6 p-0"
+                    >
+                      <X className="h-3 w-3" />
+                    </Button>
+                  </div>
+                  <Textarea
+                    value={customFallbackPrompt}
+                    onChange={(e) => handleCustomPromptChange('fallback', e.target.value)}
+                    placeholder="Enter custom instructions for fallback behavior..."
+                    className="text-sm"
+                    rows={3}
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    This will override the selected fallback behavior in the generated prompt
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-4 border-t">
+              <Label htmlFor="fallback-message" className="text-base font-medium">Custom Message</Label>
+              <Textarea
+                id="fallback-message"
+                value={fallbackMessage}
+                onChange={(e) => handleChange(setFallbackMessage)(e.target.value)}
+                placeholder="Enter the message to show when AI can't help"
+                className="mt-2"
+                rows={3}
+              />
+              <p className="text-sm text-gray-500 mt-2">
+                Keep it friendly and reassuring for the best customer experience
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Languages - Combined Card */}
-        <Card className="border-2 hover:border-green-200 transition-colors">
+        <Card className="border-sm hover:border-green-200 transition-colors">
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
               <Globe className="h-5 w-5 text-green-500" />
@@ -495,7 +595,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
         </Card>
 
         {/* Emoji Usage & Response Length */}
-        <Card className="border-2 hover:border-orange-200 transition-colors">
+        <Card className="border-sm hover:border-orange-200 transition-colors">
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
               <Smile className="h-5 w-5 text-orange-500" />
@@ -613,94 +713,35 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
           </CardContent>
         </Card>
 
-        {/* Fallback Behavior */}
-        <Card className="border-2 hover:border-amber-200 transition-colors">
-          <CardHeader>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <HelpCircle className="h-5 w-5 text-amber-500" />
-              Fallback Behavior
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowCustomFallback(!showCustomFallback)}
-                className="ml-auto h-6 w-6 p-0"
-              >
-                <Plus className="h-3 w-3" />
-              </Button>
-            </CardTitle>
-            <CardDescription>What should your AI do when it can't answer a question?</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <Label className="text-base font-medium mb-3 block">Behavior Type</Label>
-              <RadioGroup value={fallbackBehavior} onValueChange={handleChange(setFallbackBehavior)} className="space-y-3">
-                <div className="flex items-start space-x-3 p-3 rounded-lg border hover:bg-gray-50 transition-colors">
-                  <RadioGroupItem value="ask-rephrase" id="ask-rephrase" className="mt-1" />
-                  <div>
-                    <Label htmlFor="ask-rephrase" className="font-medium cursor-pointer text-base">
-                      Ask customer to rephrase
-                    </Label>
-                    <p className="text-sm text-gray-600 mt-1">
-                      "I didn't quite understand that. Could you try asking in a different way?"
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start space-x-3 p-3 rounded-lg border hover:bg-gray-50 transition-colors">
-                  <RadioGroupItem value="escalate" id="escalate" className="mt-1" />
-                  <div>
-                    <Label htmlFor="escalate" className="font-medium cursor-pointer text-base">
-                      Connect to human support
-                    </Label>
-                    <p className="text-sm text-gray-600 mt-1">
-                      "Let me connect you with someone who can help you better!"
-                    </p>
-                  </div>
-                </div>
-              </RadioGroup>
+       {/* Response Guidelines */}
+       <Card className="border-sm hover:border-blue-200 transition-colors col-span-full">
+          <CardContent className="p-0 m-0">
+            <ResponseGuidelinesSection
+              data={responseGuidelines}
+              onChange={handleResponseGuidelinesChange}
+            />
+            </CardContent>
+      </Card>
 
-              {showCustomFallback && (
-                <div className="mt-4 p-4 bg-gray-50 rounded-lg border">
-                  <div className="flex items-center justify-between mb-2">
-                    <Label className="text-sm font-medium">Custom Fallback Prompt</Label>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowCustomFallback(false)}
-                      className="h-6 w-6 p-0"
-                    >
-                      <X className="h-3 w-3" />
-                    </Button>
-                  </div>
-                  <Textarea
-                    value={customFallbackPrompt}
-                    onChange={(e) => handleCustomPromptChange('fallback', e.target.value)}
-                    placeholder="Enter custom instructions for fallback behavior..."
-                    className="text-sm"
-                    rows={3}
-                  />
-                  <p className="text-xs text-gray-500 mt-1">
-                    This will override the selected fallback behavior in the generated prompt
-                  </p>
-                </div>
-              )}
-            </div>
+      {/* Complex Issues */}
+      <Card className="border-sm hover:border-blue-200 transition-colors col-span-full">
+          <CardContent className="p-0 m-0">
+            <ComplexIssues
+              data={responseGuidelines}
+              onChange={handleResponseGuidelinesChange}
+            />
+            </CardContent>
+      </Card>
 
-            <div className="pt-4 border-t">
-              <Label htmlFor="fallback-message" className="text-base font-medium">Custom Message</Label>
-              <Textarea
-                id="fallback-message"
-                value={fallbackMessage}
-                onChange={(e) => handleChange(setFallbackMessage)(e.target.value)}
-                placeholder="Enter the message to show when AI can't help"
-                className="mt-2"
-                rows={3}
-              />
-              <p className="text-sm text-gray-500 mt-2">
-                Keep it friendly and reassuring for the best customer experience
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+      {/* Response Guidelines */}
+      <Card className="border-sm hover:border-blue-200 transition-colors col-span-full">
+          <CardContent className="p-0 m-0">
+            <ResolutionSection
+              data={responseGuidelines}
+              onChange={handleResponseGuidelinesChange}
+            />
+            </CardContent>
+      </Card>
       </div>
 
       {/* Preview */}
