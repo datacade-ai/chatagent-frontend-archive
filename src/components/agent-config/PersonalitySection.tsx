@@ -724,7 +724,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
       </Card>
 
       {/* Complex Issues */}
-      <Card className="border-sm hover:border-blue-200 transition-colors col-span-full">
+      <Card className="border-sm hover:border-gray-200 transition-colors col-span-full">
           <CardContent className="p-0 m-0">
             <ComplexIssues
               data={responseGuidelines}
@@ -734,7 +734,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
       </Card>
 
       {/* Response Guidelines */}
-      <Card className="border-sm hover:border-blue-200 transition-colors col-span-full">
+      <Card className="border-sm hover:border-red-200 transition-colors col-span-full">
           <CardContent className="p-0 m-0">
             <ResolutionSection
               data={responseGuidelines}

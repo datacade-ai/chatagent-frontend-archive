@@ -35,7 +35,7 @@ const ComplexIssues = ({ data, onChange }: ComplexIssuesProps) => {
         {/* <CardHeader className="bg-gray-900 text-white rounded-t-lg"> */}
         <CardHeader >
           <CardTitle className="text-lg flex items-center gap-2">
-            <Brain  className="w-5 h-5 text-blue-600" />
+            <Brain  className="w-5 h-5 text-gray-600" />
             Complex Issues
           </CardTitle>
         <CardDescription>Define specific complex issues that your AI agent should handle</CardDescription>
