@@ -158,6 +158,8 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
       setCustomLengthPrompt(currentData.customLengthPrompt || '');
       setCustomFallbackPrompt(currentData.customFallbackPrompt || '');
       setResponseGuidelines(currentData.responseGuidelines || []);
+      setComplexIssues(currentData.complexIssues || []);
+      setResolutionSteps(currentData.resolutionSteps || []);
     }
   }, [currentData]);
 
@@ -174,9 +176,12 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
       customTonePrompt,
       customEmojiPrompt,
       customLengthPrompt,
-      customFallbackPrompt
+      customFallbackPrompt,
+      responseGuidelines,
+      complexIssues,
+      resolutionSteps
     });
-  }, [botIdentity, toneStyle, understandsLanguages, respondsLanguages, emojiUsage, responseLength, fallbackMessage, fallbackBehavior, customTonePrompt, customEmojiPrompt, customLengthPrompt, customFallbackPrompt, onDataChange]);
+  }, [botIdentity, toneStyle, understandsLanguages, respondsLanguages, emojiUsage, responseLength, fallbackMessage, fallbackBehavior, customTonePrompt, customEmojiPrompt, customLengthPrompt, customFallbackPrompt, responseGuidelines, complexIssues, resolutionSteps, onDataChange]);
 
   // Generate dynamic preview message based on all settings
   const generatePreviewMessage = () => {

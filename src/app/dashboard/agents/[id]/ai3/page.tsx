@@ -37,6 +37,9 @@ interface PersonalityData {
   customEmojiPrompt?: string;
   customLengthPrompt?: string;
   customFallbackPrompt?: string;
+  responseGuidelines?: string[];
+  complexIssues?: string[];
+  resolutionSteps?: string[];
 }
 
 const Index = () => {
@@ -113,7 +116,10 @@ const Index = () => {
                 customTonePrompt: configData.personality.custom_instructions?.tone_prompt || '',
                 customEmojiPrompt: configData.personality.custom_instructions?.emoji_prompt || '',
                 customLengthPrompt: configData.personality.custom_instructions?.length_prompt || '',
-                customFallbackPrompt: configData.personality.custom_instructions?.fallback_prompt || ''
+                customFallbackPrompt: configData.personality.custom_instructions?.fallback_prompt || '',
+                responseGuidelines: configData.guidelines?.response_guidelines || [],
+                complexIssues: configData.guidelines?.complex_issues || [],
+                resolutionSteps: configData.guidelines?.resolution_steps || []
               });
             }
             
@@ -176,6 +182,11 @@ const Index = () => {
           length_prompt: personalityData?.customLengthPrompt || null,
           fallback_prompt: personalityData?.customFallbackPrompt || null
         }
+      },
+      guidelines: {
+        response_guidelines: personalityData?.responseGuidelines || [],
+        complex_issues: personalityData?.complexIssues || [],
+        resolution_steps: personalityData?.resolutionSteps || []
       },
       scenarios: scenarios.map(scenario => ({
         id: scenario.id,
