@@ -209,8 +209,8 @@ const Index = () => {
 
     setMainJson(updatedJson);
 
-    // Generate prompt by calling the API
-    const generatePrompt = async () => {
+    // Generate prompt by calling the API (with debounce to prevent spam)
+    const generatePromptTimer = setTimeout(async () => {
       try {
         const response = await fetch('/api/misc/get-prompt', {
           method: 'POST',
@@ -237,9 +237,10 @@ const Index = () => {
         // Fallback to a basic REDACTED if API fails
         setMainPrompt(`# AI Assistant Configuration\n\nConfiguration data: ${JSON.stringify(updatedJson, null, 2)}`);
       }
-    };
+    }, 2000); // Wait 2 seconds after user stops typing before calling expensive API
 
-    generatePrompt();
+    // Clean up the timer if user makes more changes
+    return () => clearTimeout(generatePromptTimer);
 
     // Log to console for debugging
     console.log('Main JSON:', updatedJson);
