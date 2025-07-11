@@ -1,5 +1,5 @@
 'use client'
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -51,6 +51,8 @@ const Index = () => {
   const [showPromptPreview, setShowPromptPreview] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isAutoSaving, setIsAutoSaving] = useState(false);
+  const [lastAutoSaved, setLastAutoSaved] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [agent, setAgent] = useState<any>(null);
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
@@ -243,11 +245,16 @@ const Index = () => {
     console.log('Main JSON:', updatedJson);
   }, [personalityData, scenarios]);
 
-  const handleSave = async () => {
+  const handleSave = useCallback(async (isAutoSave = false) => {
     if (!agent) return;
     
     try {
-      setIsSaving(true);
+      if (isAutoSave) {
+        setIsAutoSaving(true);
+      } else {
+        setIsSaving(true);
+      }
+      
       const supabase = createClient();
 
       // Update the agent with new data
@@ -261,22 +268,44 @@ const Index = () => {
 
       if (updateError) throw updateError;
 
-      toast({
-        title: "Configuration Saved",
-        description: "Your AI agent settings have been updated successfully.",
-      });
+      if (isAutoSave) {
+        setLastAutoSaved(new Date());
+        // Don't show toast for auto-save to avoid spam
+      } else {
+        toast({
+          title: "Configuration Saved",
+          description: "Your AI agent settings have been updated successfully.",
+        });
+      }
       setIsModified(false);
     } catch (err) {
       console.error('Error saving agent:', err);
-      toast({
-        title: "Error",
-        description: "Failed to save agent configuration. Please try again.",
-        variant: "destructive",
-      });
+      if (!isAutoSave) {
+        toast({
+          title: "Error",
+          description: "Failed to save agent configuration. Please try again.",
+          variant: "destructive",
+        });
+      }
     } finally {
-      setIsSaving(false);
+      if (isAutoSave) {
+        setIsAutoSaving(false);
+      } else {
+        setIsSaving(false);
+      }
     }
-  };
+  }, [agent, mainJson, mainPrompt, agentId]);
+
+  // Auto-save functionality with debounce
+  useEffect(() => {
+    if (!isModified || !agent) return;
+
+    const autoSaveTimer = setTimeout(() => {
+      handleSave(true); // true indicates this is an auto-save
+    }, 3000); // Auto-save after 3 seconds of no changes
+
+    return () => clearTimeout(autoSaveTimer);
+  }, [isModified, agent, handleSave]);
 
   const handleReset = () => {
     toast({
@@ -344,11 +373,25 @@ const Index = () => {
             </div>
             
             <div className="flex items-center space-x-3">
-              {isModified && (
-                <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
-                  Unsaved Changes
+              {/* Auto-save status */}
+              {isAutoSaving && (
+                <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                  <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                  auto-saving...
                 </Badge>
               )}
+              {lastAutoSaved && !isModified && !isAutoSaving && (
+                <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                 Saved
+                </Badge>
+              )}
+              {isModified && !isAutoSaving && (
+              
+                <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
+                  initiating auto-save...
+                </Badge>
+              )}
+              
               <Button 
                 variant="outline" 
                 onClick={() => setShowPromptPreview(true)}
@@ -357,17 +400,17 @@ const Index = () => {
                 <Eye className="h-4 w-4" />
                 Preview Prompt
               </Button>
-              <Button variant="outline" onClick={handleReset} disabled={!isModified || isSaving}>
+              {/* <Button variant="outline" onClick={handleReset} disabled={isAutoSaving || isSaving}>
                 Reset
-              </Button>
-              <Button onClick={handleSave} disabled={!isModified || isSaving} className="bg-blue-600 hover:bg-blue-700">
+              </Button> */}
+              <Button onClick={() => handleSave(false)} disabled={isSaving || isAutoSaving} className="bg-blue-600 hover:bg-blue-700">
                 {isSaving ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin mr-2" />
                     Saving...
                   </>
                 ) : (
-                  'Save Changes'
+                  'Save Now'
                 )}
               </Button>
             </div>
