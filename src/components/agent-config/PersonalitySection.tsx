@@ -1,5 +1,3 @@
-
-
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -15,40 +13,26 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/compon
 interface PersonalitySectionProps {
   onModify: () => void;
   onDataChange: (data: any) => void;
-  initialData?: {
-    botIdentity?: string;
-    toneStyle?: string;
-    understandsLanguages?: string[];
-    respondsLanguages?: string[];
-    emojiUsage?: string;
-    responseLength?: string;
-    customTonePrompt?: string;
-    customEmojiPrompt?: string;
-    customLengthPrompt?: string;
-    customFallbackPrompt?: string;
-    fallbackMessage?: string;
-    fallbackBehavior?: string;
-  };
+  currentData?: any;
 }
 
-export function PersonalitySection({ onModify, onDataChange, initialData }: PersonalitySectionProps) {
-  const [botIdentity, setBotIdentity] = useState(initialData?.botIdentity || `You are Alex, a professional customer support assistant working for TechCorp Solutions. You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
-  const [toneStyle, setToneStyle] = useState(initialData?.toneStyle || 'professional');
-  const [understandsLanguages, setUnderstandsLanguages] = useState(initialData?.understandsLanguages || ['english']);
-  const [respondsLanguages, setRespondsLanguages] = useState(initialData?.respondsLanguages || ['english']);
-  const [emojiUsage, setEmojiUsage] = useState(initialData?.emojiUsage || 'avoid');
-  const [responseLength, setResponseLength] = useState(initialData?.responseLength || 'medium');
+export function PersonalitySection({ onModify, onDataChange, currentData }: PersonalitySectionProps) {
+  const [botIdentity, setBotIdentity] = useState(currentData?.botIdentity || `You are Alex, a professional customer support assistant working for TechCorp Solutions. You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
+  const [toneStyle, setToneStyle] = useState(currentData?.toneStyle || 'professional');
+  const [understandsLanguages, setUnderstandsLanguages] = useState(currentData?.understandsLanguages || ['english']);
+  const [respondsLanguages, setRespondsLanguages] = useState(currentData?.respondsLanguages || ['english']);
+  const [emojiUsage, setEmojiUsage] = useState(currentData?.emojiUsage || 'avoid');
+  const [responseLength, setResponseLength] = useState(currentData?.responseLength || 'medium');
 
   // Fallback behavior states
-  const [fallbackMessage, setFallbackMessage] = useState("I'm not sure about that specific question. Let me connect you with one of our team members who can better assist you.");
-  const [fallbackBehavior, setFallbackBehavior] = useState('escalate');
-  const [isInitialLoad, setIsInitialLoad] = useState(true);
+  const [fallbackMessage, setFallbackMessage] = useState(currentData?.fallbackMessage || "I'm not sure about that specific question. Let me connect you with one of our team members who can better assist you.");
+  const [fallbackBehavior, setFallbackBehavior] = useState(currentData?.fallbackBehavior || 'escalate');
 
   // Custom prompt states
-  const [customTonePrompt, setCustomTonePrompt] = useState(initialData?.customTonePrompt || '');
-  const [customEmojiPrompt, setCustomEmojiPrompt] = useState(initialData?.customEmojiPrompt || '');
-  const [customLengthPrompt, setCustomLengthPrompt] = useState(initialData?.customLengthPrompt || '');
-  const [customFallbackPrompt, setCustomFallbackPrompt] = useState(initialData?.customFallbackPrompt || '');
+  const [customTonePrompt, setCustomTonePrompt] = useState(currentData?.customTonePrompt || '');
+  const [customEmojiPrompt, setCustomEmojiPrompt] = useState(currentData?.customEmojiPrompt || '');
+  const [customLengthPrompt, setCustomLengthPrompt] = useState(currentData?.customLengthPrompt || '');
+  const [customFallbackPrompt, setCustomFallbackPrompt] = useState(currentData?.customFallbackPrompt || '');
   const [showCustomTone, setShowCustomTone] = useState(false);
   const [showCustomEmoji, setShowCustomEmoji] = useState(false);
   const [showCustomLength, setShowCustomLength] = useState(false);
@@ -73,12 +57,12 @@ export function PersonalitySection({ onModify, onDataChange, initialData }: Pers
     { value: 'japanese', label: 'Japanese' }
   ];
 
-  const filteredUnderstandsLanguages = availableLanguages.filter(lang =>
+  const filteredUnderstandsLanguages = availableLanguages.filter(lang => 
     lang.label.toLowerCase().includes(understandsLanguageSearch.toLowerCase()) &&
     !understandsLanguages.includes(lang.value)
   );
 
-  const filteredRespondsLanguages = availableLanguages.filter(lang =>
+  const filteredRespondsLanguages = availableLanguages.filter(lang => 
     lang.label.toLowerCase().includes(respondsLanguageSearch.toLowerCase()) &&
     !respondsLanguages.includes(lang.value)
   );
@@ -90,7 +74,7 @@ export function PersonalitySection({ onModify, onDataChange, initialData }: Pers
 
   const addUnderstandsLanguage = (languageValue: string) => {
     if (!understandsLanguages.includes(languageValue)) {
-      setUnderstandsLanguages(prev => [...prev, languageValue]);
+      setUnderstandsLanguages((prev: string[]) => [...prev, languageValue]);
       onModify();
     }
     setUnderstandsLanguageSearch('');
@@ -98,13 +82,13 @@ export function PersonalitySection({ onModify, onDataChange, initialData }: Pers
   };
 
   const removeUnderstandsLanguage = (languageValue: string) => {
-    setUnderstandsLanguages(prev => prev.filter(lang => lang !== languageValue));
+    setUnderstandsLanguages((prev: string[]) => prev.filter((lang: string) => lang !== languageValue));
     onModify();
   };
 
   const addRespondsLanguage = (languageValue: string) => {
     if (!respondsLanguages.includes(languageValue)) {
-      setRespondsLanguages(prev => [...prev, languageValue]);
+      setRespondsLanguages((prev: string[]) => [...prev, languageValue]);
       onModify();
     }
     setRespondsLanguageSearch('');
@@ -112,7 +96,7 @@ export function PersonalitySection({ onModify, onDataChange, initialData }: Pers
   };
 
   const removeRespondsLanguage = (languageValue: string) => {
-    setRespondsLanguages(prev => prev.filter(lang => lang !== languageValue));
+    setRespondsLanguages((prev: string[]) => prev.filter((lang: string) => lang !== languageValue));
     onModify();
   };
 
@@ -136,70 +120,55 @@ export function PersonalitySection({ onModify, onDataChange, initialData }: Pers
     onModify();
   };
 
+  // Sync component state when currentData changes
   useEffect(() => {
-    // Skip calling onDataChange during initial load to prevent infinite loops
-    if (!isInitialLoad) {
-      onDataChange({
-        botIdentity,
-        toneStyle,
-        understandsLanguages,
-        respondsLanguages,
-        emojiUsage,
-        responseLength,
-        customTonePrompt,
-        customEmojiPrompt,
-        customLengthPrompt,
-        customFallbackPrompt,
-        fallbackMessage,
-        fallbackBehavior
-      });
+    if (currentData) {
+      setBotIdentity(currentData.botIdentity || `You are Alex, a professional customer support assistant working for TechCorp Solutions. You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
+      setToneStyle(currentData.toneStyle || 'professional');
+      setUnderstandsLanguages(currentData.understandsLanguages || ['english']);
+      setRespondsLanguages(currentData.respondsLanguages || ['english']);
+      setEmojiUsage(currentData.emojiUsage || 'avoid');
+      setResponseLength(currentData.responseLength || 'medium');
+      setFallbackMessage(currentData.fallbackMessage || "I'm not sure about that specific question. Let me connect you with one of our team members who can better assist you.");
+      setFallbackBehavior(currentData.fallbackBehavior || 'escalate');
+      setCustomTonePrompt(currentData.customTonePrompt || '');
+      setCustomEmojiPrompt(currentData.customEmojiPrompt || '');
+      setCustomLengthPrompt(currentData.customLengthPrompt || '');
+      setCustomFallbackPrompt(currentData.customFallbackPrompt || '');
     }
-  }, [botIdentity, toneStyle, understandsLanguages, respondsLanguages, emojiUsage, responseLength, customTonePrompt, customEmojiPrompt, customLengthPrompt, customFallbackPrompt, fallbackMessage, fallbackBehavior, isInitialLoad]);
+  }, [currentData]);
 
-  // Update component state when initialData prop changes (e.g., when data is loaded from database)
   useEffect(() => {
-    if (initialData) {
-      if (initialData.botIdentity !== undefined) setBotIdentity(initialData.botIdentity);
-      if (initialData.toneStyle !== undefined) setToneStyle(initialData.toneStyle);
-      if (initialData.understandsLanguages !== undefined) setUnderstandsLanguages(initialData.understandsLanguages);
-      if (initialData.respondsLanguages !== undefined) setRespondsLanguages(initialData.respondsLanguages);
-      if (initialData.emojiUsage !== undefined) setEmojiUsage(initialData.emojiUsage);
-      if (initialData.responseLength !== undefined) setResponseLength(initialData.responseLength);
-      if (initialData.customTonePrompt !== undefined) setCustomTonePrompt(initialData.customTonePrompt);
-      if (initialData.customEmojiPrompt !== undefined) setCustomEmojiPrompt(initialData.customEmojiPrompt);
-      if (initialData.customLengthPrompt !== undefined) setCustomLengthPrompt(initialData.customLengthPrompt);
-      if (initialData.customFallbackPrompt !== undefined) setCustomFallbackPrompt(initialData.customFallbackPrompt);
-      if (initialData.fallbackMessage !== undefined) setFallbackMessage(initialData.fallbackMessage);
-      if (initialData.fallbackBehavior !== undefined) setFallbackBehavior(initialData.fallbackBehavior);
-      
-      // Set isInitialLoad to false after initial data is loaded
-      setIsInitialLoad(false);
-    }
-  }, [initialData]);
-  
-  // Set isInitialLoad to false after component mounts (for cases where there's no initialData)
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsInitialLoad(false);
-    }, 100); // Small delay to ensure initial render is complete
-    
-    return () => clearTimeout(timer);
-  }, []);
+    onDataChange({
+      botIdentity,
+      toneStyle,
+      understandsLanguages,
+      respondsLanguages,
+      emojiUsage,
+      responseLength,
+      fallbackMessage,
+      fallbackBehavior,
+      customTonePrompt,
+      customEmojiPrompt,
+      customLengthPrompt,
+      customFallbackPrompt
+    });
+  }, [botIdentity, toneStyle, understandsLanguages, respondsLanguages, emojiUsage, responseLength, fallbackMessage, fallbackBehavior, customTonePrompt, customEmojiPrompt, customLengthPrompt, customFallbackPrompt, onDataChange]);
 
   // Generate dynamic preview message based on all settings
   const generatePreviewMessage = () => {
     // Extract name from bot identity (first name after "You are")
     const nameMatch = botIdentity.match(/You are (\w+)/i);
     const botName = nameMatch ? nameMatch[1] : 'Assistant';
-   
+    
     let baseMessage = '';
     let emoji = '';
-   
+    
     // Determine emoji based on usage setting and tone
     if (emojiUsage === 'allowed') {
       emoji = toneStyle === 'friendly' ? ' 😊' : ' 👋';
     }
-   
+    
     // Base greeting based on tone
     if (toneStyle === 'friendly') {
       baseMessage = `Hey there! I'm ${botName}, and I'd be happy to help you with that${emoji}`;
@@ -210,7 +179,7 @@ export function PersonalitySection({ onModify, onDataChange, initialData }: Pers
     } else {
       baseMessage = `Good day! I'm ${botName}, and I'll be pleased to assist you with your inquiry${emoji}`;
     }
-   
+    
     // Add response length context
     let additionalContext = '';
     if (responseLength === 'long') {
@@ -220,31 +189,31 @@ export function PersonalitySection({ onModify, onDataChange, initialData }: Pers
     } else {
       additionalContext = ' What can I do for you today?';
     }
-   
+    
     // Add language context based on understands and responds languages
     let languageNote = '';
     if (understandsLanguages.length > 1 || respondsLanguages.length > 1 || !understandsLanguages.includes('english') || !respondsLanguages.includes('english')) {
       const languageNames = {
         english: 'English',
         spanish: 'Spanish',
-        french: 'French',
+        french: 'French', 
         german: 'German',
         italian: 'Italian',
         portuguese: 'Portuguese',
         chinese: 'Chinese',
         japanese: 'Japanese'
       };
-     
-      const understandsLanguageNames = understandsLanguages.map(lang => languageNames[lang as keyof typeof languageNames]).join(', ');
-      const respondsLanguageNames = respondsLanguages.map(lang => languageNames[lang as keyof typeof languageNames]).join(', ');
-     
-      if (understandsLanguages.length === respondsLanguages.length && understandsLanguages.every(lang => respondsLanguages.includes(lang))) {
+      
+      const understandsLanguageNames = understandsLanguages.map((lang: string) => languageNames[lang as keyof typeof languageNames]).join(', ');
+      const respondsLanguageNames = respondsLanguages.map((lang: string) => languageNames[lang as keyof typeof languageNames]).join(', ');
+      
+      if (understandsLanguages.length === respondsLanguages.length && understandsLanguages.every((lang: string) => respondsLanguages.includes(lang))) {
         languageNote = ` I can communicate in ${respondsLanguageNames}.`;
       } else {
         languageNote = ` I understand ${understandsLanguageNames} and can respond in ${respondsLanguageNames}.`;
       }
     }
-   
+    
     return baseMessage + additionalContext + languageNote;
   };
 
@@ -391,17 +360,17 @@ export function PersonalitySection({ onModify, onDataChange, initialData }: Pers
             {/* Languages the AI Understands */}
             <div>
               <Label className="text-base font-medium mb-3 block">Languages the AI Understands</Label>
-             
+              
               <div className="space-y-3">
                 {/* Selected language chips */}
                 <div className="flex flex-wrap gap-2 min-h-[2rem]">
-                  {understandsLanguages.map((langValue) => {
+                  {understandsLanguages.map((langValue: string) => {
                     const langLabel = availableLanguages.find(l => l.value === langValue)?.label || langValue;
                     return (
                       <Badge key={langValue} variant="secondary" className="flex items-center gap-1">
                         {langLabel}
-                        <X
-                          className="h-3 w-3 cursor-pointer hover:text-red-500"
+                        <X 
+                          className="h-3 w-3 cursor-pointer hover:text-red-500" 
                           onClick={() => removeUnderstandsLanguage(langValue)}
                         />
                       </Badge>
@@ -424,8 +393,8 @@ export function PersonalitySection({ onModify, onDataChange, initialData }: Pers
                       <ChevronDown className="absolute right-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
                     </div>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    className="w-full p-0 bg-white border shadow-lg z-50"
+                  <DropdownMenuContent 
+                    className="w-full p-0 bg-white border shadow-lg z-50" 
                     align="start"
                     style={{ width: 'var(--radix-dropdown-menu-trigger-width)' }}
                   >
@@ -459,17 +428,17 @@ export function PersonalitySection({ onModify, onDataChange, initialData }: Pers
             <div className="border-t pt-4">
               {/* Languages the AI Responds */}
               <Label className="text-base font-medium mb-3 block">Languages the AI Responds</Label>
-             
+              
               <div className="space-y-3">
                 {/* Selected language chips */}
                 <div className="flex flex-wrap gap-2 min-h-[2rem]">
-                  {respondsLanguages.map((langValue) => {
+                  {respondsLanguages.map((langValue: string) => {
                     const langLabel = availableLanguages.find(l => l.value === langValue)?.label || langValue;
                     return (
                       <Badge key={langValue} variant="secondary" className="flex items-center gap-1">
                         {langLabel}
-                        <X
-                          className="h-3 w-3 cursor-pointer hover:text-red-500"
+                        <X 
+                          className="h-3 w-3 cursor-pointer hover:text-red-500" 
                           onClick={() => removeRespondsLanguage(langValue)}
                         />
                       </Badge>
@@ -492,8 +461,8 @@ export function PersonalitySection({ onModify, onDataChange, initialData }: Pers
                       <ChevronDown className="absolute right-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
                     </div>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    className="w-full p-0 bg-white border shadow-lg z-50"
+                  <DropdownMenuContent 
+                    className="w-full p-0 bg-white border shadow-lg z-50" 
                     align="start"
                     style={{ width: 'var(--radix-dropdown-menu-trigger-width)' }}
                   >
@@ -763,6 +732,3 @@ export function PersonalitySection({ onModify, onDataChange, initialData }: Pers
     </div>
   );
 }
-
-
-	

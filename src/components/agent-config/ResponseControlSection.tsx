@@ -70,4 +70,3 @@ export function ResponseControlSection({ onModify }: ResponseControlSectionProps
     </div>
   );
 }
-
