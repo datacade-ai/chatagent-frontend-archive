@@ -196,53 +196,40 @@ const Index = () => {
 
     setMainJson(updatedJson);
 
-    // Generate prompt with JSON substitution
-    const prompt = `# AI Customer Support Assistant Configuration
+    // Generate prompt by calling the API
+    const generatePrompt = async () => {
+      try {
+        const response = await fetch('/api/misc/get-prompt', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(updatedJson),
+        });
 
-## Assistant Identity
-${updatedJson.personality.bot_identity}
+        if (!response.ok) {
+          throw new Error('Failed to generate prompt');
+        }
 
-## Personality Settings
-- **Communication Style**: ${updatedJson.personality.tone_style}
-- **Understands Languages**: ${updatedJson.personality.understands_languages.join(', ')}
-- **Responds in Languages**: ${updatedJson.personality.responds_languages.join(', ')}
-- **Emoji Policy**: ${updatedJson.personality.emoji_usage_policy}
-- **Response Length**: ${updatedJson.personality.response_length_preference}
-- **Fallback Behavior**: ${updatedJson.personality.fallback_behavior}
-- **Fallback Message**: ${updatedJson.personality.fallback_message}
+        const result = await response.json();
+        if (result.success && result.prompt) {
+          setMainPrompt(result.prompt);
+        } else {
+          console.error('Error generating prompt:', result.error);
+          // Fallback to a basic REDACTED if API fails
+          setMainPrompt(`# AI Assistant Configuration\n\nConfiguration data: ${JSON.stringify(updatedJson, null, 2)}`);
+        }
+      } catch (error) {
+        console.error('Error calling get-prompt API:', error);
+        // Fallback to a basic REDACTED if API fails
+        setMainPrompt(`# AI Assistant Configuration\n\nConfiguration data: ${JSON.stringify(updatedJson, null, 2)}`);
+      }
+    };
 
-${updatedJson.personality.custom_instructions.tone_prompt ? `- **Custom Tone Instructions**: ${updatedJson.personality.custom_instructions.tone_prompt}` : ''}
-${updatedJson.personality.custom_instructions.emoji_prompt ? `- **Custom Emoji Instructions**: ${updatedJson.personality.custom_instructions.emoji_prompt}` : ''}
-${updatedJson.personality.custom_instructions.length_prompt ? `- **Custom Length Instructions**: ${updatedJson.personality.custom_instructions.length_prompt}` : ''}
-
-## Smart Scenarios (${updatedJson.metadata.total_scenarios} configured)
-
-${updatedJson.scenarios.length > 0 ? 
-  updatedJson.scenarios.map((scenario, index) => `
-### ${index + 1}. ${scenario.name}
-**Trigger**: ${scenario.trigger_description}
-
-**Logic Flow**:
-${scenario.logic_flow.map((step, stepIndex) => 
-  `${stepIndex + 1}. **If** ${step.condition} **Then** ${step.action_type}${step.instruction ? ` - ${step.instruction}` : ' (direct action)'}`
-).join('\n')}
-`).join('') : 
-  '*No custom scenarios configured. Using default customer service responses.*'
-}
-
-## Configuration Metadata
-- **Last Updated**: ${updatedJson.metadata.last_updated}
-- **Version**: ${updatedJson.metadata.configuration_version}
-- **Total Scenarios**: ${updatedJson.metadata.total_scenarios}
-
----
-*This prompt is generated from configuration JSON: ${JSON.stringify(updatedJson, null, 2)}*`;
-
-    setMainPrompt(prompt);
+    generatePrompt();
 
     // Log to console for debugging
     console.log('Main JSON:', updatedJson);
-    console.log('Main Prompt:', prompt);
   }, [personalityData, scenarios]);
 
   const handleSave = async () => {
