@@ -2,33 +2,93 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, ScatterChart, Scatter } from "recharts";
 import { Bot, Clock, MessageCircle, ArrowRight, TrendingUp, Users } from "lucide-react";
 
-const conversationData = [
-  { day: "Mon", conversations: 425, avgMessages: 8.2, avgTime: 245 },
-  { day: "Tue", conversations: 380, avgMessages: 7.8, avgTime: 230 },
-  { day: "Wed", conversations: 445, avgMessages: 8.5, avgTime: 255 },
-  { day: "Thu", conversations: 520, avgMessages: 9.1, avgTime: 280 },
-  { day: "Fri", conversations: 490, avgMessages: 8.7, avgTime: 265 },
-  { day: "Sat", conversations: 320, avgMessages: 7.2, avgTime: 210 },
-  { day: "Sun", conversations: 285, avgMessages: 6.9, avgTime: 195 },
-];
+interface DayData {
+  date: string;
+  aiResolved: number;
+  humanHandoff: number;
+  humanTakeover: number;
+  aiInProgress: number;
+  aiTotal: number;
+  conversations: number;
+  avgMessages: number;
+  avgTime: number;
+}
 
-const responseTimeData = [
-  { hour: "00:00", firstResponse: 0.8, avgResponse: 1.1 },
-  { hour: "04:00", firstResponse: 0.7, avgResponse: 1.0 },
-  { hour: "08:00", firstResponse: 1.2, avgResponse: 1.4 },
-  { hour: "12:00", firstResponse: 1.8, avgResponse: 2.1 },
-  { hour: "16:00", firstResponse: 2.2, avgResponse: 2.5 },
-  { hour: "20:00", firstResponse: 1.5, avgResponse: 1.7 },
-];
+interface ResponseTimeData {
+  hour: string;
+  firstResponse: number;
+  avgResponse: number;
+}
 
-const handoffData = [
-  { week: "W1", handoffs: 145, takeovers: 38, total: 183 },
-  { week: "W2", handoffs: 132, takeovers: 35, total: 167 },
-  { week: "W3", handoffs: 128, takeovers: 32, total: 160 },
-  { week: "W4", handoffs: 115, takeovers: 28, total: 143 },
-];
+interface HandoffData {
+  week: string;
+  handoffs: number;
+  takeovers: number;
+  total: number;
+}
 
-export const AIMetricsTab = () => {
+interface ResolutionData {
+  name: string;
+  value: number;
+  color: string;
+}
+
+interface ProcessedAnalytics {
+  totalConversations: number;
+  aiResolved: number;
+  humanHandoff: number;
+  humanTakeover: number;
+  aiInProgress: number;
+  totalAiConversations: number;
+  aiResolutionRate: number;
+  avgResponseTime: string;
+  avgAiResponseTime: string;
+  avgHumanResponseTime: string;
+  avgAiResolutionTime: string;
+  avgMessagesPerConversation: number;
+  avgAiMessagesPerConversation: number;
+  humanEscalationRate: number;
+  dailyTrends: DayData[];
+  responseTimeByHour: ResponseTimeData[];
+  handoffData: HandoffData[];
+  resolutionDistribution: ResolutionData[];
+  isLoading: boolean;
+  error: string | null;
+}
+
+interface AIMetricsTabProps {
+  analytics: ProcessedAnalytics;
+}
+
+export const AIMetricsTab = ({ analytics }: AIMetricsTabProps) => {
+  if (analytics.isLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <Card className="bg-gradient-to-r from-blue-50 to-cyan-50 border shadow-none">
+            <CardContent className="flex items-center justify-center h-32">
+              <div className="text-slate-600">Loading AI metrics...</div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  if (analytics.error) {
+    return (
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <Card className="bg-gradient-to-r from-red-50 to-pink-50 border shadow-none">
+            <CardContent className="flex items-center justify-center h-32">
+              <div className="text-red-600">Error loading AI metrics: {analytics.error}</div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* AI Performance Summary Cards */}
@@ -39,37 +99,36 @@ export const AIMetricsTab = () => {
             <Bot className="h-4 w-4 text-blue-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">2,232</div>
-            <p className="text-xs text-slate-600">Out of 2,847 total</p>
-            <div className="mt-2 text-sm text-green-600 font-medium">78.4% success rate</div>
+            <div className="text-2xl font-bold text-slate-900">{analytics.totalAiConversations}</div>
+            <p className="text-xs text-slate-600">{analytics.aiResolved} resolved, {analytics.aiInProgress} ongoing</p>
+            <div className="mt-2 text-sm text-green-600 font-medium">
+              {analytics.aiResolutionRate}% completion rate
+            </div>
           </CardContent>
         </Card>
-
         <Card className="bg-gradient-to-r from-emerald-50 to-teal-50 border shadow-none">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-slate-600">Avg Messages per AI Chat</CardTitle>
             <MessageCircle className="h-4 w-4 text-emerald-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">6.8</div>
-            <p className="text-xs text-slate-600">Messages per conversation</p>
-            <div className="mt-2 text-sm text-green-600 font-medium">↓ 0.4 from last period</div>
+            <div className="text-2xl font-bold text-slate-900">{analytics.avgAiMessagesPerConversation}</div>
+            <p className="text-xs text-slate-600">Messages per AI conversation</p>
+            <div className="mt-2 text-sm text-green-600 font-medium">Ongoing + resolved AI chats</div>
           </CardContent>
         </Card>
-
         <Card className="bg-gradient-to-r from-purple-50 to-pink-50 border shadow-none">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-slate-600">Avg AI Resolution Time</CardTitle>
             <Clock className="h-4 w-4 text-purple-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">3.8m</div>
+            <div className="text-2xl font-bold text-slate-900">{analytics.avgAiResolutionTime}</div>
             <p className="text-xs text-slate-600">For AI-only conversations</p>
-            <div className="mt-2 text-sm text-green-600 font-medium">↓ 12s from last period</div>
+            <div className="mt-2 text-sm text-green-600 font-medium">Based on current data</div>
           </CardContent>
         </Card>
       </div>
-
       {/* Daily Conversation Volume */}
       <Card className="bg-gradient-to-r from-slate-50 to-gray-50 border shadow-none">
         <CardHeader>
@@ -78,9 +137,9 @@ export const AIMetricsTab = () => {
         </CardHeader>
         <CardContent>
           <ResponsiveContainer width="100%" height={350}>
-            <BarChart data={conversationData}>
+            <BarChart data={analytics.dailyTrends}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="day" stroke="#64748b" />
+              <XAxis dataKey="date" stroke="#64748b" />
               <YAxis stroke="#64748b" />
               <Tooltip 
                 contentStyle={{ 
@@ -91,16 +150,15 @@ export const AIMetricsTab = () => {
                 }} 
               />
               <Bar 
-                dataKey="conversations" 
+                dataKey="aiTotal" 
                 fill="#3b82f6" 
                 radius={[4, 4, 0, 0]}
-                name="Conversations"
+                name="AI Conversations (Ongoing + Resolved)"
               />
             </BarChart>
           </ResponsiveContainer>
         </CardContent>
       </Card>
-
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Response Time Analysis */}
         <Card className="bg-gradient-to-r from-indigo-50 to-blue-50 border shadow-none">
@@ -110,7 +168,7 @@ export const AIMetricsTab = () => {
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={300}>
-              <AreaChart data={responseTimeData}>
+              <AreaChart data={analytics.responseTimeByHour}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="hour" stroke="#64748b" />
                 <YAxis stroke="#64748b" />
@@ -145,7 +203,6 @@ export const AIMetricsTab = () => {
             </ResponsiveContainer>
           </CardContent>
         </Card>
-
         {/* Handoff & Takeover Trends */}
         <Card className="bg-gradient-to-r from-orange-50 to-red-50 border shadow-none">
           <CardHeader>
@@ -154,7 +211,7 @@ export const AIMetricsTab = () => {
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={handoffData}>
+              <BarChart data={analytics.handoffData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="week" stroke="#64748b" />
                 <YAxis stroke="#64748b" />
@@ -187,8 +244,10 @@ export const AIMetricsTab = () => {
                   <ArrowRight className="h-4 w-4 text-orange-600" />
                   <span className="text-sm font-medium text-orange-800">Handoffs</span>
                 </div>
-                <div className="text-lg font-bold text-orange-900">520</div>
-                <div className="text-xs text-orange-700">This month</div>
+                <div className="text-lg font-bold text-orange-900">
+                  {analytics.handoffData.reduce((sum, week) => sum + week.handoffs, 0)}
+                </div>
+                <div className="text-xs text-orange-700">This period</div>
               </div>
               
               <div className="text-center p-3 bg-red-100 rounded-lg">
@@ -196,8 +255,10 @@ export const AIMetricsTab = () => {
                   <Users className="h-4 w-4 text-red-600" />
                   <span className="text-sm font-medium text-red-800">Takeovers</span>
                 </div>
-                <div className="text-lg font-bold text-red-900">133</div>
-                <div className="text-xs text-red-700">This month</div>
+                <div className="text-lg font-bold text-red-900">
+                  {analytics.handoffData.reduce((sum, week) => sum + week.takeovers, 0)}
+                </div>
+                <div className="text-xs text-red-700">This period</div>
               </div>
             </div>
           </CardContent>

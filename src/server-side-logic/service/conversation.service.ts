@@ -446,12 +446,13 @@ class ConversationService {
         }
 
         const response = await this.sendMessageToConversation(conversation.id, parsedMessages)
+        await this.removeMessagesFromCache(phoneNumberId, customerPhone, messages.map((message) => message.messageId))
 
         if ( response.sender_type !== SenderDetailType.AI ) {
             return
         }
 
-        await this.removeMessagesFromCache(phoneNumberId, customerPhone, messages.map((message) => message.messageId))
+        
         return this.sendWhatsappMessage(response.message, phoneNumberId,customerPhone)
     }
 
