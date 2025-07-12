@@ -317,19 +317,27 @@ const Index = () => {
     setIsModified(false);
   };
 
+  const handlePersonalityDataChange = useCallback((data: PersonalityData) => {
+    setPersonalityData(data);
+  }, []);
+
+  const handleModify = useCallback(() => {
+    setIsModified(true);
+  }, []);
+
   const tabData = [
     { id: 'personality', label: 'Personality & Identity', icon: Bot, color: 'text-blue-600' },
     // { id: 'response', label: 'Response Control', icon: MessageSquare, color: 'text-purple-600' },
-    { id: 'scenarios', label: 'Smart Scenarios', icon: GitBranch, color: 'text-green-600' },
+    // { id: 'scenarios', label: 'Smart Scenarios', icon: GitBranch, color: 'text-green-600' },
   ];
 
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
-        <div className="max-w-6xl mx-auto">
+        <div className="max-w-6xl mx-auto h-screen">
           <div className="flex items-center justify-center py-12">
             <div className="text-center space-y-4">
-              <Loader2 className="h-8 w-8 animate-spin text-blue-600 mx-auto" />
+              <Loader2 className="h-8 w-8 animate-spin text-black mx-auto" />
               <p className="text-gray-600">Loading agent configuration...</p>
             </div>
           </div>
@@ -440,8 +448,8 @@ const Index = () => {
               <div className="p-8">
                 <TabsContent value="personality" className="mt-0">
                   <PersonalitySection 
-                    onModify={() => setIsModified(true)} 
-                    onDataChange={setPersonalityData}
+                    onModify={handleModify} 
+                    onDataChange={handlePersonalityDataChange}
                     currentData={personalityData}
                   />
                 </TabsContent>

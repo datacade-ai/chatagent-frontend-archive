@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -74,10 +74,41 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
     !respondsLanguages.includes(lang.value)
   );
 
-  const handleChange = (callback: (value: string) => void) => (value: string) => {
+  const handleChange = useCallback((callback: (value: string) => void) => (value: string) => {
     callback(value);
     onModify();
-  };
+  }, [onModify]);
+
+  // Create individual memoized handlers for each radio group
+  const handleToneStyleChange = useCallback((value: string) => {
+    setToneStyle(value);
+    onModify();
+  }, [onModify]);
+
+  const handleFallbackBehaviorChange = useCallback((value: string) => {
+    setFallbackBehavior(value);
+    onModify();
+  }, [onModify]);
+
+  const handleEmojiUsageChange = useCallback((value: string) => {
+    setEmojiUsage(value);
+    onModify();
+  }, [onModify]);
+
+  const handleBotIdentityChange = useCallback((value: string) => {
+    setBotIdentity(value);
+    onModify();
+  }, [onModify]);
+
+  const handleFallbackMessageChange = useCallback((value: string) => {
+    setFallbackMessage(value);
+    onModify();
+  }, [onModify]);
+
+  const handleResponseLengthChange = useCallback((value: string) => {
+    setResponseLength(value);
+    onModify();
+  }, [onModify]);
 
   const handleResponseGuidelinesChange = (data: string[]) => {
     setResponseGuidelines(data);
@@ -142,9 +173,11 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
     onModify();
   };
 
-  // Sync component state when currentData changes
+  // Initialize component state from currentData only once
+  const [isInitialized, setIsInitialized] = useState(false);
+  
   useEffect(() => {
-    if (currentData) {
+    if (currentData && !isInitialized) {
       setBotIdentity(currentData.botIdentity || `You are Alex, a professional customer support assistant working for TechCorp Solutions. You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
       setToneStyle(currentData.toneStyle || 'professional');
       setUnderstandsLanguages(currentData.understandsLanguages || ['english']);
@@ -160,28 +193,32 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
       setResponseGuidelines(currentData.responseGuidelines || []);
       setComplexIssues(currentData.complexIssues || []);
       setResolutionSteps(currentData.resolutionSteps || []);
+      setIsInitialized(true);
     }
-  }, [currentData]);
+  }, [currentData, isInitialized]);
 
+  // Send data to parent only when state actually changes (not during initialization)
   useEffect(() => {
-    onDataChange({
-      botIdentity,
-      toneStyle,
-      understandsLanguages,
-      respondsLanguages,
-      emojiUsage,
-      responseLength,
-      fallbackMessage,
-      fallbackBehavior,
-      customTonePrompt,
-      customEmojiPrompt,
-      customLengthPrompt,
-      customFallbackPrompt,
-      responseGuidelines,
-      complexIssues,
-      resolutionSteps
-    });
-  }, [botIdentity, toneStyle, understandsLanguages, respondsLanguages, emojiUsage, responseLength, fallbackMessage, fallbackBehavior, customTonePrompt, customEmojiPrompt, customLengthPrompt, customFallbackPrompt, responseGuidelines, complexIssues, resolutionSteps, onDataChange]);
+    if (isInitialized) {
+      onDataChange({
+        botIdentity,
+        toneStyle,
+        understandsLanguages,
+        respondsLanguages,
+        emojiUsage,
+        responseLength,
+        fallbackMessage,
+        fallbackBehavior,
+        customTonePrompt,
+        customEmojiPrompt,
+        customLengthPrompt,
+        customFallbackPrompt,
+        responseGuidelines,
+        complexIssues,
+        resolutionSteps
+      });
+    }
+  }, [isInitialized, botIdentity, toneStyle, understandsLanguages, respondsLanguages, emojiUsage, responseLength, fallbackMessage, fallbackBehavior, customTonePrompt, customEmojiPrompt, customLengthPrompt, customFallbackPrompt, responseGuidelines, complexIssues, resolutionSteps]);
 
   // Generate dynamic preview message based on all settings
   const generatePreviewMessage = () => {
@@ -270,7 +307,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
               <Textarea
                 id="bot-identity"
                 value={botIdentity}
-                onChange={(e) => handleChange(setBotIdentity)(e.target.value)}
+                onChange={(e) => handleBotIdentityChange(e.target.value)}
                 placeholder="You are [Name], a [role] working for [Company]. You have [experience/background]. Your goal is to..."
                 className="mt-2 min-h-[120px] text-sm"
                 rows={6}
@@ -300,7 +337,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
             <CardDescription>How formal or casual should responses be?</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <RadioGroup value={toneStyle} onValueChange={handleChange(setToneStyle)} className="space-y-3">
+            <RadioGroup value={toneStyle} onValueChange={handleToneStyleChange} className="space-y-3">
               <div className="flex items-start space-x-3 p-3 rounded-lg border hover:bg-gray-50 transition-colors">
                 <RadioGroupItem value="professional" id="professional" className="mt-1" />
                 <div>
@@ -395,7 +432,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
           <CardContent className="space-y-4">
             <div>
               <Label className="text-base font-medium mb-3 block">Behavior Type</Label>
-              <RadioGroup value={fallbackBehavior} onValueChange={handleChange(setFallbackBehavior)} className="space-y-3">
+              <RadioGroup value={fallbackBehavior} onValueChange={handleFallbackBehaviorChange} className="space-y-3">
                 <div className="flex items-start space-x-3 p-3 rounded-lg border hover:bg-gray-50 transition-colors">
                   <RadioGroupItem value="ask-rephrase" id="ask-rephrase" className="mt-1" />
                   <div>
@@ -452,7 +489,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
               <Textarea
                 id="fallback-message"
                 value={fallbackMessage}
-                onChange={(e) => handleChange(setFallbackMessage)(e.target.value)}
+                onChange={(e) => handleFallbackMessageChange(e.target.value)}
                 placeholder="Enter the message to show when AI can't help"
                 className="mt-2"
                 rows={3}
@@ -633,7 +670,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                   <Plus className="h-3 w-3" />
                 </Button>
               </div>
-              <RadioGroup value={emojiUsage} onValueChange={handleChange(setEmojiUsage)} className="space-y-3">
+              <RadioGroup value={emojiUsage} onValueChange={handleEmojiUsageChange} className="space-y-3">
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="avoid" id="avoid" />
                   <Label htmlFor="avoid">Avoid unless customer uses them first</Label>
@@ -687,7 +724,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                   <Plus className="h-3 w-3" />
                 </Button>
               </div>
-              <Select value={responseLength} onValueChange={handleChange(setResponseLength)}>
+              <Select value={responseLength} onValueChange={handleResponseLengthChange}>
                 <SelectTrigger className="mt-2">
                   <SelectValue />
                 </SelectTrigger>

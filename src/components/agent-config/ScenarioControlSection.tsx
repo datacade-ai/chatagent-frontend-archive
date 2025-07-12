@@ -132,7 +132,7 @@ export function ScenarioHandlingSection({ onModify, onScenariosChange, currentSc
         onScenariosChange(scenarios);
       }
     }
-  }, [scenarios, onScenariosChange]);
+  }, [scenarios]);
 
   const addStep = () => {
     if (newScenario.currentStep?.condition && newScenario.currentStep?.action && (needsInstruction ? newScenario.currentStep?.instruction : true)) {
