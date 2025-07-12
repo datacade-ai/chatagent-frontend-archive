@@ -257,12 +257,14 @@ const Index = () => {
       }
       
       const supabase = createClient();
+      console.log('mainJson', mainJson);
 
       // Update the agent with new data
       const { error: updateError } = await supabase
         .from('agents')
         .update({
-          json_data: JSON.stringify(mainJson),
+          // json_data: mainJson,
+          json_data: mainJson,
           main_prompt: mainPrompt
         })
         .eq('id', agentId);
@@ -431,7 +433,7 @@ const Index = () => {
           <CardContent className="p-0">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
               <div className="border-b bg-gray-50/50">
-                <TabsList className="grid w-full grid-cols-2 gap-4 h-auto p-1 bg-transparent">
+                <TabsList className="grid w-full grid-cols-1 gap-4 h-auto p-1 bg-transparent">
                   {tabData.map((tab) => (
                     <TabsTrigger
                       key={tab.id}
