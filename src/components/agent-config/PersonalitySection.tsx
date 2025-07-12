@@ -319,7 +319,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
               <User className="h-5 w-5 text-blue-500" />
-              Bot Identity & Background
+              Agent Identity & Background
             </CardTitle>
             <CardDescription>Define who your assistant is, their role, experience, and purpose</CardDescription>
           </CardHeader>
@@ -335,7 +335,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                 rows={6}
               />
               <p className="text-sm text-gray-500 mt-2">
-                This detailed prompt will be used to establish your bot's identity, role, and purpose. Include name, company, experience, and responsibilities.
+                This detailed prompt will be used to establish your agent's identity, role, and purpose. Include name, company, experience, and responsibilities.
               </p>
             </div>
           </CardContent>
