@@ -154,14 +154,30 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   };
 
   const handleUnderstandsLanguageKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && filteredUnderstandsLanguages.length > 0) {
-      addUnderstandsLanguage(filteredUnderstandsLanguages[0].value);
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (filteredUnderstandsLanguages.length > 0) {
+        // Add the first filtered language
+        addUnderstandsLanguage(filteredUnderstandsLanguages[0].value);
+      } else if (understandsLanguageSearch.trim()) {
+        // Add custom language if no matches found but user typed something
+        const customLang = understandsLanguageSearch.trim().toLowerCase().replace(/\s+/g, '-');
+        addUnderstandsLanguage(customLang);
+      }
     }
   };
 
   const handleRespondsLanguageKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && filteredRespondsLanguages.length > 0) {
-      addRespondsLanguage(filteredRespondsLanguages[0].value);
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (filteredRespondsLanguages.length > 0) {
+        // Add the first filtered language
+        addRespondsLanguage(filteredRespondsLanguages[0].value);
+      } else if (respondsLanguageSearch.trim()) {
+        // Add custom language if no matches found but user typed something
+        const customLang = respondsLanguageSearch.trim().toLowerCase().replace(/\s+/g, '-');
+        addRespondsLanguage(customLang);
+      }
     }
   };
 
@@ -269,8 +285,14 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
         japanese: 'Japanese'
       };
       
-      const understandsLanguageNames = understandsLanguages.map((lang: string) => languageNames[lang as keyof typeof languageNames]).join(', ');
-      const respondsLanguageNames = respondsLanguages.map((lang: string) => languageNames[lang as keyof typeof languageNames]).join(', ');
+      const getLanguageDisplayName = (lang: string) => {
+        return languageNames[lang as keyof typeof languageNames] || 
+          // Format custom language: "hindi-urdu" -> "Hindi Urdu"
+          lang.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+      };
+      
+      const understandsLanguageNames = understandsLanguages.map(getLanguageDisplayName).join(', ');
+      const respondsLanguageNames = respondsLanguages.map(getLanguageDisplayName).join(', ');
       
       if (understandsLanguages.length === respondsLanguages.length && understandsLanguages.every((lang: string) => respondsLanguages.includes(lang))) {
         languageNote = ` I can communicate in ${respondsLanguageNames}.`;
@@ -519,10 +541,14 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                 {/* Selected language chips */}
                 <div className="flex flex-wrap gap-2 min-h-[2rem]">
                   {understandsLanguages.map((langValue: string) => {
-                    const langLabel = availableLanguages.find(l => l.value === langValue)?.label || langValue;
+                    const predefinedLang = availableLanguages.find(l => l.value === langValue);
+                    const langLabel = predefinedLang?.label || 
+                      // Format custom language: "hindi-urdu" -> "Hindi Urdu"
+                      langValue.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
                     return (
                       <Badge key={langValue} variant="secondary" className="flex items-center gap-1">
                         {langLabel}
+                        {!predefinedLang && <span className="text-xs opacity-70">(custom)</span>}
                         <X 
                           className="h-3 w-3 cursor-pointer hover:text-red-500" 
                           onClick={() => removeUnderstandsLanguage(langValue)}
@@ -532,49 +558,80 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                   })}
                 </div>
 
-                {/* Dropdown for adding languages */}
-                <DropdownMenu open={isUnderstandsLanguageDropdownOpen} onOpenChange={setIsUnderstandsLanguageDropdownOpen}>
-                  <DropdownMenuTrigger asChild>
-                    <div className="relative">
-                      <Input
-                        placeholder="Type to search and add languages..."
-                        value={understandsLanguageSearch}
-                        onChange={(e) => setUnderstandsLanguageSearch(e.target.value)}
-                        onKeyDown={handleUnderstandsLanguageKeyPress}
-                        onFocus={() => setIsUnderstandsLanguageDropdownOpen(true)}
-                        className="pr-8"
-                      />
-                      <ChevronDown className="absolute right-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                    </div>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent 
-                    className="w-full p-0 bg-white border shadow-lg z-50" 
-                    align="start"
-                    style={{ width: 'var(--radix-dropdown-menu-trigger-width)' }}
-                  >
-                    {filteredUnderstandsLanguages.length > 0 ? (
-                      <div className="max-h-48 overflow-y-auto">
-                        {filteredUnderstandsLanguages.map((lang) => (
-                          <div
-                            key={lang.value}
-                            className="px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 transition-colors"
-                            onClick={() => addUnderstandsLanguage(lang.value)}
-                          >
-                            {lang.label}
+                {/* Input and dropdown for adding languages */}
+                <div className="relative">
+                  <Input
+                    placeholder="Search or type custom language (e.g., Hindi, Urdu)..."
+                    value={understandsLanguageSearch}
+                    onChange={(e) => {
+                      setUnderstandsLanguageSearch(e.target.value);
+                      // Only open dropdown when user starts typing, close when empty
+                      if (e.target.value.trim()) {
+                        setIsUnderstandsLanguageDropdownOpen(true);
+                      } else {
+                        setIsUnderstandsLanguageDropdownOpen(false);
+                      }
+                    }}
+                    onKeyDown={handleUnderstandsLanguageKeyPress}
+                    onFocus={() => {
+                      // Only open dropdown if user has already typed something
+                      if (understandsLanguageSearch.trim()) {
+                        setIsUnderstandsLanguageDropdownOpen(true);
+                      }
+                    }}
+                    onBlur={() => {
+                      // Close dropdown when input loses focus, but with a delay to allow clicking on dropdown items
+                      setTimeout(() => {
+                        setIsUnderstandsLanguageDropdownOpen(false);
+                      }, 150);
+                    }}
+                    className="pr-8"
+                  />
+                  <ChevronDown 
+                    className="absolute right-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 cursor-pointer hover:text-gray-600" 
+                    onClick={() => setIsUnderstandsLanguageDropdownOpen(!isUnderstandsLanguageDropdownOpen)}
+                  />
+                  
+                  {/* Manual dropdown */}
+                  {isUnderstandsLanguageDropdownOpen && (
+                    <div className="absolute top-full left-0 right-0 mt-1 bg-white border shadow-lg z-50 rounded-md">
+                      {filteredUnderstandsLanguages.length > 0 ? (
+                        <div className="max-h-48 overflow-y-auto">
+                          {filteredUnderstandsLanguages.map((lang) => (
+                            <div
+                              key={lang.value}
+                              className="px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 transition-colors"
+                              onClick={() => addUnderstandsLanguage(lang.value)}
+                            >
+                              {lang.label}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div>
+                          {understandsLanguageSearch.trim() ? (
+                            <div
+                              className="px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 transition-colors border-b"
+                              onClick={() => {
+                                const customLang = understandsLanguageSearch.trim().toLowerCase().replace(/\s+/g, '-');
+                                addUnderstandsLanguage(customLang);
+                              }}
+                            >
+                              <span className="text-blue-600">+ Add "{understandsLanguageSearch}" as custom language</span>
+                            </div>
+                          ) : null}
+                          <div className="px-3 py-2 text-sm text-gray-500">
+                            {understandsLanguageSearch ? 'Press Enter or click above to add custom language' : 'All languages selected'}
                           </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="px-3 py-2 text-sm text-gray-500">
-                        {understandsLanguageSearch ? 'No languages found' : 'All languages selected'}
-                      </div>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <p className="text-sm text-gray-500 mt-2">
-                Languages your AI can understand when customers write to it.
+                Languages your AI can understand when customers write to it. You can select from predefined languages or add custom ones.
               </p>
             </div>
 
@@ -587,10 +644,14 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                 {/* Selected language chips */}
                 <div className="flex flex-wrap gap-2 min-h-[2rem]">
                   {respondsLanguages.map((langValue: string) => {
-                    const langLabel = availableLanguages.find(l => l.value === langValue)?.label || langValue;
+                    const predefinedLang = availableLanguages.find(l => l.value === langValue);
+                    const langLabel = predefinedLang?.label || 
+                      // Format custom language: "hindi-urdu" -> "Hindi Urdu"
+                      langValue.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
                     return (
                       <Badge key={langValue} variant="secondary" className="flex items-center gap-1">
                         {langLabel}
+                        {!predefinedLang && <span className="text-xs opacity-70">(custom)</span>}
                         <X 
                           className="h-3 w-3 cursor-pointer hover:text-red-500" 
                           onClick={() => removeRespondsLanguage(langValue)}
@@ -600,49 +661,80 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                   })}
                 </div>
 
-                {/* Dropdown for adding languages */}
-                <DropdownMenu open={isRespondsLanguageDropdownOpen} onOpenChange={setIsRespondsLanguageDropdownOpen}>
-                  <DropdownMenuTrigger asChild>
-                    <div className="relative">
-                      <Input
-                        placeholder="Type to search and add languages..."
-                        value={respondsLanguageSearch}
-                        onChange={(e) => setRespondsLanguageSearch(e.target.value)}
-                        onKeyDown={handleRespondsLanguageKeyPress}
-                        onFocus={() => setIsRespondsLanguageDropdownOpen(true)}
-                        className="pr-8"
-                      />
-                      <ChevronDown className="absolute right-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                    </div>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent 
-                    className="w-full p-0 bg-white border shadow-lg z-50" 
-                    align="start"
-                    style={{ width: 'var(--radix-dropdown-menu-trigger-width)' }}
-                  >
-                    {filteredRespondsLanguages.length > 0 ? (
-                      <div className="max-h-48 overflow-y-auto">
-                        {filteredRespondsLanguages.map((lang) => (
-                          <div
-                            key={lang.value}
-                            className="px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 transition-colors"
-                            onClick={() => addRespondsLanguage(lang.value)}
-                          >
-                            {lang.label}
+                {/* Input and dropdown for adding languages */}
+                <div className="relative">
+                  <Input
+                    placeholder="Search or type custom language (e.g., Hindi, Urdu)..."
+                    value={respondsLanguageSearch}
+                    onChange={(e) => {
+                      setRespondsLanguageSearch(e.target.value);
+                      // Only open dropdown when user starts typing, close when empty
+                      if (e.target.value.trim()) {
+                        setIsRespondsLanguageDropdownOpen(true);
+                      } else {
+                        setIsRespondsLanguageDropdownOpen(false);
+                      }
+                    }}
+                    onKeyDown={handleRespondsLanguageKeyPress}
+                    onFocus={() => {
+                      // Only open dropdown if user has already typed something
+                      if (respondsLanguageSearch.trim()) {
+                        setIsRespondsLanguageDropdownOpen(true);
+                      }
+                    }}
+                    onBlur={() => {
+                      // Close dropdown when input loses focus, but with a delay to allow clicking on dropdown items
+                      setTimeout(() => {
+                        setIsRespondsLanguageDropdownOpen(false);
+                      }, 150);
+                    }}
+                    className="pr-8"
+                  />
+                  <ChevronDown 
+                    className="absolute right-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 cursor-pointer hover:text-gray-600" 
+                    onClick={() => setIsRespondsLanguageDropdownOpen(!isRespondsLanguageDropdownOpen)}
+                  />
+                  
+                  {/* Manual dropdown */}
+                  {isRespondsLanguageDropdownOpen && (
+                    <div className="absolute top-full left-0 right-0 mt-1 bg-white border shadow-lg z-50 rounded-md">
+                      {filteredRespondsLanguages.length > 0 ? (
+                        <div className="max-h-48 overflow-y-auto">
+                          {filteredRespondsLanguages.map((lang) => (
+                            <div
+                              key={lang.value}
+                              className="px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 transition-colors"
+                              onClick={() => addRespondsLanguage(lang.value)}
+                            >
+                              {lang.label}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div>
+                          {respondsLanguageSearch.trim() ? (
+                            <div
+                              className="px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 transition-colors border-b"
+                              onClick={() => {
+                                const customLang = respondsLanguageSearch.trim().toLowerCase().replace(/\s+/g, '-');
+                                addRespondsLanguage(customLang);
+                              }}
+                            >
+                              <span className="text-blue-600">+ Add "{respondsLanguageSearch}" as custom language</span>
+                            </div>
+                          ) : null}
+                          <div className="px-3 py-2 text-sm text-gray-500">
+                            {respondsLanguageSearch ? 'Press Enter or click above to add custom language' : 'All languages selected'}
                           </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="px-3 py-2 text-sm text-gray-500">
-                        {respondsLanguageSearch ? 'No languages found' : 'All languages selected'}
-                      </div>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <p className="text-sm text-gray-500 mt-2">
-                Languages your AI can use when responding to customers.
+                Languages your AI can use when responding to customers. You can select from predefined languages or add custom ones.
               </p>
             </div>
           </CardContent>
