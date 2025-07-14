@@ -1,18 +1,17 @@
 'use client'
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useState, useEffect, useCallback } from 'react';
+import { Card, CardContent} from '@/components/ui/card';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Bot, Settings, MessageSquare, GitBranch, Eye, Loader2 } from 'lucide-react';
+import { Bot, Loader2 } from 'lucide-react';
 import { PersonalitySection } from '@/components/agent-config/PersonalitySection';
 import { ScenarioHandlingSection } from '@/components/agent-config/ScenarioControlSection';
-import { ResponseControlSection } from '@/components/agent-config/ResponseControlSection';
 import { PromptPreview } from '@/components/agent-config/PromptPreview';
 import { toast } from '@/hooks/use-toast';
 import { createClient } from '../../../../../../supabase/client';
 import { useParams } from 'next/navigation';
-import { Step, Scenario, TonePair, PersonalityData } from '@/types/agent-config';
+import { Scenario, PersonalityData } from '@/types/agent-config';
 
 const Index = () => {
   const params = useParams();

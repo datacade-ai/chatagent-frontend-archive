@@ -583,10 +583,10 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
-                        <h4 className="font-medium text-sm truncate max-w-[200px]">{tone.heading}</h4>
+                        <h4 className="font-medium text-sm truncate max-w-[150px]">{tone.heading}</h4>
                         {!hasCustomTone && <Badge variant="secondary" className="text-xs">Default</Badge>}
                       </div>
-                      <p className="text-xs text-gray-600 mt-1 truncate max-w-[350px]">{tone.definition}</p>
+                      <p className="text-xs text-gray-600 mt-1 truncate max-w-[250px]">{tone.definition}</p>
                     </div>
                     <div className="flex gap-1">
                       <Button
