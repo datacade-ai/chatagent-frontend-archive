@@ -24,6 +24,17 @@ interface PersonalitySectionProps {
 export function PersonalitySection({ onModify, onDataChange, currentData }: PersonalitySectionProps) {
   console.log('currentData --->', currentData);
 
+  // Function to determine emojiUsage from emoji text
+  const getEmojiUsageFromText = (emojiText: string) => {
+    if (emojiText.toLowerCase().includes('never') || emojiText.toLowerCase().includes('don\'t use')) {
+      return 'never';
+    } else if (emojiText.toLowerCase().includes('appropriate') || emojiText.toLowerCase().includes('when suitable')) {
+      return 'allowed';
+    } else {
+      return 'avoid'; // default
+    }
+  };
+
   // Bot identity components - using metadata directly from backend
   const [agentName, setAgentName] = useState(currentData?.metadata?.agentName || 'Alex');
   const [organization, setOrganization] = useState(currentData?.metadata?.organization || 'TechCorp Solutions');
@@ -52,7 +63,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   // Other states (keeping as they were)
   const [understandsLanguages, setUnderstandsLanguages] = useState(currentData?.language?.understand || ['English']);
   const [respondsLanguages, setRespondsLanguages] = useState(currentData?.language?.respond || ['English']);
-  const [emojiUsage, setEmojiUsage] = useState(currentData?.emojiUsage || 'avoid');
+  const [emojiUsage, setEmojiUsage] = useState(getEmojiUsageFromText(currentData?.emoji || 'Use emojis when appropriate to make conversations more engaging'));
   const [emojiInstructions, setEmojiInstructions] = useState(currentData?.emoji || 'Use emojis when appropriate to make conversations more engaging');
 
   // Custom prompts
@@ -100,6 +111,24 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   // Create individual memoized handlers
   const handleEmojiUsageChange = useCallback((value: string) => {
     setEmojiUsage(value);
+    
+    // Update emoji instructions based on selection
+    let newEmojiInstructions = '';
+    switch (value) {
+      case 'avoid':
+        newEmojiInstructions = 'Avoid emojis unless the customer uses them first';
+        break;
+      case 'allowed':
+        newEmojiInstructions = 'Use emojis when appropriate to make conversations more engaging';
+        break;
+      case 'never':
+        newEmojiInstructions = 'Never use emojis in responses';
+        break;
+      default:
+        newEmojiInstructions = 'Avoid emojis unless the customer uses them first';
+    }
+    
+    setEmojiInstructions(newEmojiInstructions);
     onModify();
   }, [onModify]);
 
@@ -143,7 +172,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
     const genderText = gend === 'male' ? 'His' : gend === 'female' ? 'Her' : 'Their';
     const structuredSentence = `You are ${name}, working for the organization ${org}. Your gender is ${gend}.`;
     const fullIdentity = additional ? `${structuredSentence} ${additional}` : structuredSentence;
-    console.log('Generated identity:', fullIdentity); // Debug log
+    // console.log('Generated identity:', fullIdentity); // Debug log
     setIdentity(fullIdentity);
     onModify();
   }, [onModify]);
@@ -269,8 +298,10 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
       setHasCustomTone(!!currentData.tone);
       setUnderstandsLanguages(currentData.language?.understand || ['English']);
       setRespondsLanguages(currentData.language?.respond || ['English']);
-      setEmojiUsage(currentData.emojiUsage || 'avoid');
-      setEmojiInstructions(currentData.emoji || 'Use emojis when appropriate to make conversations more engaging');
+      // Derive emoji usage from existing emoji field content
+      const emojiText = currentData.emoji || 'Use emojis when appropriate to make conversations more engaging';
+      setEmojiInstructions(emojiText);
+      setEmojiUsage(getEmojiUsageFromText(emojiText));
       setCustomEmojiPrompt(currentData.customEmojiPrompt || '');
       setCustomLanguagePrompt(currentData.customLanguagePrompt || '');
       setResponseGuidelines(currentData.response || []);
@@ -583,10 +614,10 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
-                        <h4 className="font-medium text-sm truncate max-w-[150px]">{tone.heading}</h4>
+                        <h4 className="font-medium text-sm truncate max-w-[200px]">{tone.heading}</h4>
                         {!hasCustomTone && <Badge variant="secondary" className="text-xs">Default</Badge>}
                       </div>
-                      <p className="text-xs text-gray-600 mt-1 truncate max-w-[250px]">{tone.definition}</p>
+                      <p className="text-xs text-gray-600 mt-1 truncate max-w-[350px]">{tone.definition}</p>
                     </div>
                     <div className="flex gap-1">
                       <Button
@@ -1127,96 +1158,6 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
           </CardContent>
         </Card>
 
-
-
-        {/* Fallback Behavior */}
-        {/* <Card className="border-sm hover:border-amber-200 transition-colors col-span-full">
-          <CardHeader>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <HelpCircle className="h-5 w-5 text-amber-500" />
-              Closing Behavior
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowCustomClosing(!showCustomClosing)}
-                className="ml-auto h-6 w-6 p-0"
-              >
-                <Plus className="h-3 w-3" />
-              </Button>
-            </CardTitle>
-            <CardDescription>What should your AI do when it can't answer a question?</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <Label className="text-base font-medium mb-3 block">Behavior Type</Label>
-              <RadioGroup value={closingBehavior} onValueChange={handleClosingBehaviorChange} className="space-y-3">
-                <div className="flex items-start space-x-3 p-3 rounded-lg border hover:bg-gray-50 transition-colors">
-                  <RadioGroupItem value="ask-rephrase" id="ask-rephrase" className="mt-1" />
-                  <div>
-                    <Label htmlFor="ask-rephrase" className="font-medium cursor-pointer text-base">
-                      Ask customer to rephrase
-                    </Label>
-                    <p className="text-sm text-gray-600 mt-1">
-                      "I didn't quite understand that. Could you try asking in a different way?"
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start space-x-3 p-3 rounded-lg border hover:bg-gray-50 transition-colors">
-                  <RadioGroupItem value="escalate" id="escalate" className="mt-1" />
-                  <div>
-                    <Label htmlFor="escalate" className="font-medium cursor-pointer text-base">
-                      Connect to human support
-                    </Label>
-                    <p className="text-sm text-gray-600 mt-1">
-                      "Let me connect you with someone who can help you better!"
-                    </p>
-                  </div>
-                </div>
-              </RadioGroup>
-
-              {showCustomClosing && (
-                <div className="mt-4 p-4 bg-gray-50 rounded-lg border">
-                  <div className="flex items-center justify-between mb-2">
-                    <Label className="text-sm font-medium">Custom Fallback Prompt</Label>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowCustomClosing(false)}
-                      className="h-6 w-6 p-0"
-                    >
-                      <X className="h-3 w-3" />
-                    </Button>
-                  </div>
-                  <Textarea
-                    value={customClosingPrompt}
-                    onChange={(e) => handleCustomPromptChange('fallback', e.target.value)}
-                    placeholder="Enter custom instructions for fallback behavior..."
-                    className="text-sm"
-                    rows={3}
-                  />
-                  <p className="text-xs text-gray-500 mt-1">
-                    This will override the selected fallback behavior in the generated prompt
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div className="pt-4 border-t">
-              <Label htmlFor="fallback-message" className="text-base font-medium">Custom Message</Label>
-              <Textarea
-                id="fallback-message"
-                value={closingMessage}
-                onChange={(e) => handleClosingMessageChange(e.target.value)}
-                placeholder="Enter the message to show when AI can't help"
-                className="mt-2"
-                rows={3}
-              />
-              <p className="text-sm text-gray-500 mt-2">
-                Keep it friendly and reassuring for the best customer experience
-              </p>
-            </div>
-          </CardContent>
-        </Card> */}
       </div>
 
 

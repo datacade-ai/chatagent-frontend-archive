@@ -1,6 +1,6 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react';
-import { Card, CardContent} from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -11,7 +11,7 @@ import { PromptPreview } from '@/components/agent-config/PromptPreview';
 import { toast } from '@/hooks/use-toast';
 import { createClient } from '../../../../../../supabase/client';
 import { useParams } from 'next/navigation';
-import { Scenario, PersonalityData } from '@/types/agent-config';
+import {  Scenario, PersonalityData } from '@/types/agent-config';
 
 const Index = () => {
   const params = useParams();
@@ -46,6 +46,7 @@ const Index = () => {
       additionalIdentity: 'You have 5+ years of experience in technical support and customer service.'
     },
     response: [],
+    
     complex: [],
     resolution: []
   });
@@ -85,9 +86,7 @@ const Index = () => {
         // Parse and populate data from database
         if (agentData.json_data) {
           try {
-            console.log('agentData ------>', agentData);
             const configData = agentData.json_data;
-            console.log('configData ------>', configData);
             
             // Update personality data from database with new structure
             if (configData.identity || configData.objective || configData.tone || configData.personality) {
@@ -222,9 +221,6 @@ const Index = () => {
 
     // Clean up the timer if user makes more changes
     return () => clearTimeout(generatePromptTimer);
-
-    // Log to console for debugging
-    console.log('Main JSON:', updatedJson);
   }, [personalityData, scenarios]);
 
   const handleSave = useCallback(async (isAutoSave = false) => {
