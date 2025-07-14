@@ -13,16 +13,18 @@ import ResponseGuidelinesSection from '@/components/config/ResponseGuidelinesSec
 import ComplexIssues from './ComplexIssues';
 import ResolutionSection from './ResolutionSection';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
+import { Step, Scenario, TonePair, PersonalityData } from '@/types/agent-config';
+
 interface PersonalitySectionProps {
   onModify: () => void;
-  onDataChange: (data: any) => void;
-  currentData?: any;
+  onDataChange: (data: PersonalityData) => void;
+  currentData?: PersonalityData;
 }
 
 export function PersonalitySection({ onModify, onDataChange, currentData }: PersonalitySectionProps) {
   // Bot identity and objectives
   const [identity, setIdentity] = useState(currentData?.identity || `You are Alex, a professional customer support assistant working for TechCorp Solutions.`);
-  const [objectives, setObjectives] = useState(currentData?.objectives || `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
+  const [objective, setObjective] = useState(currentData?.objective || `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
   
   // Tone pairs - array of objects with heading and definition
   const [tonePairs, setTonePairs] = useState(currentData?.tone || [
@@ -97,7 +99,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   }, [onModify]);
 
   const handleObjectivesChange = useCallback((value: string) => {
-    setObjectives(value);
+    setObjective(value);
     onModify();
   }, [onModify]);
 
@@ -204,7 +206,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   useEffect(() => {
     if (currentData && !isInitialized) {
       setIdentity(currentData.identity || `You are Alex, a professional customer support assistant working for TechCorp Solutions.`);
-      setObjectives(currentData.objectives || `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
+      setObjective(currentData.objective || `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
       setTonePairs(currentData.tone || [{ heading: "Professional and Polite", definition: "You must be professional and formal. Use precise language and avoid slang or contractions." }]);
       setUnderstandsLanguages(currentData.language?.understand || ['English']);
       setRespondsLanguages(currentData.language?.respond || ['English']);
@@ -224,7 +226,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
     if (isInitialized) {
       onDataChange({
         identity,
-        objectives,
+        objective,
         tone: tonePairs,
         emoji: emojiInstructions,
         language: {
@@ -240,7 +242,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
         customLanguagePrompt
       });
     }
-  }, [isInitialized, identity, objectives, tonePairs, emojiInstructions, understandsLanguages, respondsLanguages, responseGuidelines, complexIssues, resolutionSteps, emojiUsage, customEmojiPrompt, customLanguagePrompt]);
+  }, [isInitialized, identity, objective, tonePairs, emojiInstructions, understandsLanguages, respondsLanguages, responseGuidelines, complexIssues, resolutionSteps, emojiUsage, customEmojiPrompt, customLanguagePrompt]);
 
   // Generate dynamic preview message based on all settings
   const generatePreviewMessage = () => {
@@ -364,7 +366,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
               </div>
               <Textarea
                 id="agent-objectives"
-                value={objectives}
+                value={objective}
                 onChange={(e) => handleObjectivesChange(e.target.value)}
                 placeholder="Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor."
                 className="mt-2 min-h-[120px] text-sm"

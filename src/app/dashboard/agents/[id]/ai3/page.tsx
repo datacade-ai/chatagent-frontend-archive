@@ -12,36 +12,7 @@ import { PromptPreview } from '@/components/agent-config/PromptPreview';
 import { toast } from '@/hooks/use-toast';
 import { createClient } from '../../../../../../supabase/client';
 import { useParams } from 'next/navigation';
-
-interface Scenario {
-  id: string;
-  name: string;
-  trigger: string;
-  steps: Array<{
-    condition: string;
-    action: string;
-    instruction?: string;
-  }>;
-}
-
-interface TonePair {
-  heading: string;
-  definition: string;
-}
-
-interface PersonalityData {
-  identity: string;
-  objectives: string;
-  tone: TonePair[];
-  emoji: string;
-  language: {
-    understand: string[];
-    respond: string[];
-  };
-  response: string[];
-  complex: string[];
-  resolution: string[];
-}
+import { Step, Scenario, TonePair, PersonalityData } from '@/types/agent-config';
 
 const Index = () => {
   const params = useParams();
@@ -59,7 +30,7 @@ const Index = () => {
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [personalityData, setPersonalityData] = useState<PersonalityData>({
     identity: `You are Alex, a professional customer support assistant working for TechCorp Solutions.`,
-    objectives: `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`,
+    objective: `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`,
     tone: [
       { heading: "Professional and Polite", definition: "You must be professional and formal. Use precise language and avoid slang or contractions." }
     ],
@@ -116,7 +87,7 @@ const Index = () => {
               if (configData.identity) {
                 setPersonalityData({
                   identity: configData.identity || personalityData.identity,
-                  objectives: configData.objectives || personalityData.objectives,
+                  objective: configData.objective || personalityData.objective,
                   tone: configData.tone || personalityData.tone,
                   emoji: configData.emoji || personalityData.emoji,
                   language: {
@@ -132,7 +103,7 @@ const Index = () => {
               else if (configData.personality) {
                 setPersonalityData({
                   identity: configData.personality.bot_identity || personalityData.identity,
-                  objectives: configData.personality.objectives || personalityData.objectives,
+                  objective: configData.personality.objective || personalityData.objective,
                   tone: configData.personality.tone || [
                     { heading: "Professional and Polite", definition: "You must be professional and formal. Use precise language and avoid slang or contractions." }
                   ],
@@ -189,7 +160,7 @@ const Index = () => {
   useEffect(() => {
     const updatedJson = {
       identity: personalityData?.identity || '',
-      objectives: personalityData?.objectives || '',
+      objective: personalityData?.objective|| '',
       tone: personalityData?.tone || [],
       emoji: personalityData?.emoji || '',
       language: {
