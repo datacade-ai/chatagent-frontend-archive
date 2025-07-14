@@ -12,36 +12,7 @@ import { PromptPreview } from '@/components/agent-config/PromptPreview';
 import { toast } from '@/hooks/use-toast';
 import { createClient } from '../../../../../../supabase/client';
 import { useParams } from 'next/navigation';
-
-interface Scenario {
-  id: string;
-  name: string;
-  trigger: string;
-  steps: Array<{
-    condition: string;
-    action: string;
-    instruction?: string;
-  }>;
-}
-
-interface TonePair {
-  heading: string;
-  definition: string;
-}
-
-interface PersonalityData {
-  identity: string;
-  objective: string;
-  tone: TonePair[];
-  emoji: string;
-  language: {
-    understand: string[];
-    respond: string[];
-  };
-  response: string[];
-  complex: string[];
-  resolution: string[];
-}
+import { Step, Scenario, TonePair, PersonalityData } from '@/types/agent-config';
 
 const Index = () => {
   const params = useParams();

@@ -13,10 +13,12 @@ import ResponseGuidelinesSection from '@/components/config/ResponseGuidelinesSec
 import ComplexIssues from './ComplexIssues';
 import ResolutionSection from './ResolutionSection';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
+import { Step, Scenario, TonePair, PersonalityData } from '@/types/agent-config';
+
 interface PersonalitySectionProps {
   onModify: () => void;
-  onDataChange: (data: any) => void;
-  currentData?: any;
+  onDataChange: (data: PersonalityData) => void;
+  currentData?: PersonalityData;
 }
 
 export function PersonalitySection({ onModify, onDataChange, currentData }: PersonalitySectionProps) {
@@ -97,7 +99,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   }, [onModify]);
 
   const handleObjectivesChange = useCallback((value: string) => {
-    setObjectives(value);
+    setObjective(value);
     onModify();
   }, [onModify]);
 

@@ -8,19 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { GitBranch, Plus, Trash2, ArrowRight, Lightbulb, Info, ShoppingCart, Ban, HelpCircle, Edit } from 'lucide-react';
-
-interface Step {
-  condition: string;
-  action: string;
-  instruction?: string;
-}
-
-interface Scenario {
-  id: string;
-  name: string;
-  trigger: string;
-  steps: Step[];
-}
+import { Step, Scenario } from '@/types/agent-config';
 
 interface ScenarioHandlingSectionProps {
   onModify: () => void;
