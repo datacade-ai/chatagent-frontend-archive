@@ -27,18 +27,18 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   const [responseLength, setResponseLength] = useState(currentData?.responseLength || 'medium');
 
   // Fallback behavior states
-  const [fallbackMessage, setFallbackMessage] = useState(currentData?.fallbackMessage || "I'm not sure about that specific question. Let me connect you with one of our team members who can better assist you.");
-  const [fallbackBehavior, setFallbackBehavior] = useState(currentData?.fallbackBehavior || 'escalate');
+  const [closingMessage, setClosingMessage] = useState(currentData?.closingMessage || "I'm not sure about that specific question. Let me connect you with one of our team members who can better assist you.");
+  const [closingBehavior, setClosingBehavior] = useState(currentData?.closingBehavior || 'escalate');
 
   // Custom prompt states
   const [customTonePrompt, setCustomTonePrompt] = useState(currentData?.customTonePrompt || '');
   const [customEmojiPrompt, setCustomEmojiPrompt] = useState(currentData?.customEmojiPrompt || '');
   const [customLengthPrompt, setCustomLengthPrompt] = useState(currentData?.customLengthPrompt || '');
-  const [customFallbackPrompt, setCustomFallbackPrompt] = useState(currentData?.customFallbackPrompt || '');
+  const [customClosingPrompt, setCustomClosingPrompt] = useState(currentData?.customClosingPrompt || '');
   const [showCustomTone, setShowCustomTone] = useState(false);
   const [showCustomEmoji, setShowCustomEmoji] = useState(false);
   const [showCustomLength, setShowCustomLength] = useState(false);
-  const [showCustomFallback, setShowCustomFallback] = useState(false);
+  const [showCustomClosing, setShowCustomClosing] = useState(false);
 
   // Language dropdown states for understands
   const [understandsLanguageSearch, setUnderstandsLanguageSearch] = useState('');
@@ -85,8 +85,8 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
     onModify();
   }, [onModify]);
 
-  const handleFallbackBehaviorChange = useCallback((value: string) => {
-    setFallbackBehavior(value);
+  const handleClosingBehaviorChange = useCallback((value: string) => {
+    setClosingBehavior(value);
     onModify();
   }, [onModify]);
 
@@ -100,8 +100,8 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
     onModify();
   }, [onModify]);
 
-  const handleFallbackMessageChange = useCallback((value: string) => {
-    setFallbackMessage(value);
+  const handleClosingMessageChange = useCallback((value: string) => {
+    setClosingMessage(value);
     onModify();
   }, [onModify]);
 
@@ -185,7 +185,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
     if (type === 'tone') setCustomTonePrompt(value);
     else if (type === 'emoji') setCustomEmojiPrompt(value);
     else if (type === 'length') setCustomLengthPrompt(value);
-    else setCustomFallbackPrompt(value);
+    else setCustomClosingPrompt(value);
     onModify();
   };
 
@@ -200,12 +200,12 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
       setRespondsLanguages(currentData.respondsLanguages || ['english']);
       setEmojiUsage(currentData.emojiUsage || 'avoid');
       setResponseLength(currentData.responseLength || 'medium');
-      setFallbackMessage(currentData.fallbackMessage || "I'm not sure about that specific question. Let me connect you with one of our team members who can better assist you.");
-      setFallbackBehavior(currentData.fallbackBehavior || 'escalate');
+      setClosingMessage(currentData.closingMessage || "I'm not sure about that specific question. Let me connect you with one of our team members who can better assist you.");
+      setClosingBehavior(currentData.closingBehavior || 'escalate');
       setCustomTonePrompt(currentData.customTonePrompt || '');
       setCustomEmojiPrompt(currentData.customEmojiPrompt || '');
       setCustomLengthPrompt(currentData.customLengthPrompt || '');
-      setCustomFallbackPrompt(currentData.customFallbackPrompt || '');
+      setCustomClosingPrompt(currentData.customClosingPrompt || '');
       setResponseGuidelines(currentData.responseGuidelines || []);
       setComplexIssues(currentData.complexIssues || []);
       setResolutionSteps(currentData.resolutionSteps || []);
@@ -223,18 +223,18 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
         respondsLanguages,
         emojiUsage,
         responseLength,
-        fallbackMessage,
-        fallbackBehavior,
+        closingMessage,
+        closingBehavior,
         customTonePrompt,
         customEmojiPrompt,
         customLengthPrompt,
-        customFallbackPrompt,
+        customClosingPrompt,
         responseGuidelines,
         complexIssues,
         resolutionSteps
       });
     }
-  }, [isInitialized, botIdentity, toneStyle, understandsLanguages, respondsLanguages, emojiUsage, responseLength, fallbackMessage, fallbackBehavior, customTonePrompt, customEmojiPrompt, customLengthPrompt, customFallbackPrompt, responseGuidelines, complexIssues, resolutionSteps]);
+  }, [isInitialized, botIdentity, toneStyle, understandsLanguages, respondsLanguages, emojiUsage, responseLength, closingMessage, closingBehavior, customTonePrompt, customEmojiPrompt, customLengthPrompt, customClosingPrompt, responseGuidelines, complexIssues, resolutionSteps]);
 
   // Generate dynamic preview message based on all settings
   const generatePreviewMessage = () => {
@@ -439,11 +439,11 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
               <HelpCircle className="h-5 w-5 text-amber-500" />
-              Fallback Behavior
+              Closing Behavior
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setShowCustomFallback(!showCustomFallback)}
+                onClick={() => setShowCustomClosing(!showCustomClosing)}
                 className="ml-auto h-6 w-6 p-0"
               >
                 <Plus className="h-3 w-3" />
@@ -454,7 +454,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
           <CardContent className="space-y-4">
             <div>
               <Label className="text-base font-medium mb-3 block">Behavior Type</Label>
-              <RadioGroup value={fallbackBehavior} onValueChange={handleFallbackBehaviorChange} className="space-y-3">
+              <RadioGroup value={closingBehavior} onValueChange={handleClosingBehaviorChange} className="space-y-3">
                 <div className="flex items-start space-x-3 p-3 rounded-lg border hover:bg-gray-50 transition-colors">
                   <RadioGroupItem value="ask-rephrase" id="ask-rephrase" className="mt-1" />
                   <div>
@@ -479,21 +479,21 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                 </div>
               </RadioGroup>
 
-              {showCustomFallback && (
+              {showCustomClosing && (
                 <div className="mt-4 p-4 bg-gray-50 rounded-lg border">
                   <div className="flex items-center justify-between mb-2">
                     <Label className="text-sm font-medium">Custom Fallback Prompt</Label>
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setShowCustomFallback(false)}
+                      onClick={() => setShowCustomClosing(false)}
                       className="h-6 w-6 p-0"
                     >
                       <X className="h-3 w-3" />
                     </Button>
                   </div>
                   <Textarea
-                    value={customFallbackPrompt}
+                    value={customClosingPrompt}
                     onChange={(e) => handleCustomPromptChange('fallback', e.target.value)}
                     placeholder="Enter custom instructions for fallback behavior..."
                     className="text-sm"
@@ -510,8 +510,8 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
               <Label htmlFor="fallback-message" className="text-base font-medium">Custom Message</Label>
               <Textarea
                 id="fallback-message"
-                value={fallbackMessage}
-                onChange={(e) => handleFallbackMessageChange(e.target.value)}
+                value={closingMessage}
+                onChange={(e) => handleClosingMessageChange(e.target.value)}
                 placeholder="Enter the message to show when AI can't help"
                 className="mt-2"
                 rows={3}

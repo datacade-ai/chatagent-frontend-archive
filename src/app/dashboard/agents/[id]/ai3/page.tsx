@@ -31,12 +31,12 @@ interface PersonalityData {
   respondsLanguages: string[];
   emojiUsage: string;
   responseLength: string;
-  fallbackMessage: string;
-  fallbackBehavior: string;
+  closingMessage: string;
+  closingBehavior: string;
   customTonePrompt?: string;
   customEmojiPrompt?: string;
   customLengthPrompt?: string;
-  customFallbackPrompt?: string;
+  customClosingPrompt?: string;
   responseGuidelines?: string[];
   complexIssues?: string[];
   resolutionSteps?: string[];
@@ -63,8 +63,8 @@ const Index = () => {
     respondsLanguages: ['english'],
     emojiUsage: 'avoid',
     responseLength: 'medium',
-    fallbackMessage: "I'm not sure about that specific question. Let me connect you with one of our team members who can better assist you.",
-    fallbackBehavior: 'escalate'
+    closingMessage: "I'm not sure about that specific question. Let me connect you with one of our team members who can better assist you.",
+    closingBehavior: 'escalate'
   });
   const [responseControlData, setResponseControlData] = useState({
     responseLength: 'medium'
@@ -113,12 +113,12 @@ const Index = () => {
                 respondsLanguages: configData.personality.responds_languages || configData.personality.supported_languages || ['english'],
                 emojiUsage: configData.personality.emoji_usage_policy || 'avoid',
                 responseLength: configData.personality.response_length_preference || 'medium',
-                fallbackMessage: configData.personality.fallback_message || "I'm not sure about that specific question. Let me connect you with one of our team members who can better assist you.",
-                fallbackBehavior: configData.personality.fallback_behavior || 'escalate',
+                closingMessage: configData.personality.closing_message || "I'm not sure about that specific question. Let me connect you with one of our team members who can better assist you.",
+                closingBehavior: configData.personality.closing_behavior || 'escalate',
                 customTonePrompt: configData.personality.custom_instructions?.tone_prompt || '',
                 customEmojiPrompt: configData.personality.custom_instructions?.emoji_prompt || '',
                 customLengthPrompt: configData.personality.custom_instructions?.length_prompt || '',
-                customFallbackPrompt: configData.personality.custom_instructions?.fallback_prompt || '',
+                customClosingPrompt: configData.personality.custom_instructions?.closing_prompt || '',
                 responseGuidelines: configData.guidelines?.response_guidelines || [],
                 complexIssues: configData.guidelines?.complex_issues || [],
                 resolutionSteps: configData.guidelines?.resolution_steps || []
@@ -176,13 +176,13 @@ const Index = () => {
         responds_languages: respondsLanguages,
         emoji_usage_policy: personalityData?.emojiUsage || 'avoid',
         response_length_preference: personalityData?.responseLength || 'medium',
-        fallback_message: personalityData?.fallbackMessage || '',
-        fallback_behavior: personalityData?.fallbackBehavior || 'escalate',
+        closing_message: personalityData?.closingMessage || '',
+        closing_behavior: personalityData?.closingBehavior || 'escalate',
         custom_instructions: {
           tone_prompt: personalityData?.customTonePrompt || null,
           emoji_prompt: personalityData?.customEmojiPrompt || null,
           length_prompt: personalityData?.customLengthPrompt || null,
-          fallback_prompt: personalityData?.customFallbackPrompt || null
+          closing_prompt: personalityData?.customClosingPrompt || null
         }
       },
       guidelines: {
