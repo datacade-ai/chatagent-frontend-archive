@@ -7,13 +7,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Bot, MessageCircle, Globe, Smile, AlignLeft, Plus, X, User, ChevronDown, HelpCircle, FileText, Info, Trash2, Pencil } from 'lucide-react';
+import { Bot, MessageCircle, Globe,  X, User, ChevronDown, HelpCircle, FileText, Info, Trash2, Pencil } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import ResponseGuidelinesSection from '@/components/config/ResponseGuidelinesSection';
 import ComplexIssues from './ComplexIssues';
 import ResolutionSection from './ResolutionSection';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
-import { Step, Scenario, TonePair, PersonalityData } from '@/types/agent-config';
+import { PersonalityData } from '@/types/agent-config';
 
 interface PersonalitySectionProps {
   onModify: () => void;
@@ -22,11 +22,13 @@ interface PersonalitySectionProps {
 }
 
 export function PersonalitySection({ onModify, onDataChange, currentData }: PersonalitySectionProps) {
-  // Bot identity components
-  const [agentName, setAgentName] = useState(currentData?.agentName || 'Alex');
-  const [organization, setOrganization] = useState(currentData?.organization || 'TechCorp Solutions');
-  const [gender, setGender] = useState(currentData?.gender || 'male');
-  const [additionalIdentity, setAdditionalIdentity] = useState(currentData?.additionalIdentity || 'You have 5+ years of experience in technical support and customer service.');
+  console.log('currentData --->', currentData);
+
+  // Bot identity components - using metadata directly from backend
+  const [agentName, setAgentName] = useState(currentData?.metadata?.agentName || 'Alex');
+  const [organization, setOrganization] = useState(currentData?.metadata?.organization || 'TechCorp Solutions');
+  const [gender, setGender] = useState(currentData?.metadata?.gender || 'male');
+  const [additionalIdentity, setAdditionalIdentity] = useState(currentData?.metadata?.additionalIdentity || 'You have 5+ years of experience in technical support and customer service.');
 
   // Combined identity and objectives
   const [identity, setIdentity] = useState(currentData?.identity || `You are Alex, a professional customer support assistant working for TechCorp Solutions.`);
@@ -141,6 +143,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
     const genderText = gend === 'male' ? 'His' : gend === 'female' ? 'Her' : 'Their';
     const structuredSentence = `You are ${name}, working for the organization ${org}. Your gender is ${gend}.`;
     const fullIdentity = additional ? `${structuredSentence} ${additional}` : structuredSentence;
+    console.log('Generated identity:', fullIdentity); // Debug log
     setIdentity(fullIdentity);
     onModify();
   }, [onModify]);
@@ -257,6 +260,9 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
 
   useEffect(() => {
     if (currentData && !isInitialized) {
+      console.log('Initializing with currentData:', currentData); // Debug log
+      console.log('Metadata from currentData:', currentData.metadata); // Debug log
+      
       setIdentity(currentData.identity || `You are Alex, a professional customer support assistant working for TechCorp Solutions.`);
       setObjective(currentData.objective || `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
       setTone(currentData.tone || defaultTone);
@@ -270,11 +276,22 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
       setResponseGuidelines(currentData.response || []);
       setComplexIssues(currentData.complex || []);
       setResolutionSteps(currentData.resolution || []);
-      // Initialize identity components
-      setAgentName(currentData.agentName || 'Alex');
-      setOrganization(currentData.organization || 'TechCorp Solutions');
-      setGender(currentData.gender || 'neutral');
-      setAdditionalIdentity(currentData.additionalIdentity || 'You have 5+ years of experience in technical support and customer service.');
+      
+      // Use metadata directly - no parsing needed!
+      if (currentData.metadata) {
+        console.log('Using metadata values:', currentData.metadata); // Debug log
+        setAgentName(currentData.metadata.agentName || 'Alex');
+        setOrganization(currentData.metadata.organization || 'TechCorp Solutions');
+        setGender(currentData.metadata.gender || 'male');
+        setAdditionalIdentity(currentData.metadata.additionalIdentity || 'You have 5+ years of experience in technical support and customer service.');
+      } else {
+        console.log('No metadata found, using defaults'); // Debug log
+        setAgentName('Alex');
+        setOrganization('TechCorp Solutions');
+        setGender('male');
+        setAdditionalIdentity('You have 5+ years of experience in technical support and customer service.');
+      }
+      
       setIsInitialized(true);
     }
   }, [currentData, isInitialized]);
@@ -294,11 +311,13 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
         response: responseGuidelines,
         complex: complexIssues,
         resolution: resolutionSteps,
-        // Identity components
-        agentName,
-        organization,
-        gender,
-        additionalIdentity,
+        // Metadata object with all identity components
+        metadata: {
+          agentName,
+          organization,
+          gender,
+          additionalIdentity
+        },
         // Keep some legacy fields for compatibility
         emojiUsage,
         customEmojiPrompt,

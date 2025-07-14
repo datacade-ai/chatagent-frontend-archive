@@ -28,8 +28,8 @@ const Index = () => {
   const [error, setError] = useState<string | null>(null);
   const [agent, setAgent] = useState<any>(null);
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
-  const [personalityData, setPersonalityData] = useState<PersonalityData>({
-    identity: `You are Alex, a professional customer support assistant working for TechCorp Solutions.`,
+  const [personalityData, setPersonalityData] = useState<PersonalityData>( {
+    identity: `You are Alex, a professional customer support assistant working for TechCorp Solutions. You are a male.`,
     objective: `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`,
     tone: {
       heading: "Professional and Polite",
@@ -39,6 +39,12 @@ const Index = () => {
     language: {
       understand: ['English'],
       respond: ['English']
+    },
+    metadata: {
+      agentName: 'Alex',
+      organization: 'TechCorp Solutions',
+      gender: 'male',
+      additionalIdentity: 'You have 5+ years of experience in technical support and customer service.'
     },
     response: [],
     complex: [],
@@ -80,7 +86,9 @@ const Index = () => {
         // Parse and populate data from database
         if (agentData.json_data) {
           try {
-            const configData = JSON.parse(agentData.json_data);
+            console.log('agentData ------>', agentData);
+            const configData = agentData.json_data;
+            console.log('configData ------>', configData);
             
             // Update personality data from database with new structure
             if (configData.identity || configData.objective || configData.tone || configData.personality) {
@@ -97,7 +105,8 @@ const Index = () => {
                   },
                   response: configData.response || [],
                   complex: configData.complex || [],
-                  resolution: configData.resolution || []
+                  resolution: configData.resolution || [],
+                  metadata: configData.metadata || {}
                 });
               } 
               // Handle legacy format
@@ -115,7 +124,8 @@ const Index = () => {
                   },
                   response: configData.guidelines?.response_guidelines || [],
                   complex: configData.guidelines?.complex_issues || [],
-                  resolution: configData.guidelines?.resolution_steps || []
+                  resolution: configData.guidelines?.resolution_steps || [],
+                  metadata: configData.metadata || {}
                 });
               }
             }
@@ -134,6 +144,8 @@ const Index = () => {
               }));
               setScenarios(scenariosFromDb);
             }
+
+            console.log('personalityData --->', personalityData);
           } catch (parseError) {
             console.error('Error parsing JSON data:', parseError);
             // Keep default values if parsing fails
@@ -174,7 +186,7 @@ const Index = () => {
       response: personalityData?.response || [],
       complex: personalityData?.complex || [],
       resolution: personalityData?.resolution || [],
-     
+      metadata: personalityData?.metadata || {}
     };
 
     setMainJson(updatedJson);

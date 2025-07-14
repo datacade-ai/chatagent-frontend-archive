@@ -32,13 +32,15 @@ tone: {
   response: string[];
   complex: string[];
   resolution: string[];
-  // Identity components
-  agentName?: string;
-  organization?: string;
-  gender?: string;
-  additionalIdentity?: string;
   // UI state and custom prompts
   emojiUsage?: string;
   customEmojiPrompt?: string;
   customLanguagePrompt?: string;
+  metadata?: {
+    agentName?: string;
+    organization?: string;
+    gender?: string;
+    additionalIdentity?: string;
+   
+  };
 }  
