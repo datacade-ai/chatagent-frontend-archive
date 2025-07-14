@@ -24,23 +24,23 @@ interface Scenario {
   }>;
 }
 
+interface TonePair {
+  heading: string;
+  definition: string;
+}
+
 interface PersonalityData {
-  botIdentity: string;
-  toneStyle: string;
-  understandsLanguages: string[];
-  respondsLanguages: string[];
-  emojiUsage: string;
-  responseLength: string;
-  closingMessage: string;
-  closingBehavior: string;
-  customTonePrompt?: string;
-  customEmojiPrompt?: string;
-  customLengthPrompt?: string;
-  customClosingPrompt?: string;
-  customLanguagePrompt?: string;
-  responseGuidelines?: string[];
-  complexIssues?: string[];
-  resolutionSteps?: string[];
+  identity: string;
+  objectives: string;
+  tone: TonePair[];
+  emoji: string;
+  language: {
+    understand: string[];
+    respond: string[];
+  };
+  response: string[];
+  complex: string[];
+  resolution: string[];
 }
 
 const Index = () => {
@@ -58,14 +58,19 @@ const Index = () => {
   const [agent, setAgent] = useState<any>(null);
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [personalityData, setPersonalityData] = useState<PersonalityData>({
-    botIdentity: `You are Alex, a professional customer support assistant working for TechCorp Solutions. You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`,
-    toneStyle: 'professional',
-    understandsLanguages: ['english'],
-    respondsLanguages: ['english'],
-    emojiUsage: 'avoid',
-    responseLength: 'medium',
-    closingMessage: "I'm not sure about that specific question. Let me connect you with one of our team members who can better assist you.",
-    closingBehavior: 'escalate'
+    identity: `You are Alex, a professional customer support assistant working for TechCorp Solutions.`,
+    objectives: `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`,
+    tone: [
+      { heading: "Professional and Polite", definition: "You must be professional and formal. Use precise language and avoid slang or contractions." }
+    ],
+    emoji: 'Use emojis when appropriate to make conversations more engaging',
+    language: {
+      understand: ['English'],
+      respond: ['English']
+    },
+    response: [],
+    complex: [],
+    resolution: []
   });
   const [responseControlData, setResponseControlData] = useState({
     responseLength: 'medium'
@@ -105,26 +110,42 @@ const Index = () => {
           try {
             const configData = JSON.parse(agentData.json_data);
             
-            // Update personality data from database
-            if (configData.personality) {
-              setPersonalityData({
-                botIdentity: configData.personality.bot_identity || personalityData.botIdentity,
-                toneStyle: configData.personality.tone_style || 'professional',
-                understandsLanguages: configData.personality.understands_languages || configData.personality.supported_languages || ['english'],
-                respondsLanguages: configData.personality.responds_languages || configData.personality.supported_languages || ['english'],
-                emojiUsage: configData.personality.emoji_usage_policy || 'avoid',
-                responseLength: configData.personality.response_length_preference || 'medium',
-                closingMessage: configData.personality.closing_message || "I'm not sure about that specific question. Let me connect you with one of our team members who can better assist you.",
-                closingBehavior: configData.personality.closing_behavior || 'escalate',
-                customTonePrompt: configData.personality.custom_instructions?.tone_prompt || '',
-                customEmojiPrompt: configData.personality.custom_instructions?.emoji_prompt || '',
-                customLengthPrompt: configData.personality.custom_instructions?.length_prompt || '',
-                customClosingPrompt: configData.personality.custom_instructions?.closing_prompt || '',
-                customLanguagePrompt: configData.personality.custom_instructions?.language_prompt || '',
-                responseGuidelines: configData.guidelines?.response_guidelines || [],
-                complexIssues: configData.guidelines?.complex_issues || [],
-                resolutionSteps: configData.guidelines?.resolution_steps || []
-              });
+            // Update personality data from database with new structure
+            if (configData.identity || configData.objectives || configData.tone || configData.personality) {
+              // Handle new format
+              if (configData.identity) {
+                setPersonalityData({
+                  identity: configData.identity || personalityData.identity,
+                  objectives: configData.objectives || personalityData.objectives,
+                  tone: configData.tone || personalityData.tone,
+                  emoji: configData.emoji || personalityData.emoji,
+                  language: {
+                    understand: configData.language?.understand || ['English'],
+                    respond: configData.language?.respond || ['English']
+                  },
+                  response: configData.response || [],
+                  complex: configData.complex || [],
+                  resolution: configData.resolution || []
+                });
+              } 
+              // Handle legacy format
+              else if (configData.personality) {
+                setPersonalityData({
+                  identity: configData.personality.bot_identity || personalityData.identity,
+                  objectives: configData.personality.objectives || personalityData.objectives,
+                  tone: configData.personality.tone || [
+                    { heading: "Professional and Polite", definition: "You must be professional and formal. Use precise language and avoid slang or contractions." }
+                  ],
+                  emoji: configData.personality.emoji_usage_policy || personalityData.emoji,
+                  language: {
+                    understand: configData.personality.understands_languages || ['English'],
+                    respond: configData.personality.responds_languages || ['English']
+                  },
+                  response: configData.guidelines?.response_guidelines || [],
+                  complex: configData.guidelines?.complex_issues || [],
+                  resolution: configData.guidelines?.resolution_steps || []
+                });
+              }
             }
             
             // Update scenarios from database
@@ -166,48 +187,29 @@ const Index = () => {
 
   // Update main JSON whenever data changes
   useEffect(() => {
-    // Ensure language arrays exist and have fallbacks
-    const understandsLanguages = personalityData?.understandsLanguages || ['english'];
-    const respondsLanguages = personalityData?.respondsLanguages || ['english'];
-    
     const updatedJson = {
-      personality: {
-        bot_identity: personalityData?.botIdentity || '',
-        tone_style: personalityData?.toneStyle || 'professional',
-        understands_languages: understandsLanguages,
-        responds_languages: respondsLanguages,
-        emoji_usage_policy: personalityData?.emojiUsage || 'avoid',
-        response_length_preference: personalityData?.responseLength || 'medium',
-        closing_message: personalityData?.closingMessage || '',
-        closing_behavior: personalityData?.closingBehavior || 'escalate',
-        custom_instructions: {
-          tone_prompt: personalityData?.customTonePrompt || null,
-          emoji_prompt: personalityData?.customEmojiPrompt || null,
-          length_prompt: personalityData?.customLengthPrompt || null,
-          closing_prompt: personalityData?.customClosingPrompt || null,
-          language_prompt: personalityData?.customLanguagePrompt || null
-        }
+      identity: personalityData?.identity || '',
+      objectives: personalityData?.objectives || '',
+      tone: personalityData?.tone || [],
+      emoji: personalityData?.emoji || '',
+      language: {
+        understand: personalityData?.language?.understand || ['English'],
+        respond: personalityData?.language?.respond || ['English']
       },
-      guidelines: {
-        response_guidelines: personalityData?.responseGuidelines || [],
-        complex_issues: personalityData?.complexIssues || [],
-        resolution_steps: personalityData?.resolutionSteps || []
-      },
-      scenarios: scenarios.map(scenario => ({
-        id: scenario.id,
-        name: scenario.name,
-        trigger_description: scenario.trigger,
-        logic_flow: scenario.steps.map(step => ({
-          condition: step.condition,
-          action_type: step.action,
-          instruction: step.instruction || null
-        }))
-      })),
-      metadata: {
-        total_scenarios: scenarios.length,
-        last_updated: new Date().toISOString(),
-        configuration_version: "1.0"
-      }
+      response: personalityData?.response || [],
+      complex: personalityData?.complex || [],
+      resolution: personalityData?.resolution || [],
+      // scenarios: scenarios.map(scenario => ({
+      //   id: scenario.id,
+      //   name: scenario.name,
+      //   trigger_description: scenario.trigger,
+      //   logic_flow: scenario.steps.map(step => ({
+      //     condition: step.condition,
+      //     action_type: step.action,
+      //     instruction: step.instruction || null
+      //   }))
+      // })),
+     
     };
 
     setMainJson(updatedJson);

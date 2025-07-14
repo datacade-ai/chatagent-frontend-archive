@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Bot, MessageCircle, Globe, Smile, AlignLeft, Plus, X, User, ChevronDown, HelpCircle, FileText, Info } from 'lucide-react';
+import { Bot, MessageCircle, Globe, Smile, AlignLeft, Plus, X, User, ChevronDown, HelpCircle, FileText, Info, Trash2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import ResponseGuidelinesSection from '@/components/config/ResponseGuidelinesSection';
 import ComplexIssues from './ComplexIssues';
@@ -20,28 +20,30 @@ interface PersonalitySectionProps {
 }
 
 export function PersonalitySection({ onModify, onDataChange, currentData }: PersonalitySectionProps) {
-  const [botIdentity, setBotIdentity] = useState(currentData?.botIdentity || `You are Alex, a professional customer support assistant working for TechCorp Solutions. You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
-  const [toneStyle, setToneStyle] = useState(currentData?.toneStyle || 'professional');
-  const [understandsLanguages, setUnderstandsLanguages] = useState(currentData?.understandsLanguages || ['english']);
-  const [respondsLanguages, setRespondsLanguages] = useState(currentData?.respondsLanguages || ['english']);
+  // Bot identity and objectives
+  const [identity, setIdentity] = useState(currentData?.identity || `You are Alex, a professional customer support assistant working for TechCorp Solutions.`);
+  const [objectives, setObjectives] = useState(currentData?.objectives || `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
+  
+  // Tone pairs - array of objects with heading and definition
+  const [tonePairs, setTonePairs] = useState(currentData?.tone || [
+    { heading: "Professional and Polite", definition: "You must be professional and formal. Use precise language and avoid slang or contractions." }
+  ]);
+  
+  // Current tone pair being added
+  const [currentToneHeading, setCurrentToneHeading] = useState('');
+  const [currentToneDefinition, setCurrentToneDefinition] = useState('');
+  
+  // Other states (keeping as they were)
+  const [understandsLanguages, setUnderstandsLanguages] = useState(currentData?.language?.understand || ['English']);
+  const [respondsLanguages, setRespondsLanguages] = useState(currentData?.language?.respond || ['English']);
   const [emojiUsage, setEmojiUsage] = useState(currentData?.emojiUsage || 'avoid');
-  const [responseLength, setResponseLength] = useState(currentData?.responseLength || 'medium');
-
-  // Fallback behavior states
-  const [closingMessage, setClosingMessage] = useState(currentData?.closingMessage || "I'm not sure about that specific question. Let me connect you with one of our team members who can better assist you.");
-  const [closingBehavior, setClosingBehavior] = useState(currentData?.closingBehavior || 'escalate');
-
-  // Custom prompt states
-  const [customTonePrompt, setCustomTonePrompt] = useState(currentData?.customTonePrompt || '');
+  const [emojiInstructions, setEmojiInstructions] = useState(currentData?.emoji || 'Use emojis when appropriate to make conversations more engaging');
+  
+  // Custom prompts
   const [customEmojiPrompt, setCustomEmojiPrompt] = useState(currentData?.customEmojiPrompt || '');
-  const [customLengthPrompt, setCustomLengthPrompt] = useState(currentData?.customLengthPrompt || '');
-  const [customClosingPrompt, setCustomClosingPrompt] = useState(currentData?.customClosingPrompt || '');
   const [customLanguagePrompt, setCustomLanguagePrompt] = useState(currentData?.customLanguagePrompt || '');
-
-  const [showCustomTone, setShowCustomTone] = useState(false);
+  
   const [showCustomEmoji, setShowCustomEmoji] = useState(false);
-  const [showCustomLength, setShowCustomLength] = useState(false);
-  const [showCustomClosing, setShowCustomClosing] = useState(false);
   const [showCustomLanguage, setShowCustomLanguage] = useState(false);
 
   // Language dropdown states for understands
@@ -53,9 +55,9 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   const [isRespondsLanguageDropdownOpen, setIsRespondsLanguageDropdownOpen] = useState(false);
 
   // Response guidelines state
-  const [responseGuidelines, setResponseGuidelines] = useState(currentData?.responseGuidelines || []);
-  const [complexIssues, setComplexIssues] = useState(currentData?.complexIssues || []);
-  const [resolutionSteps, setResolutionSteps] = useState(currentData?.resolutionSteps || []);
+  const [responseGuidelines, setResponseGuidelines] = useState(currentData?.response || []);
+  const [complexIssues, setComplexIssues] = useState(currentData?.complex || []);
+  const [resolutionSteps, setResolutionSteps] = useState(currentData?.resolution || []);
 
   const availableLanguages = [
     { value: 'english', label: 'English' },
@@ -83,34 +85,39 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
     onModify();
   }, [onModify]);
 
-  // Create individual memoized handlers for each radio group
-  const handleToneStyleChange = useCallback((value: string) => {
-    setToneStyle(value);
-    onModify();
-  }, [onModify]);
-
-  const handleClosingBehaviorChange = useCallback((value: string) => {
-    setClosingBehavior(value);
-    onModify();
-  }, [onModify]);
-
+  // Create individual memoized handlers
   const handleEmojiUsageChange = useCallback((value: string) => {
     setEmojiUsage(value);
     onModify();
   }, [onModify]);
 
-  const handleBotIdentityChange = useCallback((value: string) => {
-    setBotIdentity(value);
+  const handleIdentityChange = useCallback((value: string) => {
+    setIdentity(value);
     onModify();
   }, [onModify]);
 
-  const handleClosingMessageChange = useCallback((value: string) => {
-    setClosingMessage(value);
+  const handleObjectivesChange = useCallback((value: string) => {
+    setObjectives(value);
     onModify();
   }, [onModify]);
 
-  const handleResponseLengthChange = useCallback((value: string) => {
-    setResponseLength(value);
+  const handleEmojiInstructionsChange = useCallback((value: string) => {
+    setEmojiInstructions(value);
+    onModify();
+  }, [onModify]);
+
+  // Tone pairs handlers
+  const addTonePair = useCallback(() => {
+    if (currentToneHeading.trim() && currentToneDefinition.trim()) {
+      setTonePairs((prev: { heading: string; definition: string }[]) => [...prev, { heading: currentToneHeading.trim(), definition: currentToneDefinition.trim() }]);
+      setCurrentToneHeading('');
+      setCurrentToneDefinition('');
+      onModify();
+    }
+  }, [currentToneHeading, currentToneDefinition, onModify]);
+
+  const removeTonePair = useCallback((index: number) => {
+    setTonePairs((prev: { heading: string; definition: string }[]) => prev.filter((_: any, i: number) => i !== index));
     onModify();
   }, [onModify]);
 
@@ -185,11 +192,8 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
     }
   };
 
-  const handleCustomPromptChange = (type: 'tone' | 'emoji' | 'length' | 'fallback' | 'language', value: string) => {
-    if (type === 'tone') setCustomTonePrompt(value);
-    else if (type === 'emoji') setCustomEmojiPrompt(value);
-    else if (type === 'length') setCustomLengthPrompt(value);
-    else if (type === 'fallback') setCustomClosingPrompt(value);
+  const handleCustomPromptChange = (type: 'emoji' | 'language', value: string) => {
+    if (type === 'emoji') setCustomEmojiPrompt(value);
     else if (type === 'language') setCustomLanguagePrompt(value);
     onModify();
   };
@@ -199,22 +203,18 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
 
   useEffect(() => {
     if (currentData && !isInitialized) {
-      setBotIdentity(currentData.botIdentity || `You are Alex, a professional customer support assistant working for TechCorp Solutions. You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
-      setToneStyle(currentData.toneStyle || 'professional');
-      setUnderstandsLanguages(currentData.understandsLanguages || ['english']);
-      setRespondsLanguages(currentData.respondsLanguages || ['english']);
+      setIdentity(currentData.identity || `You are Alex, a professional customer support assistant working for TechCorp Solutions.`);
+      setObjectives(currentData.objectives || `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
+      setTonePairs(currentData.tone || [{ heading: "Professional and Polite", definition: "You must be professional and formal. Use precise language and avoid slang or contractions." }]);
+      setUnderstandsLanguages(currentData.language?.understand || ['English']);
+      setRespondsLanguages(currentData.language?.respond || ['English']);
       setEmojiUsage(currentData.emojiUsage || 'avoid');
-      setResponseLength(currentData.responseLength || 'medium');
-      setClosingMessage(currentData.closingMessage || "I'm not sure about that specific question. Let me connect you with one of our team members who can better assist you.");
-      setClosingBehavior(currentData.closingBehavior || 'escalate');
-      setCustomTonePrompt(currentData.customTonePrompt || '');
+      setEmojiInstructions(currentData.emoji || 'Use emojis when appropriate to make conversations more engaging');
       setCustomEmojiPrompt(currentData.customEmojiPrompt || '');
-      setCustomLengthPrompt(currentData.customLengthPrompt || '');
-      setCustomClosingPrompt(currentData.customClosingPrompt || '');
       setCustomLanguagePrompt(currentData.customLanguagePrompt || '');
-      setResponseGuidelines(currentData.responseGuidelines || []);
-      setComplexIssues(currentData.complexIssues || []);
-      setResolutionSteps(currentData.resolutionSteps || []);
+      setResponseGuidelines(currentData.response || []);
+      setComplexIssues(currentData.complex || []);
+      setResolutionSteps(currentData.resolution || []);
       setIsInitialized(true);
     }
   }, [currentData, isInitialized]);
@@ -223,30 +223,29 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   useEffect(() => {
     if (isInitialized) {
       onDataChange({
-        botIdentity,
-        toneStyle,
-        understandsLanguages,
-        respondsLanguages,
+        identity,
+        objectives,
+        tone: tonePairs,
+        emoji: emojiInstructions,
+        language: {
+          understand: understandsLanguages,
+          respond: respondsLanguages
+        },
+        response: responseGuidelines,
+        complex: complexIssues,
+        resolution: resolutionSteps,
+        // Keep some legacy fields for compatibility
         emojiUsage,
-        responseLength,
-        closingMessage,
-        closingBehavior,
-        customTonePrompt,
         customEmojiPrompt,
-        customLengthPrompt,
-        customClosingPrompt,
-        customLanguagePrompt,
-        responseGuidelines,
-        complexIssues,
-        resolutionSteps
+        customLanguagePrompt
       });
     }
-  }, [isInitialized, botIdentity, toneStyle, understandsLanguages, respondsLanguages, emojiUsage, responseLength, closingMessage, closingBehavior, customTonePrompt, customEmojiPrompt, customLengthPrompt, customClosingPrompt, customLanguagePrompt, responseGuidelines, complexIssues, resolutionSteps]);
+  }, [isInitialized, identity, objectives, tonePairs, emojiInstructions, understandsLanguages, respondsLanguages, responseGuidelines, complexIssues, resolutionSteps, emojiUsage, customEmojiPrompt, customLanguagePrompt]);
 
   // Generate dynamic preview message based on all settings
   const generatePreviewMessage = () => {
     // Extract name from bot identity (first name after "You are")
-    const nameMatch = botIdentity.match(/You are (\w+)/i);
+    const nameMatch = identity.match(/You are (\w+)/i);
     const botName = nameMatch ? nameMatch[1] : 'Assistant';
 
     let baseMessage = '';
@@ -254,29 +253,15 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
 
     // Determine emoji based on usage setting and tone
     if (emojiUsage === 'allowed') {
-      emoji = toneStyle === 'friendly' ? ' 😊' : ' 👋';
+      emoji = ' 😊';
     }
 
     // Base greeting based on tone
-    if (toneStyle === 'friendly') {
-      baseMessage = `Hey there! I'm ${botName}, and I'd be happy to help you with that${emoji}`;
-    } else if (toneStyle === 'casual') {
-      baseMessage = `Hi! I'm ${botName}, happy to help you out${emoji}`;
-    } else if (toneStyle === 'empathetic') {
-      baseMessage = `Hello, I'm ${botName}. I understand you need assistance, and I'm here to help you through this${emoji}`;
-    } else {
-      baseMessage = `Good day! I'm ${botName}, and I'll be pleased to assist you with your inquiry${emoji}`;
-    }
+    baseMessage = `Hey there! I'm ${botName}, and I'd be happy to help you with that${emoji}`;
 
     // Add response length context
     let additionalContext = '';
-    if (responseLength === 'long') {
-      additionalContext = ' I can provide detailed explanations and walk you through step-by-step solutions to make sure everything is clear and comprehensive.';
-    } else if (responseLength === 'short') {
-      additionalContext = ' How can I help?';
-    } else {
-      additionalContext = ' What can I do for you today?';
-    }
+    additionalContext = ' I can provide detailed explanations and walk you through step-by-step solutions to make sure everything is clear and comprehensive.';
 
     // Add language context based on understands and responds languages
     let languageNote = '';
@@ -351,9 +336,9 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
               </TooltipProvider>
               </div>
               <Textarea
-                id="bot-identity"
-                value={botIdentity}
-                onChange={(e) => handleBotIdentityChange(e.target.value)}
+                id="agent-identity"
+                value={identity}
+                onChange={(e) => handleIdentityChange(e.target.value)}
                 placeholder="You are [Name], a [role] working for [Company]. You have [experience/background]. Your goal is to..."
                 className="mt-2 min-h-[120px] text-sm"
                 rows={4}
@@ -363,7 +348,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
             <div>
               <div className="flex items-center gap-2">
 
-              <Label htmlFor="bot-identity" className="text-base font-medium">Objective</Label>
+              <Label htmlFor="agent-objectives" className="text-base font-medium">Objective</Label>
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger>
@@ -378,10 +363,10 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
               </TooltipProvider>
               </div>
               <Textarea
-                id="bot-identity"
-                value={botIdentity}
-                onChange={(e) => handleBotIdentityChange(e.target.value)}
-                placeholder="You are [Name], a [role] working for [Company]. You have [experience/background]. Your goal is to..."
+                id="agent-objectives"
+                value={objectives}
+                onChange={(e) => handleObjectivesChange(e.target.value)}
+                placeholder="Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor."
                 className="mt-2 min-h-[120px] text-sm"
                 rows={4}
               />
@@ -456,57 +441,83 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                 </div>
               </div>
             </RadioGroup> */}
-            <div>
-              <div className="flex items-center gap-2">
-
-              <Label htmlFor="agent-tone-heading" className="text-base font-medium">Tone Heading</Label>
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger>
-                    <Info className="h-4 w-4" />
-                  </TooltipTrigger>
-                  <TooltipContent className="bg-white text-gray-900 max-w-44 text-center shadow-lg">
-                    <p className="text-xxs text-gray-500 ">This is the heading of the tone style you have selected.</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+            {/* Existing tone pairs display */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 mb-3">
+                <Label className="text-base font-medium">Tone Pairs</Label>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <Info className="h-4 w-4" />
+                    </TooltipTrigger>
+                    <TooltipContent className="bg-white text-gray-900 max-w-44 text-center shadow-lg">
+                      <p className="text-xxs text-gray-500">Add tone pairs with headings and descriptions for your agent.</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               </div>
-              <Textarea
-                id="agent-tone-heading"
-                // value={toneHeading}
-                // onChange={(e) => handleToneHeadingChange(e.target.value)}
-                placeholder="Professional and Polite"
-                className="mt-2 min-h-[20px] text-sm"
-                rows={1}
-              />
               
+              {/* Display existing tone pairs */}
+              {tonePairs.slice(0, 3).map((pair: { heading: string; definition: string }, index: number) => (
+                <Card key={index} className="p-3 border-l-4 border-l-blue-500">
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <h4 className="font-medium text-sm">{pair.heading}</h4>
+                      <p className="text-xs text-gray-600 mt-1">{pair.definition}</p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeTonePair(index)}
+                      className="h-6 w-6 p-0 text-red-500 hover:text-red-700"
+                    >
+                      <X className="h-3 w-3" />
+                    </Button>
+                  </div>
+                </Card>
+              ))}
+              
+              {/* Show "+X more" chip if there are more than 3 pairs */}
+              {tonePairs.length > 3 && (
+                <Badge variant="outline" className="text-xs">
+                  +{tonePairs.length - 3} more
+                </Badge>
+              )}
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-
-              <Label htmlFor="agent-tone-description" className="text-base font-medium">Tone Description</Label>
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger>
-                    <Info className="h-4 w-4" />
-                  </TooltipTrigger>
-                  <TooltipContent className="bg-white text-gray-900 max-w-44 text-center shadow-lg">
-                    <p className="text-xxs text-gray-500 ">This is the description of the tone style you have selected.
-                    </p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+            
+            {/* Add new tone pair inputs */}
+            <div className="space-y-3 border-t pt-4">
+              <div>
+                <Label htmlFor="tone-heading" className="text-base font-medium">Add Tone Heading</Label>
+                <Input
+                  id="tone-heading"
+                  value={currentToneHeading}
+                  onChange={(e) => setCurrentToneHeading(e.target.value)}
+                  placeholder="Professional and Polite"
+                  className="mt-2 text-sm"
+                />
               </div>
-              <Textarea
-                id="agent-tone-description"
-                // value={botIdentity}
-                // onChange={(e) => handleBotIdentityChange(e.target.value)}
-                placeholder="You must be professional and formal. Use precise language and avoid slang or contractions."
-                className="mt-2 min-h-[100px] text-sm"
-                rows={4}
-              />
-              
+              <div>
+                <Label htmlFor="tone-definition" className="text-base font-medium">Add Tone Definition</Label>
+                <Textarea
+                  id="tone-definition"
+                  value={currentToneDefinition}
+                  onChange={(e) => setCurrentToneDefinition(e.target.value)}
+                  placeholder="You must be professional and formal. Use precise language and avoid slang or contractions."
+                  className="mt-2 text-sm"
+                  rows={3}
+                />
+              </div>
+              <Button
+                onClick={addTonePair}
+                disabled={!currentToneHeading.trim() || !currentToneDefinition.trim()}
+                className="w-full"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Add Tone Pair
+              </Button>
             </div>
+            
             <div className="flex items-center gap-2 mb-3">
                 <Label className="text-base font-medium">Emoji Usage</Label>
                <TooltipProvider>
@@ -536,31 +547,6 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                   <Label htmlFor="never">Never use emojis</Label>
                 </div>
               </RadioGroup>
-            {showCustomTone && (
-              <div className="mt-4 p-4 bg-gray-50 rounded-lg border">
-                <div className="flex items-center justify-between mb-2">
-                  <Label className="text-sm font-medium">Custom Tone Prompt</Label>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowCustomTone(false)}
-                    className="h-6 w-6 p-0"
-                  >
-                    <X className="h-3 w-3" />
-                  </Button>
-                </div>
-                <Textarea
-                  value={customTonePrompt}
-                  onChange={(e) => handleCustomPromptChange('tone', e.target.value)}
-                  placeholder="Enter custom instructions for communication tone..."
-                  className="text-sm"
-                  rows={3}
-                />
-                <p className="text-xs text-gray-500 mt-1">
-                  This will override the selected tone style in the generated prompt
-                </p>
-              </div>
-            )}
           </CardContent>
         </Card>
 
@@ -847,6 +833,8 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
             </div>
           </CardContent>
         </Card>
+
+
 
         {/* Response Guidelines */}
         <Card className="border-sm hover:border-blue-200 transition-colors col-span-1">
