@@ -610,21 +610,19 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
 
               {!isEditingTone ? (
                 /* Display current tone */
-                <Card className={`p-3 border-l-4 ${hasCustomTone ? 'border-l-blue-500' : 'border-l-gray-400'}`}>
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
+                <Card className={`p-2 border-l-4 ${hasCustomTone ? 'border-l-purple-500' : 'border-l-gray-400'}`}>
+                  <div className="flex-col">
+                    <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <h4 className="font-medium text-sm truncate max-w-[200px]">{tone.heading}</h4>
                         {!hasCustomTone && <Badge variant="secondary" className="text-xs">Default</Badge>}
                       </div>
-                      <p className="text-xs text-gray-600 mt-1 truncate max-w-[350px]">{tone.definition}</p>
-                    </div>
                     <div className="flex gap-1">
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={startEditingTone}
-                        className="h-6 w-6 p-0 text-blue-500 hover:text-blue-700"
+                        className="h-6 w-6 p-0 text-purple-500 hover:text-purple-700"
                       >
                         <Pencil className="h-3 w-3" />
                       </Button>
@@ -636,10 +634,12 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                           className="h-6 w-6 p-0 text-gray-500 hover:text-gray-700"
                           title="Reset to default"
                         >
-                          <X className="h-3 w-3" />
+                          <X className="h-3 w-3 text-gray-500 hover:text-gray-700" />
                         </Button>
                       )}
                     </div>
+                    </div>
+                      <p className="text-xs text-gray-600 mt-1 truncate max-w-[350px]">{tone.definition}</p>
                   </div>
                 </Card>
               ) : (
@@ -1006,7 +1006,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
 
 
         {/* Response Guidelines */}
-        <Card className="border-sm hover:border-blue-200 transition-colors col-span-1">
+        <Card className="border-sm hover:border-blue-200 transition-colors col-span-full">
           <CardContent className="p-0 m-0">
             <ResponseGuidelinesSection
               data={responseGuidelines}
@@ -1139,7 +1139,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
 
 
         {/* Complex Issues */}
-        <Card className="border-sm hover:border-gray-200 transition-colors col-span-1">
+        <Card className="border-sm hover:border-gray-200 transition-colors col-span-full">
           <CardContent className="p-0 m-0">
             <ComplexIssues
               data={complexIssues}
