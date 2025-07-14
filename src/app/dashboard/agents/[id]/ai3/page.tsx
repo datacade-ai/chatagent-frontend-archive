@@ -31,7 +31,7 @@ interface TonePair {
 
 interface PersonalityData {
   identity: string;
-  objectives: string;
+  objective: string;
   tone: TonePair[];
   emoji: string;
   language: {
@@ -59,7 +59,7 @@ const Index = () => {
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [personalityData, setPersonalityData] = useState<PersonalityData>({
     identity: `You are Alex, a professional customer support assistant working for TechCorp Solutions.`,
-    objectives: `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`,
+    objective: `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`,
     tone: [
       { heading: "Professional and Polite", definition: "You must be professional and formal. Use precise language and avoid slang or contractions." }
     ],
@@ -111,12 +111,12 @@ const Index = () => {
             const configData = JSON.parse(agentData.json_data);
             
             // Update personality data from database with new structure
-            if (configData.identity || configData.objectives || configData.tone || configData.personality) {
+            if (configData.identity || configData.objective || configData.tone || configData.personality) {
               // Handle new format
               if (configData.identity) {
                 setPersonalityData({
                   identity: configData.identity || personalityData.identity,
-                  objectives: configData.objectives || personalityData.objectives,
+                  objective: configData.objective || personalityData.objective,
                   tone: configData.tone || personalityData.tone,
                   emoji: configData.emoji || personalityData.emoji,
                   language: {
@@ -132,7 +132,7 @@ const Index = () => {
               else if (configData.personality) {
                 setPersonalityData({
                   identity: configData.personality.bot_identity || personalityData.identity,
-                  objectives: configData.personality.objectives || personalityData.objectives,
+                  objective: configData.personality.objective || personalityData.objective,
                   tone: configData.personality.tone || [
                     { heading: "Professional and Polite", definition: "You must be professional and formal. Use precise language and avoid slang or contractions." }
                   ],
@@ -189,7 +189,7 @@ const Index = () => {
   useEffect(() => {
     const updatedJson = {
       identity: personalityData?.identity || '',
-      objectives: personalityData?.objectives || '',
+      objective: personalityData?.objective || '',
       tone: personalityData?.tone || [],
       emoji: personalityData?.emoji || '',
       language: {
