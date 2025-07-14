@@ -36,7 +36,7 @@ const ResolutionSection = ({ data, onChange }: ResolutionSectionProps) => {
         <CardHeader >
           <CardTitle className="text-lg flex items-center gap-2">
             <Target  className="w-5 h-5 text-red-500" />
-            Resolution Steps
+            Closing Behavior
           </CardTitle>
         <CardDescription>Define specific resolution steps that your AI agent should take</CardDescription>
         </CardHeader>

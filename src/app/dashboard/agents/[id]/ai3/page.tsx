@@ -1,46 +1,17 @@
 'use client'
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useState, useEffect, useCallback } from 'react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Bot, Settings, MessageSquare, GitBranch, Eye, Loader2 } from 'lucide-react';
+import { Bot, Loader2 } from 'lucide-react';
 import { PersonalitySection } from '@/components/agent-config/PersonalitySection';
 import { ScenarioHandlingSection } from '@/components/agent-config/ScenarioControlSection';
-import { ResponseControlSection } from '@/components/agent-config/ResponseControlSection';
 import { PromptPreview } from '@/components/agent-config/PromptPreview';
 import { toast } from '@/hooks/use-toast';
 import { createClient } from '../../../../../../supabase/client';
 import { useParams } from 'next/navigation';
-
-interface Scenario {
-  id: string;
-  name: string;
-  trigger: string;
-  steps: Array<{
-    condition: string;
-    action: string;
-    instruction?: string;
-  }>;
-}
-
-interface PersonalityData {
-  botIdentity: string;
-  toneStyle: string;
-  understandsLanguages: string[];
-  respondsLanguages: string[];
-  emojiUsage: string;
-  responseLength: string;
-  fallbackMessage: string;
-  fallbackBehavior: string;
-  customTonePrompt?: string;
-  customEmojiPrompt?: string;
-  customLengthPrompt?: string;
-  customFallbackPrompt?: string;
-  responseGuidelines?: string[];
-  complexIssues?: string[];
-  resolutionSteps?: string[];
-}
+import {  Scenario, PersonalityData } from '@/types/agent-config';
 
 const Index = () => {
   const params = useParams();
@@ -56,15 +27,28 @@ const Index = () => {
   const [error, setError] = useState<string | null>(null);
   const [agent, setAgent] = useState<any>(null);
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
-  const [personalityData, setPersonalityData] = useState<PersonalityData>({
-    botIdentity: `You are Alex, a professional customer support assistant working for TechCorp Solutions. You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`,
-    toneStyle: 'professional',
-    understandsLanguages: ['english'],
-    respondsLanguages: ['english'],
-    emojiUsage: 'avoid',
-    responseLength: 'medium',
-    fallbackMessage: "I'm not sure about that specific question. Let me connect you with one of our team members who can better assist you.",
-    fallbackBehavior: 'escalate'
+  const [personalityData, setPersonalityData] = useState<PersonalityData>( {
+    identity: `You are Alex, a professional customer support assistant working for TechCorp Solutions. You are a male.`,
+    objective: `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`,
+    tone: {
+      heading: "Professional and Polite",
+      definition: "You must be professional and formal. Use precise language and avoid slang or contractions."
+    },
+    emoji: 'Use emojis when appropriate to make conversations more engaging',
+    language: {
+      understand: ['English'],
+      respond: ['English']
+    },
+    metadata: {
+      agentName: 'Alex',
+      organization: 'TechCorp Solutions',
+      gender: 'male',
+      additionalIdentity: 'You have 5+ years of experience in technical support and customer service.'
+    },
+    response: [],
+    
+    complex: [],
+    resolution: []
   });
   const [responseControlData, setResponseControlData] = useState({
     responseLength: 'medium'
@@ -102,27 +86,46 @@ const Index = () => {
         // Parse and populate data from database
         if (agentData.json_data) {
           try {
-            const configData = JSON.parse(agentData.json_data);
+            const configData = agentData.json_data;
             
-            // Update personality data from database
-            if (configData.personality) {
-              setPersonalityData({
-                botIdentity: configData.personality.bot_identity || personalityData.botIdentity,
-                toneStyle: configData.personality.tone_style || 'professional',
-                understandsLanguages: configData.personality.understands_languages || configData.personality.supported_languages || ['english'],
-                respondsLanguages: configData.personality.responds_languages || configData.personality.supported_languages || ['english'],
-                emojiUsage: configData.personality.emoji_usage_policy || 'avoid',
-                responseLength: configData.personality.response_length_preference || 'medium',
-                fallbackMessage: configData.personality.fallback_message || "I'm not sure about that specific question. Let me connect you with one of our team members who can better assist you.",
-                fallbackBehavior: configData.personality.fallback_behavior || 'escalate',
-                customTonePrompt: configData.personality.custom_instructions?.tone_prompt || '',
-                customEmojiPrompt: configData.personality.custom_instructions?.emoji_prompt || '',
-                customLengthPrompt: configData.personality.custom_instructions?.length_prompt || '',
-                customFallbackPrompt: configData.personality.custom_instructions?.fallback_prompt || '',
-                responseGuidelines: configData.guidelines?.response_guidelines || [],
-                complexIssues: configData.guidelines?.complex_issues || [],
-                resolutionSteps: configData.guidelines?.resolution_steps || []
-              });
+            // Update personality data from database with new structure
+            if (configData.identity || configData.objective || configData.tone || configData.personality) {
+              // Handle new format
+              if (configData.identity) {
+                setPersonalityData({
+                  identity: configData.identity || personalityData.identity,
+                  objective: configData.objective || personalityData.objective,
+                  tone: configData.tone || personalityData.tone,
+                  emoji: configData.emoji || personalityData.emoji,
+                  language: {
+                    understand: configData.language?.understand || ['English'],
+                    respond: configData.language?.respond || ['English']
+                  },
+                  response: configData.response || [],
+                  complex: configData.complex || [],
+                  resolution: configData.resolution || [],
+                  metadata: configData.metadata || {}
+                });
+              } 
+              // Handle legacy format
+              else if (configData.personality) {
+                setPersonalityData({
+                  identity: configData.personality.bot_identity || personalityData.identity,
+                  objective: configData.personality.objective || personalityData.objective,
+                  tone: configData.personality.tone || [
+                    { heading: "Professional and Polite", definition: "You must be professional and formal. Use precise language and avoid slang or contractions." }
+                  ],
+                  emoji: configData.personality.emoji_usage_policy || personalityData.emoji,
+                  language: {
+                    understand: configData.personality.understands_languages || ['English'],
+                    respond: configData.personality.responds_languages || ['English']
+                  },
+                  response: configData.guidelines?.response_guidelines || [],
+                  complex: configData.guidelines?.complex_issues || [],
+                  resolution: configData.guidelines?.resolution_steps || [],
+                  metadata: configData.metadata || {}
+                });
+              }
             }
             
             // Update scenarios from database
@@ -164,47 +167,22 @@ const Index = () => {
 
   // Update main JSON whenever data changes
   useEffect(() => {
-    // Ensure language arrays exist and have fallbacks
-    const understandsLanguages = personalityData?.understandsLanguages || ['english'];
-    const respondsLanguages = personalityData?.respondsLanguages || ['english'];
-    
     const updatedJson = {
-      personality: {
-        bot_identity: personalityData?.botIdentity || '',
-        tone_style: personalityData?.toneStyle || 'professional',
-        understands_languages: understandsLanguages,
-        responds_languages: respondsLanguages,
-        emoji_usage_policy: personalityData?.emojiUsage || 'avoid',
-        response_length_preference: personalityData?.responseLength || 'medium',
-        fallback_message: personalityData?.fallbackMessage || '',
-        fallback_behavior: personalityData?.fallbackBehavior || 'escalate',
-        custom_instructions: {
-          tone_prompt: personalityData?.customTonePrompt || null,
-          emoji_prompt: personalityData?.customEmojiPrompt || null,
-          length_prompt: personalityData?.customLengthPrompt || null,
-          fallback_prompt: personalityData?.customFallbackPrompt || null
-        }
+      identity: personalityData?.identity || '',
+      objective: personalityData?.objective || '',
+      tone: personalityData?.tone || {
+        heading: "Professional and Polite",
+        definition: "You must be professional and formal. Use precise language and avoid slang or contractions."
       },
-      guidelines: {
-        response_guidelines: personalityData?.responseGuidelines || [],
-        complex_issues: personalityData?.complexIssues || [],
-        resolution_steps: personalityData?.resolutionSteps || []
+      emoji: personalityData?.emoji || '',
+      language: {
+        understand: personalityData?.language?.understand || ['English'],
+        respond: personalityData?.language?.respond || ['English']
       },
-      scenarios: scenarios.map(scenario => ({
-        id: scenario.id,
-        name: scenario.name,
-        trigger_description: scenario.trigger,
-        logic_flow: scenario.steps.map(step => ({
-          condition: step.condition,
-          action_type: step.action,
-          instruction: step.instruction || null
-        }))
-      })),
-      metadata: {
-        total_scenarios: scenarios.length,
-        last_updated: new Date().toISOString(),
-        configuration_version: "1.0"
-      }
+      response: personalityData?.response || [],
+      complex: personalityData?.complex || [],
+      resolution: personalityData?.resolution || [],
+      metadata: personalityData?.metadata || {}
     };
 
     setMainJson(updatedJson);
@@ -241,9 +219,6 @@ const Index = () => {
 
     // Clean up the timer if user makes more changes
     return () => clearTimeout(generatePromptTimer);
-
-    // Log to console for debugging
-    console.log('Main JSON:', updatedJson);
   }, [personalityData, scenarios]);
 
   const handleSave = useCallback(async (isAutoSave = false) => {
@@ -383,38 +358,43 @@ const Index = () => {
               </div>
             </div>
             
-            <div className="flex items-center space-x-3">
-              {/* Auto-save status */}
-              {isAutoSaving && (
-                <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
-                  <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                  auto-saving...
-                </Badge>
-              )}
-              {lastAutoSaved && !isModified && !isAutoSaving && (
-                <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-                 Saved
-                </Badge>
-              )}
-              {isModified && !isAutoSaving && (
+            <div className="flex items-center space-x-3 min-w-0 flex-shrink-0">
+              {/* Auto-save status with fixed width container */}
+              <div className="w-32 flex justify-end">
+                {isAutoSaving && (
+                  
+                  <Badge variant="outline" className="bg-green-400 py-2 px-5 text-lg text-white border-blue-200 whitespace-nowrap absolute right-10 bottom-10 z-20 opacity-80">
+                    Saved 
+                    <Loader2 className="h-3 w-3 animate-spin ml-2" />
+                  </Badge>
+                )}
+                {lastAutoSaved && !isModified && !isAutoSaving && (
+                  // <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 whitespace-nowrap absolute right-10 bottom-10 z-20">
+                  //   Saved
+                  // </Badge>
+                  <></>
+                )}
+                {isModified && !isAutoSaving && (
+                  <Badge variant="outline" className="bg-yellow-50 py-2 px-5 text-lg text-yellow-700 border-yellow-200 whitespace-nowrap absolute right-10 bottom-10 z-20 opacity-80">
+                    auto-saving...
+                  </Badge>
+                )}
+              </div>
               
-                <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
-                  initiating auto-save...
-                </Badge>
-              )}
-              
-              <Button 
+              {/* <Button 
                 variant="outline" 
                 onClick={() => setShowPromptPreview(true)}
-                className="flex items-center gap-2"
+                className="flex items-center gap-2 h-10 px-4 whitespace-nowrap"
               >
                 <Eye className="h-4 w-4" />
                 Preview Prompt
-              </Button>
-              {/* <Button variant="outline" onClick={handleReset} disabled={isAutoSaving || isSaving}>
-                Reset
               </Button> */}
-              <Button onClick={() => handleSave(false)} disabled={isSaving || isAutoSaving} className="bg-blue-600 hover:bg-blue-700">
+              
+              {/* <Button 
+                onClick={() => handleSave(false)} 
+                disabled={isSaving || isAutoSaving} 
+                className="bg-blue-600 hover:bg-blue-700 h-10 px-4 whitespace-nowrap min-w-[100px]"
+              >
                 {isSaving ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -423,7 +403,7 @@ const Index = () => {
                 ) : (
                   'Save Now'
                 )}
-              </Button>
+              </Button> */}
             </div>
           </div>
         </div>
@@ -432,7 +412,7 @@ const Index = () => {
         <Card className="shadow-sm border-sm">
           <CardContent className="p-0">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <div className="border-b bg-gray-50/50">
+              {/* <div className="border-b bg-gray-50/50">
                 <TabsList className="grid w-full grid-cols-1 gap-4 h-auto p-1 bg-transparent">
                   {tabData.map((tab) => (
                     <TabsTrigger
@@ -445,7 +425,7 @@ const Index = () => {
                     </TabsTrigger>
                   ))}
                 </TabsList>
-              </div>
+              </div> */}
 
               <div className="p-8">
                 <TabsContent value="personality" className="mt-0">
