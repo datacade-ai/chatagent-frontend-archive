@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -7,9 +7,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Bot, MessageCircle, Globe, Smile, AlignLeft, Plus, X, User, ChevronDown, HelpCircle } from 'lucide-react';
+import { Bot, MessageCircle, Globe, Smile, AlignLeft, Plus, X, User, ChevronDown, HelpCircle, FileText } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-
+import ResponseGuidelinesSection from '@/components/config/ResponseGuidelinesSection';
+import ComplexIssues from './ComplexIssues';
+import ResolutionSection from './ResolutionSection';
 interface PersonalitySectionProps {
   onModify: () => void;
   onDataChange: (data: any) => void;
@@ -46,6 +48,11 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   const [respondsLanguageSearch, setRespondsLanguageSearch] = useState('');
   const [isRespondsLanguageDropdownOpen, setIsRespondsLanguageDropdownOpen] = useState(false);
 
+  // Response guidelines state
+  const [responseGuidelines, setResponseGuidelines] = useState(currentData?.responseGuidelines || []);
+  const [complexIssues, setComplexIssues] = useState(currentData?.complexIssues || []);
+  const [resolutionSteps, setResolutionSteps] = useState(currentData?.resolutionSteps || []);
+  
   const availableLanguages = [
     { value: 'english', label: 'English' },
     { value: 'spanish', label: 'Spanish' },
@@ -67,8 +74,54 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
     !respondsLanguages.includes(lang.value)
   );
 
-  const handleChange = (callback: (value: string) => void) => (value: string) => {
+  const handleChange = useCallback((callback: (value: string) => void) => (value: string) => {
     callback(value);
+    onModify();
+  }, [onModify]);
+
+  // Create individual memoized handlers for each radio group
+  const handleToneStyleChange = useCallback((value: string) => {
+    setToneStyle(value);
+    onModify();
+  }, [onModify]);
+
+  const handleFallbackBehaviorChange = useCallback((value: string) => {
+    setFallbackBehavior(value);
+    onModify();
+  }, [onModify]);
+
+  const handleEmojiUsageChange = useCallback((value: string) => {
+    setEmojiUsage(value);
+    onModify();
+  }, [onModify]);
+
+  const handleBotIdentityChange = useCallback((value: string) => {
+    setBotIdentity(value);
+    onModify();
+  }, [onModify]);
+
+  const handleFallbackMessageChange = useCallback((value: string) => {
+    setFallbackMessage(value);
+    onModify();
+  }, [onModify]);
+
+  const handleResponseLengthChange = useCallback((value: string) => {
+    setResponseLength(value);
+    onModify();
+  }, [onModify]);
+
+  const handleResponseGuidelinesChange = (data: string[]) => {
+    setResponseGuidelines(data);
+    onModify();
+  };
+
+  const handleComplexIssuesChange = (data: string[]) => {
+    setComplexIssues(data);
+    onModify();
+  };
+
+  const handleResolutionStepsChange = (data: string[]) => {
+    setResolutionSteps(data);
     onModify();
   };
 
@@ -101,14 +154,30 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   };
 
   const handleUnderstandsLanguageKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && filteredUnderstandsLanguages.length > 0) {
-      addUnderstandsLanguage(filteredUnderstandsLanguages[0].value);
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (filteredUnderstandsLanguages.length > 0) {
+        // Add the first filtered language
+        addUnderstandsLanguage(filteredUnderstandsLanguages[0].value);
+      } else if (understandsLanguageSearch.trim()) {
+        // Add custom language if no matches found but user typed something
+        const customLang = understandsLanguageSearch.trim().toLowerCase().replace(/\s+/g, '-');
+        addUnderstandsLanguage(customLang);
+      }
     }
   };
 
   const handleRespondsLanguageKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && filteredRespondsLanguages.length > 0) {
-      addRespondsLanguage(filteredRespondsLanguages[0].value);
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (filteredRespondsLanguages.length > 0) {
+        // Add the first filtered language
+        addRespondsLanguage(filteredRespondsLanguages[0].value);
+      } else if (respondsLanguageSearch.trim()) {
+        // Add custom language if no matches found but user typed something
+        const customLang = respondsLanguageSearch.trim().toLowerCase().replace(/\s+/g, '-');
+        addRespondsLanguage(customLang);
+      }
     }
   };
 
@@ -120,9 +189,11 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
     onModify();
   };
 
-  // Sync component state when currentData changes
+  // Initialize component state from currentData only once
+  const [isInitialized, setIsInitialized] = useState(false);
+  
   useEffect(() => {
-    if (currentData) {
+    if (currentData && !isInitialized) {
       setBotIdentity(currentData.botIdentity || `You are Alex, a professional customer support assistant working for TechCorp Solutions. You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
       setToneStyle(currentData.toneStyle || 'professional');
       setUnderstandsLanguages(currentData.understandsLanguages || ['english']);
@@ -135,25 +206,35 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
       setCustomEmojiPrompt(currentData.customEmojiPrompt || '');
       setCustomLengthPrompt(currentData.customLengthPrompt || '');
       setCustomFallbackPrompt(currentData.customFallbackPrompt || '');
+      setResponseGuidelines(currentData.responseGuidelines || []);
+      setComplexIssues(currentData.complexIssues || []);
+      setResolutionSteps(currentData.resolutionSteps || []);
+      setIsInitialized(true);
     }
-  }, [currentData]);
+  }, [currentData, isInitialized]);
 
+  // Send data to parent only when state actually changes (not during initialization)
   useEffect(() => {
-    onDataChange({
-      botIdentity,
-      toneStyle,
-      understandsLanguages,
-      respondsLanguages,
-      emojiUsage,
-      responseLength,
-      fallbackMessage,
-      fallbackBehavior,
-      customTonePrompt,
-      customEmojiPrompt,
-      customLengthPrompt,
-      customFallbackPrompt
-    });
-  }, [botIdentity, toneStyle, understandsLanguages, respondsLanguages, emojiUsage, responseLength, fallbackMessage, fallbackBehavior, customTonePrompt, customEmojiPrompt, customLengthPrompt, customFallbackPrompt, onDataChange]);
+    if (isInitialized) {
+      onDataChange({
+        botIdentity,
+        toneStyle,
+        understandsLanguages,
+        respondsLanguages,
+        emojiUsage,
+        responseLength,
+        fallbackMessage,
+        fallbackBehavior,
+        customTonePrompt,
+        customEmojiPrompt,
+        customLengthPrompt,
+        customFallbackPrompt,
+        responseGuidelines,
+        complexIssues,
+        resolutionSteps
+      });
+    }
+  }, [isInitialized, botIdentity, toneStyle, understandsLanguages, respondsLanguages, emojiUsage, responseLength, fallbackMessage, fallbackBehavior, customTonePrompt, customEmojiPrompt, customLengthPrompt, customFallbackPrompt, responseGuidelines, complexIssues, resolutionSteps]);
 
   // Generate dynamic preview message based on all settings
   const generatePreviewMessage = () => {
@@ -204,8 +285,14 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
         japanese: 'Japanese'
       };
       
-      const understandsLanguageNames = understandsLanguages.map((lang: string) => languageNames[lang as keyof typeof languageNames]).join(', ');
-      const respondsLanguageNames = respondsLanguages.map((lang: string) => languageNames[lang as keyof typeof languageNames]).join(', ');
+      const getLanguageDisplayName = (lang: string) => {
+        return languageNames[lang as keyof typeof languageNames] || 
+          // Format custom language: "hindi-urdu" -> "Hindi Urdu"
+          lang.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+      };
+      
+      const understandsLanguageNames = understandsLanguages.map(getLanguageDisplayName).join(', ');
+      const respondsLanguageNames = respondsLanguages.map(getLanguageDisplayName).join(', ');
       
       if (understandsLanguages.length === respondsLanguages.length && understandsLanguages.every((lang: string) => respondsLanguages.includes(lang))) {
         languageNote = ` I can communicate in ${respondsLanguageNames}.`;
@@ -220,7 +307,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   return (
     <div className="space-y-6">
       <div className="text-center">
-        <h2 className="text-2xl font-semibold text-gray-900 mb-2">Personality & Response Style</h2>
+        <h2 className="text-lg font-semibold text-gray-900 mb-2">Personality & Response Style</h2>
         <p className="text-gray-600 max-w-2xl mx-auto">
           Set up your AI assistant's identity and how it communicates with customers
         </p>
@@ -228,11 +315,11 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
 
       <div className="grid gap-6 md:grid-cols-2 max-w-5xl mx-auto">
         {/* Bot Identity */}
-        <Card className="border-2 hover:border-blue-200 transition-colors md:col-span-2">
+        <Card className="border-sm hover:border-blue-200 transition-colors md:col-span-2">
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
               <User className="h-5 w-5 text-blue-500" />
-              Bot Identity & Background
+              Agent Identity & Background
             </CardTitle>
             <CardDescription>Define who your assistant is, their role, experience, and purpose</CardDescription>
           </CardHeader>
@@ -242,20 +329,20 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
               <Textarea
                 id="bot-identity"
                 value={botIdentity}
-                onChange={(e) => handleChange(setBotIdentity)(e.target.value)}
+                onChange={(e) => handleBotIdentityChange(e.target.value)}
                 placeholder="You are [Name], a [role] working for [Company]. You have [experience/background]. Your goal is to..."
                 className="mt-2 min-h-[120px] text-sm"
                 rows={6}
               />
               <p className="text-sm text-gray-500 mt-2">
-                This detailed prompt will be used to establish your bot's identity, role, and purpose. Include name, company, experience, and responsibilities.
+                This detailed prompt will be used to establish your agent's identity, role, and purpose. Include name, company, experience, and responsibilities.
               </p>
             </div>
           </CardContent>
         </Card>
 
         {/* Communication Tone */}
-        <Card className="border-2 hover:border-purple-200 transition-colors">
+        <Card className="border-sm hover:border-purple-200 transition-colors">
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
               <MessageCircle className="h-5 w-5 text-purple-500" />
@@ -272,7 +359,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
             <CardDescription>How formal or casual should responses be?</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <RadioGroup value={toneStyle} onValueChange={handleChange(setToneStyle)} className="space-y-3">
+            <RadioGroup value={toneStyle} onValueChange={handleToneStyleChange} className="space-y-3">
               <div className="flex items-start space-x-3 p-3 rounded-lg border hover:bg-gray-50 transition-colors">
                 <RadioGroupItem value="professional" id="professional" className="mt-1" />
                 <div>
@@ -347,274 +434,8 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
           </CardContent>
         </Card>
 
-        {/* Languages - Combined Card */}
-        <Card className="border-2 hover:border-green-200 transition-colors">
-          <CardHeader>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Globe className="h-5 w-5 text-green-500" />
-              Language Settings
-            </CardTitle>
-            <CardDescription>Configure what languages your AI can understand and respond in</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {/* Languages the AI Understands */}
-            <div>
-              <Label className="text-base font-medium mb-3 block">Languages the AI Understands</Label>
-              
-              <div className="space-y-3">
-                {/* Selected language chips */}
-                <div className="flex flex-wrap gap-2 min-h-[2rem]">
-                  {understandsLanguages.map((langValue: string) => {
-                    const langLabel = availableLanguages.find(l => l.value === langValue)?.label || langValue;
-                    return (
-                      <Badge key={langValue} variant="secondary" className="flex items-center gap-1">
-                        {langLabel}
-                        <X 
-                          className="h-3 w-3 cursor-pointer hover:text-red-500" 
-                          onClick={() => removeUnderstandsLanguage(langValue)}
-                        />
-                      </Badge>
-                    );
-                  })}
-                </div>
-
-                {/* Dropdown for adding languages */}
-                <DropdownMenu open={isUnderstandsLanguageDropdownOpen} onOpenChange={setIsUnderstandsLanguageDropdownOpen}>
-                  <DropdownMenuTrigger asChild>
-                    <div className="relative">
-                      <Input
-                        placeholder="Type to search and add languages..."
-                        value={understandsLanguageSearch}
-                        onChange={(e) => setUnderstandsLanguageSearch(e.target.value)}
-                        onKeyDown={handleUnderstandsLanguageKeyPress}
-                        onFocus={() => setIsUnderstandsLanguageDropdownOpen(true)}
-                        className="pr-8"
-                      />
-                      <ChevronDown className="absolute right-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                    </div>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent 
-                    className="w-full p-0 bg-white border shadow-lg z-50" 
-                    align="start"
-                    style={{ width: 'var(--radix-dropdown-menu-trigger-width)' }}
-                  >
-                    {filteredUnderstandsLanguages.length > 0 ? (
-                      <div className="max-h-48 overflow-y-auto">
-                        {filteredUnderstandsLanguages.map((lang) => (
-                          <div
-                            key={lang.value}
-                            className="px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 transition-colors"
-                            onClick={() => addUnderstandsLanguage(lang.value)}
-                          >
-                            {lang.label}
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="px-3 py-2 text-sm text-gray-500">
-                        {understandsLanguageSearch ? 'No languages found' : 'All languages selected'}
-                      </div>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-
-              <p className="text-sm text-gray-500 mt-2">
-                Languages your AI can understand when customers write to it.
-              </p>
-            </div>
-
-            {/* Divider */}
-            <div className="border-t pt-4">
-              {/* Languages the AI Responds */}
-              <Label className="text-base font-medium mb-3 block">Languages the AI Responds</Label>
-              
-              <div className="space-y-3">
-                {/* Selected language chips */}
-                <div className="flex flex-wrap gap-2 min-h-[2rem]">
-                  {respondsLanguages.map((langValue: string) => {
-                    const langLabel = availableLanguages.find(l => l.value === langValue)?.label || langValue;
-                    return (
-                      <Badge key={langValue} variant="secondary" className="flex items-center gap-1">
-                        {langLabel}
-                        <X 
-                          className="h-3 w-3 cursor-pointer hover:text-red-500" 
-                          onClick={() => removeRespondsLanguage(langValue)}
-                        />
-                      </Badge>
-                    );
-                  })}
-                </div>
-
-                {/* Dropdown for adding languages */}
-                <DropdownMenu open={isRespondsLanguageDropdownOpen} onOpenChange={setIsRespondsLanguageDropdownOpen}>
-                  <DropdownMenuTrigger asChild>
-                    <div className="relative">
-                      <Input
-                        placeholder="Type to search and add languages..."
-                        value={respondsLanguageSearch}
-                        onChange={(e) => setRespondsLanguageSearch(e.target.value)}
-                        onKeyDown={handleRespondsLanguageKeyPress}
-                        onFocus={() => setIsRespondsLanguageDropdownOpen(true)}
-                        className="pr-8"
-                      />
-                      <ChevronDown className="absolute right-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                    </div>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent 
-                    className="w-full p-0 bg-white border shadow-lg z-50" 
-                    align="start"
-                    style={{ width: 'var(--radix-dropdown-menu-trigger-width)' }}
-                  >
-                    {filteredRespondsLanguages.length > 0 ? (
-                      <div className="max-h-48 overflow-y-auto">
-                        {filteredRespondsLanguages.map((lang) => (
-                          <div
-                            key={lang.value}
-                            className="px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 transition-colors"
-                            onClick={() => addRespondsLanguage(lang.value)}
-                          >
-                            {lang.label}
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="px-3 py-2 text-sm text-gray-500">
-                        {respondsLanguageSearch ? 'No languages found' : 'All languages selected'}
-                      </div>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-
-              <p className="text-sm text-gray-500 mt-2">
-                Languages your AI can use when responding to customers.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Emoji Usage & Response Length */}
-        <Card className="border-2 hover:border-orange-200 transition-colors">
-          <CardHeader>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Smile className="h-5 w-5 text-orange-500" />
-              Emoji & Response Length
-            </CardTitle>
-            <CardDescription>Emoji usage and response length preferences</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <Label className="text-base font-medium">Emoji Usage</Label>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowCustomEmoji(!showCustomEmoji)}
-                  className="h-6 w-6 p-0"
-                >
-                  <Plus className="h-3 w-3" />
-                </Button>
-              </div>
-              <RadioGroup value={emojiUsage} onValueChange={handleChange(setEmojiUsage)} className="space-y-3">
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="avoid" id="avoid" />
-                  <Label htmlFor="avoid">Avoid unless customer uses them first</Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="allowed" id="allowed" />
-                  <Label htmlFor="allowed">Use emojis when appropriate</Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="never" id="never" />
-                  <Label htmlFor="never">Never use emojis</Label>
-                </div>
-              </RadioGroup>
-
-              {showCustomEmoji && (
-                <div className="mt-4 p-4 bg-gray-50 rounded-lg border">
-                  <div className="flex items-center justify-between mb-2">
-                    <Label className="text-sm font-medium">Custom Emoji Prompt</Label>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowCustomEmoji(false)}
-                      className="h-6 w-6 p-0"
-                    >
-                      <X className="h-3 w-3" />
-                    </Button>
-                  </div>
-                  <Textarea
-                    value={customEmojiPrompt}
-                    onChange={(e) => handleCustomPromptChange('emoji', e.target.value)}
-                    placeholder="Enter custom instructions for emoji usage..."
-                    className="text-sm"
-                    rows={3}
-                  />
-                  <p className="text-xs text-gray-500 mt-1">
-                    This will override the selected emoji policy in the generated prompt
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div className="pt-4 border-t">
-              <div className="flex items-center justify-between mb-2">
-                <Label className="text-base font-medium">Response Length</Label>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowCustomLength(!showCustomLength)}
-                  className="h-6 w-6 p-0"
-                >
-                  <Plus className="h-3 w-3" />
-                </Button>
-              </div>
-              <Select value={responseLength} onValueChange={handleChange(setResponseLength)}>
-                <SelectTrigger className="mt-2">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="short">Short (1-2 sentences)</SelectItem>
-                  <SelectItem value="medium">Medium (2-5 sentences)</SelectItem>
-                  <SelectItem value="long">Long (detailed explanations)</SelectItem>
-                </SelectContent>
-              </Select>
-              <p className="text-sm text-gray-500 mt-2">
-                How detailed should the assistant's responses be?
-              </p>
-
-              {showCustomLength && (
-                <div className="mt-4 p-4 bg-gray-50 rounded-lg border">
-                  <div className="flex items-center justify-between mb-2">
-                    <Label className="text-sm font-medium">Custom Length Prompt</Label>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowCustomLength(false)}
-                      className="h-6 w-6 p-0"
-                    >
-                      <X className="h-3 w-3" />
-                    </Button>
-                  </div>
-                  <Textarea
-                    value={customLengthPrompt}
-                    onChange={(e) => handleCustomPromptChange('length', e.target.value)}
-                    placeholder="Enter custom instructions for response length..."
-                    className="text-sm"
-                    rows={3}
-                  />
-                  <p className="text-xs text-gray-500 mt-1">
-                    This will override the selected response length in the generated prompt
-                  </p>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Fallback Behavior */}
-        <Card className="border-2 hover:border-amber-200 transition-colors">
+         {/* Fallback Behavior */}
+         <Card className="border-sm hover:border-amber-200 transition-colors">
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
               <HelpCircle className="h-5 w-5 text-amber-500" />
@@ -633,7 +454,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
           <CardContent className="space-y-4">
             <div>
               <Label className="text-base font-medium mb-3 block">Behavior Type</Label>
-              <RadioGroup value={fallbackBehavior} onValueChange={handleChange(setFallbackBehavior)} className="space-y-3">
+              <RadioGroup value={fallbackBehavior} onValueChange={handleFallbackBehaviorChange} className="space-y-3">
                 <div className="flex items-start space-x-3 p-3 rounded-lg border hover:bg-gray-50 transition-colors">
                   <RadioGroupItem value="ask-rephrase" id="ask-rephrase" className="mt-1" />
                   <div>
@@ -690,7 +511,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
               <Textarea
                 id="fallback-message"
                 value={fallbackMessage}
-                onChange={(e) => handleChange(setFallbackMessage)(e.target.value)}
+                onChange={(e) => handleFallbackMessageChange(e.target.value)}
                 placeholder="Enter the message to show when AI can't help"
                 className="mt-2"
                 rows={3}
@@ -701,6 +522,372 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
             </div>
           </CardContent>
         </Card>
+
+        {/* Languages - Combined Card */}
+        <Card className="border-sm hover:border-green-200 transition-colors">
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Globe className="h-5 w-5 text-green-500" />
+              Language Settings
+            </CardTitle>
+            <CardDescription>Configure what languages your AI can understand and respond in</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            {/* Languages the AI Understands */}
+            <div>
+              <Label className="text-base font-medium mb-3 block">Languages the AI Understands</Label>
+              
+              <div className="space-y-3">
+                {/* Selected language chips */}
+                <div className="flex flex-wrap gap-2 min-h-[2rem]">
+                  {understandsLanguages.map((langValue: string) => {
+                    const predefinedLang = availableLanguages.find(l => l.value === langValue);
+                    const langLabel = predefinedLang?.label || 
+                      // Format custom language: "hindi-urdu" -> "Hindi Urdu"
+                      langValue.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+                    return (
+                      <Badge key={langValue} variant="secondary" className="flex items-center gap-1">
+                        {langLabel}
+                        {!predefinedLang && <span className="text-xs opacity-70">(custom)</span>}
+                        <X 
+                          className="h-3 w-3 cursor-pointer hover:text-red-500" 
+                          onClick={() => removeUnderstandsLanguage(langValue)}
+                        />
+                      </Badge>
+                    );
+                  })}
+                </div>
+
+                {/* Input and dropdown for adding languages */}
+                <div className="relative">
+                  <Input
+                    placeholder="Search or type custom language (e.g., Hindi, Urdu)..."
+                    value={understandsLanguageSearch}
+                    onChange={(e) => {
+                      setUnderstandsLanguageSearch(e.target.value);
+                      // Only open dropdown when user starts typing, close when empty
+                      if (e.target.value.trim()) {
+                        setIsUnderstandsLanguageDropdownOpen(true);
+                      } else {
+                        setIsUnderstandsLanguageDropdownOpen(false);
+                      }
+                    }}
+                    onKeyDown={handleUnderstandsLanguageKeyPress}
+                    onFocus={() => {
+                      // Only open dropdown if user has already typed something
+                      if (understandsLanguageSearch.trim()) {
+                        setIsUnderstandsLanguageDropdownOpen(true);
+                      }
+                    }}
+                    onBlur={() => {
+                      // Close dropdown when input loses focus, but with a delay to allow clicking on dropdown items
+                      setTimeout(() => {
+                        setIsUnderstandsLanguageDropdownOpen(false);
+                      }, 150);
+                    }}
+                    className="pr-8"
+                  />
+                  <ChevronDown 
+                    className="absolute right-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 cursor-pointer hover:text-gray-600" 
+                    onClick={() => setIsUnderstandsLanguageDropdownOpen(!isUnderstandsLanguageDropdownOpen)}
+                  />
+                  
+                  {/* Manual dropdown */}
+                  {isUnderstandsLanguageDropdownOpen && (
+                    <div className="absolute top-full left-0 right-0 mt-1 bg-white border shadow-lg z-50 rounded-md">
+                      {filteredUnderstandsLanguages.length > 0 ? (
+                        <div className="max-h-48 overflow-y-auto">
+                          {filteredUnderstandsLanguages.map((lang) => (
+                            <div
+                              key={lang.value}
+                              className="px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 transition-colors"
+                              onClick={() => addUnderstandsLanguage(lang.value)}
+                            >
+                              {lang.label}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div>
+                          {understandsLanguageSearch.trim() ? (
+                            <div
+                              className="px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 transition-colors border-b"
+                              onClick={() => {
+                                const customLang = understandsLanguageSearch.trim().toLowerCase().replace(/\s+/g, '-');
+                                addUnderstandsLanguage(customLang);
+                              }}
+                            >
+                              <span className="text-blue-600">+ Add "{understandsLanguageSearch}" as custom language</span>
+                            </div>
+                          ) : null}
+                          <div className="px-3 py-2 text-sm text-gray-500">
+                            {understandsLanguageSearch ? 'Press Enter or click above to add custom language' : 'All languages selected'}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <p className="text-sm text-gray-500 mt-2">
+                Languages your AI can understand when customers write to it. You can select from predefined languages or add custom ones.
+              </p>
+            </div>
+
+            {/* Divider */}
+            <div className="border-t pt-4">
+              {/* Languages the AI Responds */}
+              <Label className="text-base font-medium mb-3 block">Languages the AI Responds</Label>
+              
+              <div className="space-y-3">
+                {/* Selected language chips */}
+                <div className="flex flex-wrap gap-2 min-h-[2rem]">
+                  {respondsLanguages.map((langValue: string) => {
+                    const predefinedLang = availableLanguages.find(l => l.value === langValue);
+                    const langLabel = predefinedLang?.label || 
+                      // Format custom language: "hindi-urdu" -> "Hindi Urdu"
+                      langValue.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+                    return (
+                      <Badge key={langValue} variant="secondary" className="flex items-center gap-1">
+                        {langLabel}
+                        {!predefinedLang && <span className="text-xs opacity-70">(custom)</span>}
+                        <X 
+                          className="h-3 w-3 cursor-pointer hover:text-red-500" 
+                          onClick={() => removeRespondsLanguage(langValue)}
+                        />
+                      </Badge>
+                    );
+                  })}
+                </div>
+
+                {/* Input and dropdown for adding languages */}
+                <div className="relative">
+                  <Input
+                    placeholder="Search or type custom language (e.g., Hindi, Urdu)..."
+                    value={respondsLanguageSearch}
+                    onChange={(e) => {
+                      setRespondsLanguageSearch(e.target.value);
+                      // Only open dropdown when user starts typing, close when empty
+                      if (e.target.value.trim()) {
+                        setIsRespondsLanguageDropdownOpen(true);
+                      } else {
+                        setIsRespondsLanguageDropdownOpen(false);
+                      }
+                    }}
+                    onKeyDown={handleRespondsLanguageKeyPress}
+                    onFocus={() => {
+                      // Only open dropdown if user has already typed something
+                      if (respondsLanguageSearch.trim()) {
+                        setIsRespondsLanguageDropdownOpen(true);
+                      }
+                    }}
+                    onBlur={() => {
+                      // Close dropdown when input loses focus, but with a delay to allow clicking on dropdown items
+                      setTimeout(() => {
+                        setIsRespondsLanguageDropdownOpen(false);
+                      }, 150);
+                    }}
+                    className="pr-8"
+                  />
+                  <ChevronDown 
+                    className="absolute right-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 cursor-pointer hover:text-gray-600" 
+                    onClick={() => setIsRespondsLanguageDropdownOpen(!isRespondsLanguageDropdownOpen)}
+                  />
+                  
+                  {/* Manual dropdown */}
+                  {isRespondsLanguageDropdownOpen && (
+                    <div className="absolute top-full left-0 right-0 mt-1 bg-white border shadow-lg z-50 rounded-md">
+                      {filteredRespondsLanguages.length > 0 ? (
+                        <div className="max-h-48 overflow-y-auto">
+                          {filteredRespondsLanguages.map((lang) => (
+                            <div
+                              key={lang.value}
+                              className="px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 transition-colors"
+                              onClick={() => addRespondsLanguage(lang.value)}
+                            >
+                              {lang.label}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div>
+                          {respondsLanguageSearch.trim() ? (
+                            <div
+                              className="px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 transition-colors border-b"
+                              onClick={() => {
+                                const customLang = respondsLanguageSearch.trim().toLowerCase().replace(/\s+/g, '-');
+                                addRespondsLanguage(customLang);
+                              }}
+                            >
+                              <span className="text-blue-600">+ Add "{respondsLanguageSearch}" as custom language</span>
+                            </div>
+                          ) : null}
+                          <div className="px-3 py-2 text-sm text-gray-500">
+                            {respondsLanguageSearch ? 'Press Enter or click above to add custom language' : 'All languages selected'}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <p className="text-sm text-gray-500 mt-2">
+                Languages your AI can use when responding to customers. You can select from predefined languages or add custom ones.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Emoji Usage & Response Length */}
+        <Card className="border-sm hover:border-orange-200 transition-colors">
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Smile className="h-5 w-5 text-orange-500" />
+              Emoji & Response Length
+            </CardTitle>
+            <CardDescription>Emoji usage and response length preferences</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <Label className="text-base font-medium">Emoji Usage</Label>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowCustomEmoji(!showCustomEmoji)}
+                  className="h-6 w-6 p-0"
+                >
+                  <Plus className="h-3 w-3" />
+                </Button>
+              </div>
+              <RadioGroup value={emojiUsage} onValueChange={handleEmojiUsageChange} className="space-y-3">
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="avoid" id="avoid" />
+                  <Label htmlFor="avoid">Avoid unless customer uses them first</Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="allowed" id="allowed" />
+                  <Label htmlFor="allowed">Use emojis when appropriate</Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="never" id="never" />
+                  <Label htmlFor="never">Never use emojis</Label>
+                </div>
+              </RadioGroup>
+
+              {showCustomEmoji && (
+                <div className="mt-4 p-4 bg-gray-50 rounded-lg border">
+                  <div className="flex items-center justify-between mb-2">
+                    <Label className="text-sm font-medium">Custom Emoji Prompt</Label>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowCustomEmoji(false)}
+                      className="h-6 w-6 p-0"
+                    >
+                      <X className="h-3 w-3" />
+                    </Button>
+                  </div>
+                  <Textarea
+                    value={customEmojiPrompt}
+                    onChange={(e) => handleCustomPromptChange('emoji', e.target.value)}
+                    placeholder="Enter custom instructions for emoji usage..."
+                    className="text-sm"
+                    rows={3}
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    This will override the selected emoji policy in the generated prompt
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-4 border-t">
+              <div className="flex items-center justify-between mb-2">
+                <Label className="text-base font-medium">Response Length</Label>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowCustomLength(!showCustomLength)}
+                  className="h-6 w-6 p-0"
+                >
+                  <Plus className="h-3 w-3" />
+                </Button>
+              </div>
+              <Select value={responseLength} onValueChange={handleResponseLengthChange}>
+                <SelectTrigger className="mt-2">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="short">Short (1-2 sentences)</SelectItem>
+                  <SelectItem value="medium">Medium (2-5 sentences)</SelectItem>
+                  <SelectItem value="long">Long (detailed explanations)</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-sm text-gray-500 mt-2">
+                How detailed should the assistant's responses be?
+              </p>
+
+              {showCustomLength && (
+                <div className="mt-4 p-4 bg-gray-50 rounded-lg border">
+                  <div className="flex items-center justify-between mb-2">
+                    <Label className="text-sm font-medium">Custom Length Prompt</Label>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowCustomLength(false)}
+                      className="h-6 w-6 p-0"
+                    >
+                      <X className="h-3 w-3" />
+                    </Button>
+                  </div>
+                  <Textarea
+                    value={customLengthPrompt}
+                    onChange={(e) => handleCustomPromptChange('length', e.target.value)}
+                    placeholder="Enter custom instructions for response length..."
+                    className="text-sm"
+                    rows={3}
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    This will override the selected response length in the generated prompt
+                  </p>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+       {/* Response Guidelines */}
+       <Card className="border-sm hover:border-blue-200 transition-colors col-span-full">
+          <CardContent className="p-0 m-0">
+            <ResponseGuidelinesSection
+              data={responseGuidelines}
+              onChange={handleResponseGuidelinesChange}
+            />
+            </CardContent>
+      </Card>
+
+      {/* Complex Issues */}
+      <Card className="border-sm hover:border-gray-200 transition-colors col-span-full">
+          <CardContent className="p-0 m-0">
+            <ComplexIssues
+              data={complexIssues}
+              onChange={handleComplexIssuesChange}
+            />
+            </CardContent>
+      </Card>
+
+      {/* Response Guidelines */}
+      <Card className="border-sm hover:border-red-200 transition-colors col-span-full">
+          <CardContent className="p-0 m-0">
+            <ResolutionSection
+              data={resolutionSteps}
+              onChange={handleResolutionStepsChange}
+            />
+            </CardContent>
+      </Card>
       </div>
 
       {/* Preview */}

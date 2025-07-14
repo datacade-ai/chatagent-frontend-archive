@@ -1,5 +1,5 @@
 'use client'
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -37,6 +37,9 @@ interface PersonalityData {
   customEmojiPrompt?: string;
   customLengthPrompt?: string;
   customFallbackPrompt?: string;
+  responseGuidelines?: string[];
+  complexIssues?: string[];
+  resolutionSteps?: string[];
 }
 
 const Index = () => {
@@ -48,6 +51,8 @@ const Index = () => {
   const [showPromptPreview, setShowPromptPreview] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isAutoSaving, setIsAutoSaving] = useState(false);
+  const [lastAutoSaved, setLastAutoSaved] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [agent, setAgent] = useState<any>(null);
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
@@ -113,7 +118,10 @@ const Index = () => {
                 customTonePrompt: configData.personality.custom_instructions?.tone_prompt || '',
                 customEmojiPrompt: configData.personality.custom_instructions?.emoji_prompt || '',
                 customLengthPrompt: configData.personality.custom_instructions?.length_prompt || '',
-                customFallbackPrompt: configData.personality.custom_instructions?.fallback_prompt || ''
+                customFallbackPrompt: configData.personality.custom_instructions?.fallback_prompt || '',
+                responseGuidelines: configData.guidelines?.response_guidelines || [],
+                complexIssues: configData.guidelines?.complex_issues || [],
+                resolutionSteps: configData.guidelines?.resolution_steps || []
               });
             }
             
@@ -177,6 +185,11 @@ const Index = () => {
           fallback_prompt: personalityData?.customFallbackPrompt || null
         }
       },
+      guidelines: {
+        response_guidelines: personalityData?.responseGuidelines || [],
+        complex_issues: personalityData?.complexIssues || [],
+        resolution_steps: personalityData?.resolutionSteps || []
+      },
       scenarios: scenarios.map(scenario => ({
         id: scenario.id,
         name: scenario.name,
@@ -196,8 +209,8 @@ const Index = () => {
 
     setMainJson(updatedJson);
 
-    // Generate prompt by calling the API
-    const generatePrompt = async () => {
+    // Generate prompt by calling the API (with debounce to prevent spam)
+    const generatePromptTimer = setTimeout(async () => {
       try {
         const response = await fetch('/api/misc/get-prompt', {
           method: 'POST',
@@ -224,48 +237,78 @@ const Index = () => {
         // Fallback to a basic REDACTED if API fails
         setMainPrompt(`# AI Assistant Configuration\n\nConfiguration data: ${JSON.stringify(updatedJson, null, 2)}`);
       }
-    };
+    }, 2000); // Wait 2 seconds after user stops typing before calling expensive API
 
-    generatePrompt();
+    // Clean up the timer if user makes more changes
+    return () => clearTimeout(generatePromptTimer);
 
     // Log to console for debugging
     console.log('Main JSON:', updatedJson);
   }, [personalityData, scenarios]);
 
-  const handleSave = async () => {
+  const handleSave = useCallback(async (isAutoSave = false) => {
     if (!agent) return;
     
     try {
-      setIsSaving(true);
+      if (isAutoSave) {
+        setIsAutoSaving(true);
+      } else {
+        setIsSaving(true);
+      }
+      
       const supabase = createClient();
+      console.log('mainJson', mainJson);
 
       // Update the agent with new data
       const { error: updateError } = await supabase
         .from('agents')
         .update({
-          json_data: JSON.stringify(mainJson),
+          // json_data: mainJson,
+          json_data: mainJson,
           main_prompt: mainPrompt
         })
         .eq('id', agentId);
 
       if (updateError) throw updateError;
 
-      toast({
-        title: "Configuration Saved",
-        description: "Your AI agent settings have been updated successfully.",
-      });
+      if (isAutoSave) {
+        setLastAutoSaved(new Date());
+        // Don't show toast for auto-save to avoid spam
+      } else {
+        toast({
+          title: "Configuration Saved",
+          description: "Your AI agent settings have been updated successfully.",
+        });
+      }
       setIsModified(false);
     } catch (err) {
       console.error('Error saving agent:', err);
-      toast({
-        title: "Error",
-        description: "Failed to save agent configuration. Please try again.",
-        variant: "destructive",
-      });
+      if (!isAutoSave) {
+        toast({
+          title: "Error",
+          description: "Failed to save agent configuration. Please try again.",
+          variant: "destructive",
+        });
+      }
     } finally {
-      setIsSaving(false);
+      if (isAutoSave) {
+        setIsAutoSaving(false);
+      } else {
+        setIsSaving(false);
+      }
     }
-  };
+  }, [agent, mainJson, mainPrompt, agentId]);
+
+  // Auto-save functionality with debounce
+  useEffect(() => {
+    if (!isModified || !agent) return;
+
+    const autoSaveTimer = setTimeout(() => {
+      handleSave(true); // true indicates this is an auto-save
+    }, 3000); // Auto-save after 3 seconds of no changes
+
+    return () => clearTimeout(autoSaveTimer);
+  }, [isModified, agent, handleSave]);
 
   const handleReset = () => {
     toast({
@@ -276,19 +319,27 @@ const Index = () => {
     setIsModified(false);
   };
 
+  const handlePersonalityDataChange = useCallback((data: PersonalityData) => {
+    setPersonalityData(data);
+  }, []);
+
+  const handleModify = useCallback(() => {
+    setIsModified(true);
+  }, []);
+
   const tabData = [
     { id: 'personality', label: 'Personality & Identity', icon: Bot, color: 'text-blue-600' },
     // { id: 'response', label: 'Response Control', icon: MessageSquare, color: 'text-purple-600' },
-    { id: 'scenarios', label: 'Smart Scenarios', icon: GitBranch, color: 'text-green-600' },
+    // { id: 'scenarios', label: 'Smart Scenarios', icon: GitBranch, color: 'text-green-600' },
   ];
 
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
-        <div className="max-w-6xl mx-auto">
+        <div className="max-w-6xl mx-auto h-screen">
           <div className="flex items-center justify-center py-12">
             <div className="text-center space-y-4">
-              <Loader2 className="h-8 w-8 animate-spin text-blue-600 mx-auto" />
+              <Loader2 className="h-8 w-8 animate-spin text-black mx-auto" />
               <p className="text-gray-600">Loading agent configuration...</p>
             </div>
           </div>
@@ -328,16 +379,30 @@ const Index = () => {
                 <h1 className="text-3xl font-bold text-gray-900">
                   {agent?.name ? `${agent.name} - AI Configuration` : 'AI Assistant Setup'}
                 </h1>
-                <p className="text-gray-600 mt-1">Configure how your AI assistant helps customers</p>
+                <p className="text-gray-600 mt-0">Configure how your AI assistant helps customers</p>
               </div>
             </div>
             
             <div className="flex items-center space-x-3">
-              {isModified && (
-                <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
-                  Unsaved Changes
+              {/* Auto-save status */}
+              {isAutoSaving && (
+                <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                  <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                  auto-saving...
                 </Badge>
               )}
+              {lastAutoSaved && !isModified && !isAutoSaving && (
+                <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                 Saved
+                </Badge>
+              )}
+              {isModified && !isAutoSaving && (
+              
+                <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
+                  initiating auto-save...
+                </Badge>
+              )}
+              
               <Button 
                 variant="outline" 
                 onClick={() => setShowPromptPreview(true)}
@@ -346,17 +411,17 @@ const Index = () => {
                 <Eye className="h-4 w-4" />
                 Preview Prompt
               </Button>
-              <Button variant="outline" onClick={handleReset} disabled={!isModified || isSaving}>
+              {/* <Button variant="outline" onClick={handleReset} disabled={isAutoSaving || isSaving}>
                 Reset
-              </Button>
-              <Button onClick={handleSave} disabled={!isModified || isSaving} className="bg-blue-600 hover:bg-blue-700">
+              </Button> */}
+              <Button onClick={() => handleSave(false)} disabled={isSaving || isAutoSaving} className="bg-blue-600 hover:bg-blue-700">
                 {isSaving ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin mr-2" />
                     Saving...
                   </>
                 ) : (
-                  'Save Changes'
+                  'Save Now'
                 )}
               </Button>
             </div>
@@ -364,11 +429,11 @@ const Index = () => {
         </div>
 
         {/* Main Configuration Panel */}
-        <Card className="shadow-sm">
+        <Card className="shadow-sm border-sm">
           <CardContent className="p-0">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
               <div className="border-b bg-gray-50/50">
-                <TabsList className="grid w-full grid-cols-2 gap-4 h-auto p-1 bg-transparent">
+                <TabsList className="grid w-full grid-cols-1 gap-4 h-auto p-1 bg-transparent">
                   {tabData.map((tab) => (
                     <TabsTrigger
                       key={tab.id}
@@ -385,8 +450,8 @@ const Index = () => {
               <div className="p-8">
                 <TabsContent value="personality" className="mt-0">
                   <PersonalitySection 
-                    onModify={() => setIsModified(true)} 
-                    onDataChange={setPersonalityData}
+                    onModify={handleModify} 
+                    onDataChange={handlePersonalityDataChange}
                     currentData={personalityData}
                   />
                 </TabsContent>
