@@ -99,13 +99,21 @@ export const OverviewTab = ({ analytics }: OverviewTabProps) => {
         </CardHeader>
         <CardContent>
           <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={analytics.dailyTrends.filter(day => 
-              // Only include days where conversations were actually resolved
-              day.aiResolved > 0 || day.humanHandoff > 0 || day.humanTakeover > 0
-            )}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="date" stroke="#64748b" />
-              <YAxis stroke="#64748b" />
+            <LineChart data={analytics.dailyTrends}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.5} />
+              <XAxis 
+                dataKey="date" 
+                stroke="#64748b" 
+                fontSize={12}
+                tickLine={false}
+                axisLine={false}
+              />
+              <YAxis 
+                stroke="#64748b" 
+                fontSize={12}
+                tickLine={false}
+                axisLine={false}
+              />
               <Tooltip 
                 contentStyle={{ 
                   backgroundColor: 'white', 
@@ -114,29 +122,50 @@ export const OverviewTab = ({ analytics }: OverviewTabProps) => {
                   boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
                 }} 
               />
-              {/* Only showing days with actual resolutions - excludes days with only ongoing conversations */}
+              {/* Showing all days to maintain even distribution on x-axis */}
               <Line 
                 type="monotone" 
                 dataKey="aiResolved" 
                 stroke="#10b981" 
-                strokeWidth={3}
-                dot={{ fill: '#10b981', strokeWidth: 2, r: 6 }}
+                strokeWidth={2}
+                dot={{ fill: '#ffffff', stroke: '#10b981', strokeWidth: 2, r: 4 }}
+                activeDot={{ 
+                  r: 6, 
+                  fill: '#10b981', 
+                  stroke: '#ffffff', 
+                  strokeWidth: 3,
+                  filter: 'drop-shadow(0 2px 4px rgba(16, 185, 129, 0.3))'
+                }}
                 name="AI Resolved"
               />
               <Line 
                 type="monotone" 
                 dataKey="humanHandoff" 
                 stroke="#f59e0b" 
-                strokeWidth={3}
-                dot={{ fill: '#f59e0b', strokeWidth: 2, r: 6 }}
+                strokeWidth={2}
+                dot={{ fill: '#ffffff', stroke: '#f59e0b', strokeWidth: 2, r: 4 }}
+                activeDot={{ 
+                  r: 6, 
+                  fill: '#f59e0b', 
+                  stroke: '#ffffff', 
+                  strokeWidth: 3,
+                  filter: 'drop-shadow(0 2px 4px rgba(245, 158, 11, 0.3))'
+                }}
                 name="Human Handoff"
               />
               <Line 
                 type="monotone" 
                 dataKey="humanTakeover" 
                 stroke="#ef4444" 
-                strokeWidth={3}
-                dot={{ fill: '#ef4444', strokeWidth: 2, r: 6 }}
+                strokeWidth={2}
+                dot={{ fill: '#ffffff', stroke: '#ef4444', strokeWidth: 2, r: 4 }}
+                activeDot={{ 
+                  r: 6, 
+                  fill: '#ef4444', 
+                  stroke: '#ffffff', 
+                  strokeWidth: 3,
+                  filter: 'drop-shadow(0 2px 4px rgba(239, 68, 68, 0.3))'
+                }}
                 name="Human Takeover"
               />
             </LineChart>
