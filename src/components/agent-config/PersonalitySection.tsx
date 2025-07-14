@@ -22,29 +22,35 @@ interface PersonalitySectionProps {
 }
 
 export function PersonalitySection({ onModify, onDataChange, currentData }: PersonalitySectionProps) {
-  // Bot identity and objectives
+  // Bot identity components
+  const [agentName, setAgentName] = useState(currentData?.agentName || 'Alex');
+  const [organization, setOrganization] = useState(currentData?.organization || 'TechCorp Solutions');
+  const [gender, setGender] = useState(currentData?.gender || 'neutral');
+  const [additionalIdentity, setAdditionalIdentity] = useState(currentData?.additionalIdentity || 'You have 5+ years of experience in technical support and customer service.');
+
+  // Combined identity and objectives
   const [identity, setIdentity] = useState(currentData?.identity || `You are Alex, a professional customer support assistant working for TechCorp Solutions.`);
-  const [objective, setObjectives] = useState(currentData?.objective || `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
-  
+  const [objective, setObjective] = useState(currentData?.objective || `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
+
   // Tone pairs - array of objects with heading and definition
   const [tonePairs, setTonePairs] = useState(currentData?.tone || [
     { heading: "Professional and Polite", definition: "You must be professional and formal. Use precise language and avoid slang or contractions." }
   ]);
-  
+
   // Current tone pair being added
   const [currentToneHeading, setCurrentToneHeading] = useState('');
   const [currentToneDefinition, setCurrentToneDefinition] = useState('');
-  
+
   // Other states (keeping as they were)
   const [understandsLanguages, setUnderstandsLanguages] = useState(currentData?.language?.understand || ['English']);
   const [respondsLanguages, setRespondsLanguages] = useState(currentData?.language?.respond || ['English']);
   const [emojiUsage, setEmojiUsage] = useState(currentData?.emojiUsage || 'avoid');
   const [emojiInstructions, setEmojiInstructions] = useState(currentData?.emoji || 'Use emojis when appropriate to make conversations more engaging');
-  
+
   // Custom prompts
   const [customEmojiPrompt, setCustomEmojiPrompt] = useState(currentData?.customEmojiPrompt || '');
   const [customLanguagePrompt, setCustomLanguagePrompt] = useState(currentData?.customLanguagePrompt || '');
-  
+
   const [showCustomEmoji, setShowCustomEmoji] = useState(false);
   const [showCustomLanguage, setShowCustomLanguage] = useState(false);
 
@@ -98,13 +104,42 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
     onModify();
   }, [onModify]);
 
-  const handleObjectivesChange = useCallback((value: string) => {
+  const handleObjectiveChange = useCallback((value: string) => {
     setObjective(value);
     onModify();
   }, [onModify]);
 
   const handleEmojiInstructionsChange = useCallback((value: string) => {
     setEmojiInstructions(value);
+    onModify();
+  }, [onModify]);
+
+  // Handlers for identity components
+  const handleAgentNameChange = useCallback((value: string) => {
+    setAgentName(value);
+    updateIdentity(value, organization, gender, additionalIdentity);
+  }, [organization, gender, additionalIdentity]);
+
+  const handleOrganizationChange = useCallback((value: string) => {
+    setOrganization(value);
+    updateIdentity(agentName, value, gender, additionalIdentity);
+  }, [agentName, gender, additionalIdentity]);
+
+  const handleGenderChange = useCallback((value: string) => {
+    setGender(value);
+    updateIdentity(agentName, organization, value, additionalIdentity);
+  }, [agentName, organization, additionalIdentity]);
+
+  const handleAdditionalIdentityChange = useCallback((value: string) => {
+    setAdditionalIdentity(value);
+    updateIdentity(agentName, organization, gender, value);
+  }, [agentName, organization, gender]);
+
+  const updateIdentity = useCallback((name: string, org: string, gend: string, additional: string) => {
+    const genderText = gend === 'male' ? 'His' : gend === 'female' ? 'Her' : 'Their';
+    const structuredSentence = `You are ${name}, working for the organization ${org}. Your gender is ${gend}.`;
+    const fullIdentity = additional ? `${structuredSentence} ${additional}` : structuredSentence;
+    setIdentity(fullIdentity);
     onModify();
   }, [onModify]);
 
@@ -206,7 +241,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   useEffect(() => {
     if (currentData && !isInitialized) {
       setIdentity(currentData.identity || `You are Alex, a professional customer support assistant working for TechCorp Solutions.`);
-      setObjectives(currentData.objective || `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
+      setObjective(currentData.objective || `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
       setTonePairs(currentData.tone || [{ heading: "Professional and Polite", definition: "You must be professional and formal. Use precise language and avoid slang or contractions." }]);
       setUnderstandsLanguages(currentData.language?.understand || ['English']);
       setRespondsLanguages(currentData.language?.respond || ['English']);
@@ -217,6 +252,11 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
       setResponseGuidelines(currentData.response || []);
       setComplexIssues(currentData.complex || []);
       setResolutionSteps(currentData.resolution || []);
+      // Initialize identity components
+      setAgentName(currentData.agentName || 'Alex');
+      setOrganization(currentData.organization || 'TechCorp Solutions');
+      setGender(currentData.gender || 'neutral');
+      setAdditionalIdentity(currentData.additionalIdentity || 'You have 5+ years of experience in technical support and customer service.');
       setIsInitialized(true);
     }
   }, [currentData, isInitialized]);
@@ -236,13 +276,18 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
         response: responseGuidelines,
         complex: complexIssues,
         resolution: resolutionSteps,
+        // Identity components
+        agentName,
+        organization,
+        gender,
+        additionalIdentity,
         // Keep some legacy fields for compatibility
         emojiUsage,
         customEmojiPrompt,
         customLanguagePrompt
       });
     }
-  }, [isInitialized, identity, objective, tonePairs, emojiInstructions, understandsLanguages, respondsLanguages, responseGuidelines, complexIssues, resolutionSteps, emojiUsage, customEmojiPrompt, customLanguagePrompt]);
+  }, [isInitialized, identity, objective, tonePairs, emojiInstructions, understandsLanguages, respondsLanguages, responseGuidelines, complexIssues, resolutionSteps, agentName, organization, gender, additionalIdentity, emojiUsage, customEmojiPrompt, customLanguagePrompt]);
 
   // Generate dynamic preview message based on all settings
   const generatePreviewMessage = () => {
@@ -324,60 +369,95 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
             <div>
               <div className="flex items-center gap-2">
 
-              <Label htmlFor="bot-identity" className="text-base font-medium">Agent Identity</Label>
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger>
-                    <Info className="h-4 w-4" />
-                  </TooltipTrigger>
-                  <TooltipContent className="bg-white text-gray-900 max-w-44 text-center shadow-lg">
-                    <p className="text-xxs text-gray-500 ">This detailed prompt will be used to establish your agent's identity, role, and purpose. Include name, company, experience, and responsibilities.
-                    </p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+                <Label htmlFor="bot-identity" className="text-base font-medium">Agent Identity</Label>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <Info className="h-4 w-4" />
+                    </TooltipTrigger>
+                    <TooltipContent className="bg-white text-gray-900 max-w-44 text-center shadow-lg">
+                      <p className="text-xxs text-gray-500 ">This detailed prompt will be used to establish your agent's identity, role, and purpose. Include name, company, experience, and responsibilities.
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               </div>
-              <Textarea
-                id="agent-identity"
-                value={identity}
-                onChange={(e) => handleIdentityChange(e.target.value)}
-                placeholder="You are [Name], a [role] working for [Company]. You have [experience/background]. Your goal is to..."
-                className="mt-2 min-h-[120px] text-sm"
-                rows={4}
-              />
-              
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 text-sm">
+                  <span>You are</span>
+                  <Input
+                    type="text"
+                    value={agentName}
+                    onChange={(e) => handleAgentNameChange(e.target.value)}
+                    placeholder="Agent name"
+                    className="w-32 h-8 text-sm"
+                  />
+                  <span>, working for the organization</span>
+                  <Input
+                    type="text"
+                    value={organization}
+                    onChange={(e) => handleOrganizationChange(e.target.value)}
+                    placeholder="Organization name"
+                    className="w-40 h-8 text-sm"
+                  />
+                  <span>. Your gender is</span>
+                  <Select value={gender} onValueChange={handleGenderChange}>
+                    <SelectTrigger className="w-24 h-8 text-sm">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="male">Male</SelectItem>
+                      <SelectItem value="female">Female</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <span>.</span>
+                </div>
+
+                <div>
+                
+                  <Textarea
+                    id="additional-identity"
+                    value={additionalIdentity}
+                    onChange={(e) => handleAdditionalIdentityChange(e.target.value)}
+                    placeholder="Add any additional background, experience, role details, or goals..."
+                    className="mt-2 min-h-[80px] text-sm"
+                    rows={3}
+                  />
+                </div>
+              </div>
+
             </div>
             <div>
               <div className="flex items-center gap-2">
 
-              <Label htmlFor="agent-objectives" className="text-base font-medium">Objective</Label>
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger>
-                    <Info className="h-4 w-4" />
-                  </TooltipTrigger>
-                  <TooltipContent className="bg-white text-gray-900 max-w-44 text-center shadow-lg">
-                    <p className="text-xxs text-gray-500">
-                      This detailed prompt will be used to establish your agent's goals.
-                    </p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+                <Label htmlFor="agent-objective" className="text-base font-medium">Objective</Label>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <Info className="h-4 w-4" />
+                    </TooltipTrigger>
+                    <TooltipContent className="bg-white text-gray-900 max-w-44 text-center shadow-lg">
+                      <p className="text-xxs text-gray-500">
+                        This detailed prompt will be used to establish your agent's goals.
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               </div>
               <Textarea
-                id="agent-objectives"
+                id="agent-objective"
                 value={objective}
-                onChange={(e) => handleObjectivesChange(e.target.value)}
+                onChange={(e) => handleObjectiveChange(e.target.value)}
                 placeholder="Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor."
                 className="mt-2 min-h-[120px] text-sm"
                 rows={4}
               />
-              
+
             </div>
           </CardContent>
         </Card>
 
-        
+
 
         {/* Communication Tone */}
         <Card className="border-sm hover:border-purple-200 transition-colors">
@@ -458,7 +538,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                   </Tooltip>
                 </TooltipProvider>
               </div>
-              
+
               {/* Display existing tone pairs */}
               {tonePairs.slice(0, 3).map((pair: { heading: string; definition: string }, index: number) => (
                 <Card key={index} className="p-3 border-l-4 border-l-blue-500">
@@ -478,7 +558,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                   </div>
                 </Card>
               ))}
-              
+
               {/* Show "+X more" chip if there are more than 3 pairs */}
               {tonePairs.length > 3 && (
                 <Badge variant="outline" className="text-xs">
@@ -486,7 +566,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                 </Badge>
               )}
             </div>
-            
+
             {/* Add new tone pair inputs */}
             <div className="space-y-3 border-t pt-4">
               <div>
@@ -519,10 +599,10 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                 Add Tone Pair
               </Button>
             </div>
-            
+
             <div className="flex items-center gap-2 mb-3">
-                <Label className="text-base font-medium">Emoji Usage</Label>
-               <TooltipProvider>
+              <Label className="text-base font-medium">Emoji Usage</Label>
+              <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger>
                     <Info className="h-4 w-4" />
@@ -533,22 +613,22 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                     </p>
                   </TooltipContent>
                 </Tooltip>
-               </TooltipProvider>
-              </div>
+              </TooltipProvider>
+            </div>
             <RadioGroup value={emojiUsage} onValueChange={handleEmojiUsageChange} className="space-y-3">
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="avoid" id="avoid" />
-                  <Label htmlFor="avoid">Avoid unless customer uses them first</Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="allowed" id="allowed" />
-                  <Label htmlFor="allowed">Use emojis when appropriate</Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="never" id="never" />
-                  <Label htmlFor="never">Never use emojis</Label>
-                </div>
-              </RadioGroup>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="avoid" id="avoid" />
+                <Label htmlFor="avoid">Avoid unless customer uses them first</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="allowed" id="allowed" />
+                <Label htmlFor="allowed">Use emojis when appropriate</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="never" id="never" />
+                <Label htmlFor="never">Never use emojis</Label>
+              </div>
+            </RadioGroup>
           </CardContent>
         </Card>
 
@@ -566,19 +646,19 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
             <div>
               <div className="flex items-center gap-2 mb-3 ">
 
-              <Label className="text-base font-medium block">Languages the AI Understands</Label>
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger>
-                    <Info className="h-4 w-4" />
-                  </TooltipTrigger>
-                  <TooltipContent className="bg-white text-gray-900 max-w-44 text-center shadow-lg">
-                    <p className="text-xxs text-gray-500 ">
-                      Languages your AI can understand when customers write to it. You can select from predefined languages or add custom ones.
-                    </p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+                <Label className="text-base font-medium block">Languages the AI Understands</Label>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <Info className="h-4 w-4" />
+                    </TooltipTrigger>
+                    <TooltipContent className="bg-white text-gray-900 max-w-44 text-center shadow-lg">
+                      <p className="text-xxs text-gray-500 ">
+                        Languages your AI can understand when customers write to it. You can select from predefined languages or add custom ones.
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               </div>
 
               <div className="space-y-3">
@@ -674,7 +754,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                 </div>
               </div>
 
-             
+
             </div>
 
             {/* Divider */}
@@ -682,19 +762,19 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
               {/* Languages the AI Responds */}
               <div className="flex items-center gap-2 mb-3 ">
 
-              <Label className="text-base font-medium block">Languages the AI Responds</Label>
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger>
-                    <Info className="h-4 w-4" />
-                  </TooltipTrigger>
-                  <TooltipContent className="bg-white text-gray-900 max-w-44 text-center shadow-lg">
-                    <p className="text-xxs text-gray-500 ">
-                      Languages your AI can use when responding to customers. You can select from predefined languages or add custom ones.
-                    </p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+                <Label className="text-base font-medium block">Languages the AI Responds</Label>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <Info className="h-4 w-4" />
+                    </TooltipTrigger>
+                    <TooltipContent className="bg-white text-gray-900 max-w-44 text-center shadow-lg">
+                      <p className="text-xxs text-gray-500 ">
+                        Languages your AI can use when responding to customers. You can select from predefined languages or add custom ones.
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               </div>
 
               <div className="space-y-3">
@@ -790,7 +870,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                 </div>
               </div>
 
-             
+
             </div>
 
             {/* Custom Language Prompt Section */}
@@ -848,7 +928,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
           </CardContent>
         </Card>
 
-       
+
 
         {/* Emoji Usage & Response Length */}
         {/* <Card className="border-sm hover:border-orange-200 transition-colors">
@@ -969,7 +1049,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
           </CardContent>
         </Card> */}
 
-        
+
 
         {/* Complex Issues */}
         <Card className="border-sm hover:border-gray-200 transition-colors col-span-1">
@@ -991,7 +1071,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
           </CardContent>
         </Card>
 
-         
+
 
         {/* Fallback Behavior */}
         {/* <Card className="border-sm hover:border-amber-200 transition-colors col-span-full">
@@ -1083,8 +1163,8 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
         </Card> */}
       </div>
 
-    
-     
+
+
     </div>
   );
 }
