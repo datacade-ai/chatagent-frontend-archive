@@ -142,8 +142,6 @@ const Index = () => {
               }));
               setScenarios(scenariosFromDb);
             }
-
-            console.log('personalityData --->', personalityData);
           } catch (parseError) {
             console.error('Error parsing JSON data:', parseError);
             // Keep default values if parsing fails
