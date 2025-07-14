@@ -47,6 +47,7 @@ const Index = () => {
       additionalIdentity: 'You have 5+ years of experience in technical support and customer service.'
     },
     response: [],
+    
     complex: [],
     resolution: []
   });
