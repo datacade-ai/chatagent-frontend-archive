@@ -37,6 +37,7 @@ interface PersonalityData {
   customEmojiPrompt?: string;
   customLengthPrompt?: string;
   customClosingPrompt?: string;
+  customLanguagePrompt?: string;
   responseGuidelines?: string[];
   complexIssues?: string[];
   resolutionSteps?: string[];
@@ -119,6 +120,7 @@ const Index = () => {
                 customEmojiPrompt: configData.personality.custom_instructions?.emoji_prompt || '',
                 customLengthPrompt: configData.personality.custom_instructions?.length_prompt || '',
                 customClosingPrompt: configData.personality.custom_instructions?.closing_prompt || '',
+                customLanguagePrompt: configData.personality.custom_instructions?.language_prompt || '',
                 responseGuidelines: configData.guidelines?.response_guidelines || [],
                 complexIssues: configData.guidelines?.complex_issues || [],
                 resolutionSteps: configData.guidelines?.resolution_steps || []
@@ -182,7 +184,8 @@ const Index = () => {
           tone_prompt: personalityData?.customTonePrompt || null,
           emoji_prompt: personalityData?.customEmojiPrompt || null,
           length_prompt: personalityData?.customLengthPrompt || null,
-          closing_prompt: personalityData?.customClosingPrompt || null
+          closing_prompt: personalityData?.customClosingPrompt || null,
+          language_prompt: personalityData?.customLanguagePrompt || null
         }
       },
       guidelines: {
@@ -383,38 +386,41 @@ const Index = () => {
               </div>
             </div>
             
-            <div className="flex items-center space-x-3">
-              {/* Auto-save status */}
-              {isAutoSaving && (
-                <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
-                  <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                  auto-saving...
-                </Badge>
-              )}
-              {lastAutoSaved && !isModified && !isAutoSaving && (
-                <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-                 Saved
-                </Badge>
-              )}
-              {isModified && !isAutoSaving && (
-              
-                <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
-                  initiating auto-save...
-                </Badge>
-              )}
+            <div className="flex items-center space-x-3 min-w-0 flex-shrink-0">
+              {/* Auto-save status with fixed width container */}
+              <div className="w-32 flex justify-end">
+                {isAutoSaving && (
+                  <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 whitespace-nowrap">
+                    <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                    auto-saving...
+                  </Badge>
+                )}
+                {lastAutoSaved && !isModified && !isAutoSaving && (
+                  <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 whitespace-nowrap">
+                    Saved
+                  </Badge>
+                )}
+                {isModified && !isAutoSaving && (
+                  <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200 whitespace-nowrap">
+                    auto-saving...
+                  </Badge>
+                )}
+              </div>
               
               <Button 
                 variant="outline" 
                 onClick={() => setShowPromptPreview(true)}
-                className="flex items-center gap-2"
+                className="flex items-center gap-2 h-10 px-4 whitespace-nowrap"
               >
                 <Eye className="h-4 w-4" />
                 Preview Prompt
               </Button>
-              {/* <Button variant="outline" onClick={handleReset} disabled={isAutoSaving || isSaving}>
-                Reset
-              </Button> */}
-              <Button onClick={() => handleSave(false)} disabled={isSaving || isAutoSaving} className="bg-blue-600 hover:bg-blue-700">
+              
+              {/* <Button 
+                onClick={() => handleSave(false)} 
+                disabled={isSaving || isAutoSaving} 
+                className="bg-blue-600 hover:bg-blue-700 h-10 px-4 whitespace-nowrap min-w-[100px]"
+              >
                 {isSaving ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -423,7 +429,7 @@ const Index = () => {
                 ) : (
                   'Save Now'
                 )}
-              </Button>
+              </Button> */}
             </div>
           </div>
         </div>
@@ -432,7 +438,7 @@ const Index = () => {
         <Card className="shadow-sm border-sm">
           <CardContent className="p-0">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <div className="border-b bg-gray-50/50">
+              {/* <div className="border-b bg-gray-50/50">
                 <TabsList className="grid w-full grid-cols-1 gap-4 h-auto p-1 bg-transparent">
                   {tabData.map((tab) => (
                     <TabsTrigger
@@ -445,7 +451,7 @@ const Index = () => {
                     </TabsTrigger>
                   ))}
                 </TabsList>
-              </div>
+              </div> */}
 
               <div className="p-8">
                 <TabsContent value="personality" className="mt-0">
