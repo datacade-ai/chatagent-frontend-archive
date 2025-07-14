@@ -31,9 +31,10 @@ const Index = () => {
   const [personalityData, setPersonalityData] = useState<PersonalityData>({
     identity: `You are Alex, a professional customer support assistant working for TechCorp Solutions.`,
     objective: `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`,
-    tone: [
-      { heading: "Professional and Polite", definition: "You must be professional and formal. Use precise language and avoid slang or contractions." }
-    ],
+    tone: {
+      heading: "Professional and Polite",
+      definition: "You must be professional and formal. Use precise language and avoid slang or contractions."
+    },
     emoji: 'Use emojis when appropriate to make conversations more engaging',
     language: {
       understand: ['English'],
@@ -161,7 +162,10 @@ const Index = () => {
     const updatedJson = {
       identity: personalityData?.identity || '',
       objective: personalityData?.objective || '',
-      tone: personalityData?.tone || [],
+      tone: personalityData?.tone || {
+        heading: "Professional and Polite",
+        definition: "You must be professional and formal. Use precise language and avoid slang or contractions."
+      },
       emoji: personalityData?.emoji || '',
       language: {
         understand: personalityData?.language?.understand || ['English'],
@@ -170,16 +174,6 @@ const Index = () => {
       response: personalityData?.response || [],
       complex: personalityData?.complex || [],
       resolution: personalityData?.resolution || [],
-      // scenarios: scenarios.map(scenario => ({
-      //   id: scenario.id,
-      //   name: scenario.name,
-      //   trigger_description: scenario.trigger,
-      //   logic_flow: scenario.steps.map(step => ({
-      //     condition: step.condition,
-      //     action_type: step.action,
-      //     instruction: step.instruction || null
-      //   }))
-      // })),
      
     };
 
@@ -363,31 +357,33 @@ const Index = () => {
               {/* Auto-save status with fixed width container */}
               <div className="w-32 flex justify-end">
                 {isAutoSaving && (
-                  <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 whitespace-nowrap">
-                    <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                    auto-saving...
+                  
+                  <Badge variant="outline" className="bg-green-400 py-2 px-5 text-lg text-white border-blue-200 whitespace-nowrap absolute right-10 bottom-10 z-20 opacity-80">
+                    Saved 
+                    <Loader2 className="h-3 w-3 animate-spin ml-2" />
                   </Badge>
                 )}
                 {lastAutoSaved && !isModified && !isAutoSaving && (
-                  <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 whitespace-nowrap">
-                    Saved
-                  </Badge>
+                  // <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 whitespace-nowrap absolute right-10 bottom-10 z-20">
+                  //   Saved
+                  // </Badge>
+                  <></>
                 )}
                 {isModified && !isAutoSaving && (
-                  <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200 whitespace-nowrap">
+                  <Badge variant="outline" className="bg-yellow-50 py-2 px-5 text-lg text-yellow-700 border-yellow-200 whitespace-nowrap absolute right-10 bottom-10 z-20 opacity-80">
                     auto-saving...
                   </Badge>
                 )}
               </div>
               
-              <Button 
+              {/* <Button 
                 variant="outline" 
                 onClick={() => setShowPromptPreview(true)}
                 className="flex items-center gap-2 h-10 px-4 whitespace-nowrap"
               >
                 <Eye className="h-4 w-4" />
                 Preview Prompt
-              </Button>
+              </Button> */}
               
               {/* <Button 
                 onClick={() => handleSave(false)} 

@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Bot, MessageCircle, Globe, Smile, AlignLeft, Plus, X, User, ChevronDown, HelpCircle, FileText, Info, Trash2 } from 'lucide-react';
+import { Bot, MessageCircle, Globe, Smile, AlignLeft, Plus, X, User, ChevronDown, HelpCircle, FileText, Info, Trash2, Pencil } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import ResponseGuidelinesSection from '@/components/config/ResponseGuidelinesSection';
 import ComplexIssues from './ComplexIssues';
@@ -25,21 +25,27 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   // Bot identity components
   const [agentName, setAgentName] = useState(currentData?.agentName || 'Alex');
   const [organization, setOrganization] = useState(currentData?.organization || 'TechCorp Solutions');
-  const [gender, setGender] = useState(currentData?.gender || 'neutral');
+  const [gender, setGender] = useState(currentData?.gender || 'male');
   const [additionalIdentity, setAdditionalIdentity] = useState(currentData?.additionalIdentity || 'You have 5+ years of experience in technical support and customer service.');
 
   // Combined identity and objectives
   const [identity, setIdentity] = useState(currentData?.identity || `You are Alex, a professional customer support assistant working for TechCorp Solutions.`);
   const [objective, setObjective] = useState(currentData?.objective || `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
 
-  // Tone pairs - array of objects with heading and definition
-  const [tonePairs, setTonePairs] = useState(currentData?.tone || [
-    { heading: "Professional and Polite", definition: "You must be professional and formal. Use precise language and avoid slang or contractions." }
-  ]);
-
-  // Current tone pair being added
-  const [currentToneHeading, setCurrentToneHeading] = useState('');
-  const [currentToneDefinition, setCurrentToneDefinition] = useState('');
+    // Default tone
+  const defaultTone = { 
+    heading: "Professional and Polite", 
+    definition: "You must be professional and formal. Use precise language and avoid slang or contractions." 
+  };
+  
+  // Single tone object and editing state
+  const [tone, setTone] = useState(currentData?.tone || defaultTone);
+  const [isEditingTone, setIsEditingTone] = useState(false);
+  const [hasCustomTone, setHasCustomTone] = useState(false);
+  
+  // Current tone being edited
+  const [editToneHeading, setEditToneHeading] = useState('');
+  const [editToneDefinition, setEditToneDefinition] = useState('');
 
   // Other states (keeping as they were)
   const [understandsLanguages, setUnderstandsLanguages] = useState(currentData?.language?.understand || ['English']);
@@ -50,10 +56,6 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   // Custom prompts
   const [customEmojiPrompt, setCustomEmojiPrompt] = useState(currentData?.customEmojiPrompt || '');
   const [customLanguagePrompt, setCustomLanguagePrompt] = useState(currentData?.customLanguagePrompt || '');
-
-  const [showCustomEmoji, setShowCustomEmoji] = useState(false);
-  const [showCustomLanguage, setShowCustomLanguage] = useState(false);
-
   // Language dropdown states for understands
   const [understandsLanguageSearch, setUnderstandsLanguageSearch] = useState('');
   const [isUnderstandsLanguageDropdownOpen, setIsUnderstandsLanguageDropdownOpen] = useState(false);
@@ -143,20 +145,35 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
     onModify();
   }, [onModify]);
 
-  // Tone pairs handlers
-  const addTonePair = useCallback(() => {
-    if (currentToneHeading.trim() && currentToneDefinition.trim()) {
-      setTonePairs((prev: { heading: string; definition: string }[]) => [...prev, { heading: currentToneHeading.trim(), definition: currentToneDefinition.trim() }]);
-      setCurrentToneHeading('');
-      setCurrentToneDefinition('');
+  // Tone handlers
+  const startEditingTone = useCallback(() => {
+    setEditToneHeading(tone.heading);
+    setEditToneDefinition(tone.definition);
+    setIsEditingTone(true);
+  }, [tone]);
+
+  const saveTone = useCallback(() => {
+    if (editToneHeading.trim() && editToneDefinition.trim()) {
+      const newTone = { heading: editToneHeading.trim(), definition: editToneDefinition.trim() };
+      setTone(newTone);
+      setHasCustomTone(true);
+      setIsEditingTone(false);
       onModify();
     }
-  }, [currentToneHeading, currentToneDefinition, onModify]);
+  }, [editToneHeading, editToneDefinition, onModify]);
 
-  const removeTonePair = useCallback((index: number) => {
-    setTonePairs((prev: { heading: string; definition: string }[]) => prev.filter((_: any, i: number) => i !== index));
+  const cancelEditingTone = useCallback(() => {
+    setIsEditingTone(false);
+    setEditToneHeading('');
+    setEditToneDefinition('');
+  }, []);
+
+  const resetToDefaultTone = useCallback(() => {
+    setTone(defaultTone);
+    setHasCustomTone(false);
+    setIsEditingTone(false);
     onModify();
-  }, [onModify]);
+  }, [defaultTone, onModify]);
 
   const handleResponseGuidelinesChange = (data: string[]) => {
     setResponseGuidelines(data);
@@ -242,7 +259,8 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
     if (currentData && !isInitialized) {
       setIdentity(currentData.identity || `You are Alex, a professional customer support assistant working for TechCorp Solutions.`);
       setObjective(currentData.objective || `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
-      setTonePairs(currentData.tone || [{ heading: "Professional and Polite", definition: "You must be professional and formal. Use precise language and avoid slang or contractions." }]);
+      setTone(currentData.tone || defaultTone);
+      setHasCustomTone(!!currentData.tone);
       setUnderstandsLanguages(currentData.language?.understand || ['English']);
       setRespondsLanguages(currentData.language?.respond || ['English']);
       setEmojiUsage(currentData.emojiUsage || 'avoid');
@@ -267,7 +285,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
       onDataChange({
         identity,
         objective,
-        tone: tonePairs,
+        tone: tone,
         emoji: emojiInstructions,
         language: {
           understand: understandsLanguages,
@@ -287,7 +305,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
         customLanguagePrompt
       });
     }
-  }, [isInitialized, identity, objective, tonePairs, emojiInstructions, understandsLanguages, respondsLanguages, responseGuidelines, complexIssues, resolutionSteps, agentName, organization, gender, additionalIdentity, emojiUsage, customEmojiPrompt, customLanguagePrompt]);
+  }, [isInitialized, identity, objective, tone, emojiInstructions, understandsLanguages, respondsLanguages, responseGuidelines, complexIssues, resolutionSteps, agentName, organization, gender, additionalIdentity, emojiUsage, customEmojiPrompt, customLanguagePrompt]);
 
   // Generate dynamic preview message based on all settings
   const generatePreviewMessage = () => {
@@ -408,6 +426,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                     <SelectContent>
                       <SelectItem value="male">Male</SelectItem>
                       <SelectItem value="female">Female</SelectItem>
+                      <SelectItem value="neutral">Neutral</SelectItem>
                     </SelectContent>
                   </Select>
                   <span>.</span>
@@ -523,81 +542,99 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                 </div>
               </div>
             </RadioGroup> */}
-            {/* Existing tone pairs display */}
+            {/* Tone Display and Editing */}
             <div className="space-y-3">
               <div className="flex items-center gap-2 mb-3">
-                <Label className="text-base font-medium">Tone Pairs</Label>
+                <Label className="text-base font-medium">Communication Tone</Label>
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger>
                       <Info className="h-4 w-4" />
                     </TooltipTrigger>
                     <TooltipContent className="bg-white text-gray-900 max-w-44 text-center shadow-lg">
-                      <p className="text-xxs text-gray-500">Add tone pairs with headings and descriptions for your agent.</p>
+                      <p className="text-xxs text-gray-500">Set the tone and style for your agent's communication.</p>
                     </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
               </div>
 
-              {/* Display existing tone pairs */}
-              {tonePairs.slice(0, 3).map((pair: { heading: string; definition: string }, index: number) => (
-                <Card key={index} className="p-3 border-l-4 border-l-blue-500">
+              {!isEditingTone ? (
+                /* Display current tone */
+                <Card className={`p-3 border-l-4 ${hasCustomTone ? 'border-l-blue-500' : 'border-l-gray-400'}`}>
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
-                      <h4 className="font-medium text-sm">{pair.heading}</h4>
-                      <p className="text-xs text-gray-600 mt-1">{pair.definition}</p>
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-medium text-sm truncate max-w-[200px]">{tone.heading}</h4>
+                        {!hasCustomTone && <Badge variant="secondary" className="text-xs">Default</Badge>}
+                      </div>
+                      <p className="text-xs text-gray-600 mt-1 truncate max-w-[350px]">{tone.definition}</p>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => removeTonePair(index)}
-                      className="h-6 w-6 p-0 text-red-500 hover:text-red-700"
-                    >
-                      <X className="h-3 w-3" />
-                    </Button>
+                    <div className="flex gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={startEditingTone}
+                        className="h-6 w-6 p-0 text-blue-500 hover:text-blue-700"
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </Button>
+                      {hasCustomTone && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={resetToDefaultTone}
+                          className="h-6 w-6 p-0 text-gray-500 hover:text-gray-700"
+                          title="Reset to default"
+                        >
+                          <X className="h-3 w-3" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </Card>
-              ))}
-
-              {/* Show "+X more" chip if there are more than 3 pairs */}
-              {tonePairs.length > 3 && (
-                <Badge variant="outline" className="text-xs">
-                  +{tonePairs.length - 3} more
-                </Badge>
+              ) : (
+                /* Edit tone inputs */
+                <div className="space-y-3 border rounded-lg p-4 bg-gray-50">
+                  <div>
+                    <Label htmlFor="edit-tone-heading" className="text-sm font-medium">Tone Heading</Label>
+                    <Input
+                      id="edit-tone-heading"
+                      value={editToneHeading}
+                      onChange={(e) => setEditToneHeading(e.target.value)}
+                      placeholder="Professional and Polite"
+                      className="mt-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="edit-tone-definition" className="text-sm font-medium">Tone Definition</Label>
+                    <Textarea
+                      id="edit-tone-definition"
+                      value={editToneDefinition}
+                      onChange={(e) => setEditToneDefinition(e.target.value)}
+                      placeholder="You must be professional and formal. Use precise language and avoid slang or contractions."
+                      className="mt-2 text-sm"
+                      rows={3}
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={saveTone}
+                      disabled={!editToneHeading.trim() || !editToneDefinition.trim()}
+                      size="sm"
+                      className="bg-blue-600 hover:bg-blue-700"
+                    >
+                      Save
+                    </Button>
+                    <Button
+                      onClick={cancelEditingTone}
+                      variant="outline"
+                      size="sm"
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
               )}
-            </div>
-
-            {/* Add new tone pair inputs */}
-            <div className="space-y-3 border-t pt-4">
-              <div>
-                <Label htmlFor="tone-heading" className="text-base font-medium">Add Tone Heading</Label>
-                <Input
-                  id="tone-heading"
-                  value={currentToneHeading}
-                  onChange={(e) => setCurrentToneHeading(e.target.value)}
-                  placeholder="Professional and Polite"
-                  className="mt-2 text-sm"
-                />
-              </div>
-              <div>
-                <Label htmlFor="tone-definition" className="text-base font-medium">Add Tone Definition</Label>
-                <Textarea
-                  id="tone-definition"
-                  value={currentToneDefinition}
-                  onChange={(e) => setCurrentToneDefinition(e.target.value)}
-                  placeholder="You must be professional and formal. Use precise language and avoid slang or contractions."
-                  className="mt-2 text-sm"
-                  rows={3}
-                />
-              </div>
-              <Button
-                onClick={addTonePair}
-                disabled={!currentToneHeading.trim() || !currentToneDefinition.trim()}
-                className="w-full"
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Tone Pair
-              </Button>
             </div>
 
             <div className="flex items-center gap-2 mb-3">
@@ -874,7 +911,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
             </div>
 
             {/* Custom Language Prompt Section */}
-            <div className="border-t pt-4">
+            {/* <div className="border-t pt-4">
               <div className="flex items-center justify-between mb-3">
                 <Label className="text-base font-medium">Language Handling</Label>
                 <Button
@@ -912,7 +949,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                   </p>
                 </div>
               )}
-            </div>
+            </div> */}
           </CardContent>
         </Card>
 

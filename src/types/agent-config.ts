@@ -19,7 +19,11 @@ export interface TonePair {
 export interface PersonalityData {
   identity: string;
   objective: string;
-  tone: TonePair[];
+//   tone: TonePair[];
+tone: {
+    heading: string;
+    definition: string;
+  };
   emoji: string;
   language: {
     understand: string[];
