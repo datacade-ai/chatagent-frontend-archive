@@ -1192,13 +1192,13 @@ export default function KnowledgeBaseForm({
                           <div className="flex flex-col gap-2">
                             <p className="text-sm text-muted-foreground flex items-center gap-2">
                               <Upload className="h-4 w-4" />
-                              Upload a PDF, DOCX, or TXT file
+                              Upload documents, spreadsheets, and text files
                             </p>
                             <div className="border-2 border-dashed rounded-lg p-6 text-center hover:border-primary/50 transition-colors">
                               <Input
                                 type="file"
                                 multiple={true}
-                                accept=".pdf,.docx,.txt,.md"
+                                accept=".txt,.md,.html,.doc,.docx,.csv,.xls,.xlsx,.pdf"
                                 onChange={handleFileSelect}
                                 disabled={isUploading}
                                 className="hidden"
@@ -1212,7 +1212,7 @@ export default function KnowledgeBaseForm({
                                   <Upload className="h-6 w-6 text-primary" />
                                 </div>
                                 <span className="text-sm font-medium">Choose a file or drag & drop</span>
-                                <span className="text-xs text-muted-foreground">PDF, DOCX, TXT up to 10MB</span>
+                                <span className="text-xs text-muted-foreground">TXT, MD, HTML, DOC, DOCX, CSV, XLS, XLSX, PDF up to 10MB</span>
                               </label>
                             </div>
                             {selectedFiles.length > 0 && (
