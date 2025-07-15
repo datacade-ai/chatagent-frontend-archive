@@ -26,6 +26,7 @@ import { FileIcon, defaultStyles } from "react-file-icon";
 import { AnimatePresence, motion } from "framer-motion";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Loader2, Trash2, Globe } from "lucide-react";
+import AgentPersonalityCreation from "@/components/AgentPersonalityCreation";
 
 interface KnowledgeBase {
   id: string;
@@ -36,14 +37,6 @@ interface KnowledgeBase {
 }
 
 // Dynamically import components that use browser APIs
-const AgentForm = dynamic(() => import('./agent-form'), {
-  ssr: false,
-  loading: () => (
-    <div className="flex items-center justify-center p-8">
-      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-    </div>
-  ),
-});
 
 const KnowledgeBaseForm = dynamic(() => import('./knowledge-base-form'), {
   ssr: false,
@@ -517,7 +510,7 @@ export default function ChatbotBuilder() {
               {currentStep === "agent" && (
                 <Card className="overflow-hidden shadow-sm">
                   {/* <CardHeader className="border-b bg-muted/20 space-y-1"> */}
-                  <CardHeader className="border-b bg-muted/20 space-y-1">
+                  <CardHeader className="border-b bg-muted/20 space-y-0">
                     <CardTitle className="flex items-center gap-2">
                       <MessageSquare className="h-5 w-5 text-primary" />
                       Step 1: Instructions
@@ -526,12 +519,14 @@ export default function ChatbotBuilder() {
                       Configure your AI agent with custom instructions
                     </CardDescription>
                   </CardHeader>
-                  <CardContent className="p-6">
-                    <AgentForm 
+                  <CardContent className="p-0 m-0" >
+                    <AgentPersonalityCreation 
+                      mode="create"
                       onAgentCreated={handleAgentCreated}
                       initialKnowledgeBaseId={selectedKnowledgeBaseId}
                       savedState={agentState}
                       onStateChange={handleAgentStateChange}
+                      showCreateButton={true}
                     />
                   </CardContent>
                 </Card>
