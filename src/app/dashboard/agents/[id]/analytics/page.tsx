@@ -98,13 +98,13 @@ const Index = () => {
               <TabsList className="grid w-full grid-cols-2 bg-slate-100 rounded-lg p-1">
                 <TabsTrigger 
                   value="overview" 
-                  className="data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all"
+                  className="w-full data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all"
                 >
                   Overview
                 </TabsTrigger>
                 <TabsTrigger 
                   value="ai-metrics" 
-                  className="data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all"
+                  className="w-full data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all"
                 >
                   AI Metrics
                 </TabsTrigger>
