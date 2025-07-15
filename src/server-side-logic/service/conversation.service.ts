@@ -189,6 +189,7 @@ class ConversationService {
 
         if ( feature_consumption.conversations >= feature_capacity.conversations ) conversationStatus = ConversationStatus.HUMAN
 
+        // Create conversation first
         const createConversation: CreateConversation = {
             agent_id: agentId,
             status: conversationStatus,
@@ -422,6 +423,7 @@ class ConversationService {
 
         const customerId = newCustomer ? newCustomer.id : customer.id
         const { agent_id, organization_id } = whatsappAccount
+        console.log("customerId", customerId)
         const conversation = await conversationManagerAdmin.getConversationByCustomerId(customerId)
 
         if ( ! conversation ) {
