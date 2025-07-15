@@ -8,12 +8,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Bot, MessageCircle, Globe,  X, User, ChevronDown, HelpCircle, FileText, Info, Trash2, Pencil } from 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import ResponseGuidelinesSection from '@/components/config/ResponseGuidelinesSection';
 import ComplexIssues from './ComplexIssues';
 import ResolutionSection from './ResolutionSection';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
 import { PersonalityData } from '@/types/agent-config';
+
+
 
 interface PersonalitySectionProps {
   onModify: () => void;
@@ -358,71 +359,73 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   }, [isInitialized, identity, objective, tone, emojiInstructions, understandsLanguages, respondsLanguages, responseGuidelines, complexIssues, resolutionSteps, agentName, organization, gender, additionalIdentity, emojiUsage, customEmojiPrompt, customLanguagePrompt]);
 
   // Generate dynamic preview message based on all settings
-  const generatePreviewMessage = () => {
-    // Extract name from bot identity (first name after "You are")
-    const nameMatch = identity.match(/You are (\w+)/i);
-    const botName = nameMatch ? nameMatch[1] : 'Assistant';
+  // const generatePreviewMessage = () => {
+  //   // Extract name from bot identity (first name after "You are")
+  //   const nameMatch = identity.match(/You are (\w+)/i);
+  //   const botName = nameMatch ? nameMatch[1] : 'Assistant';
 
-    let baseMessage = '';
-    let emoji = '';
+  //   let baseMessage = '';
+  //   let emoji = '';
 
-    // Determine emoji based on usage setting and tone
-    if (emojiUsage === 'allowed') {
-      emoji = ' 😊';
-    }
+  //   // Determine emoji based on usage setting and tone
+  //   if (emojiUsage === 'allowed') {
+  //     emoji = ' 😊';
+  //   }
 
-    // Base greeting based on tone
-    baseMessage = `Hey there! I'm ${botName}, and I'd be happy to help you with that${emoji}`;
+  //   // Base greeting based on tone
+  //   baseMessage = `Hey there! I'm ${botName}, and I'd be happy to help you with that${emoji}`;
 
-    // Add response length context
-    let additionalContext = '';
-    additionalContext = ' I can provide detailed explanations and walk you through step-by-step solutions to make sure everything is clear and comprehensive.';
+  //   // Add response length context
+  //   let additionalContext = '';
+  //   additionalContext = ' I can provide detailed explanations and walk you through step-by-step solutions to make sure everything is clear and comprehensive.';
 
-    // Add language context based on understands and responds languages
-    let languageNote = '';
-    if (understandsLanguages.length > 1 || respondsLanguages.length > 1 || !understandsLanguages.includes('english') || !respondsLanguages.includes('english')) {
-      const languageNames = {
-        english: 'English',
-        spanish: 'Spanish',
-        french: 'French',
-        german: 'German',
-        italian: 'Italian',
-        portuguese: 'Portuguese',
-        chinese: 'Chinese',
-        japanese: 'Japanese'
-      };
+  //   // Add language context based on understands and responds languages
+  //   let languageNote = '';
+  //   if (understandsLanguages.length > 1 || respondsLanguages.length > 1 || !understandsLanguages.includes('english') || !respondsLanguages.includes('english')) {
+  //     const languageNames = {
+  //       english: 'English',
+  //       spanish: 'Spanish',
+  //       french: 'French',
+  //       german: 'German',
+  //       italian: 'Italian',
+  //       portuguese: 'Portuguese',
+  //       chinese: 'Chinese',
+  //       japanese: 'Japanese'
+  //     };
 
-      const getLanguageDisplayName = (lang: string) => {
-        return languageNames[lang as keyof typeof languageNames] ||
-          // Format custom language: "hindi-urdu" -> "Hindi Urdu"
-          lang.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-      };
+  //     const getLanguageDisplayName = (lang: string) => {
+  //       return languageNames[lang as keyof typeof languageNames] ||
+  //         // Format custom language: "hindi-urdu" -> "Hindi Urdu"
+  //         lang.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+  //     };
 
-      const understandsLanguageNames = understandsLanguages.map(getLanguageDisplayName).join(', ');
-      const respondsLanguageNames = respondsLanguages.map(getLanguageDisplayName).join(', ');
+  //     const understandsLanguageNames = understandsLanguages.map(getLanguageDisplayName).join(', ');
+  //     const respondsLanguageNames = respondsLanguages.map(getLanguageDisplayName).join(', ');
 
-      if (understandsLanguages.length === respondsLanguages.length && understandsLanguages.every((lang: string) => respondsLanguages.includes(lang))) {
-        languageNote = ` I can communicate in ${respondsLanguageNames}.`;
-      } else {
-        languageNote = ` I understand ${understandsLanguageNames} and can respond in ${respondsLanguageNames}.`;
-      }
-    }
+  //     if (understandsLanguages.length === respondsLanguages.length && understandsLanguages.every((lang: string) => respondsLanguages.includes(lang))) {
+  //       languageNote = ` I can communicate in ${respondsLanguageNames}.`;
+  //     } else {
+  //       languageNote = ` I understand ${understandsLanguageNames} and can respond in ${respondsLanguageNames}.`;
+  //     }
+  //   }
 
-    // Add custom language handling instructions if provided
-    const languageHandlingInstructions = customLanguagePrompt ? ` ${customLanguagePrompt}` : '';
+  //   // Add custom language handling instructions if provided
+  //   const languageHandlingInstructions = customLanguagePrompt ? ` ${customLanguagePrompt}` : '';
 
-    return baseMessage + additionalContext + languageNote + languageHandlingInstructions;
-  };
-
+  //   return baseMessage + additionalContext + languageNote + languageHandlingInstructions;
+  // };
+  const url = window.location.href;
+  console.log('url', url);
   return (
     <div className="space-y-6">
+      {!url.includes('chatbot-builder') && (
       <div className="text-center">
         <h2 className="text-lg font-semibold text-gray-900 mb-2">Personality & Response Style</h2>
         <p className="text-gray-600 max-w-2xl mx-auto">
           Set up your AI assistant's identity and how it communicates with customers
         </p>
       </div>
-
+      )}
       <div className="grid gap-6 md:grid-cols-2 max-w-5xl mx-auto">
         {/* Bot Identity */}
         <Card className="border-sm hover:border-blue-200 transition-colors md:col-span-2">
