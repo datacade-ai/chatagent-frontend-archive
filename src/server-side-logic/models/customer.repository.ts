@@ -24,7 +24,6 @@ class CustomerManager extends BaseManager<Customer> {
   async createCustomer(customer: CreateCustomer){
     return this.createOne( customer )
   }
-  
 }
 
 export const customerManager = new CustomerManager();

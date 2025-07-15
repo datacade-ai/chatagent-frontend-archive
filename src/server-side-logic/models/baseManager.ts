@@ -15,7 +15,7 @@ import { createClient, createAdminClient } from "../../../supabase/server";
     }
 
     async createAdminClient() {
-      this.supabase = await createAdminClient()
+      this.supabase = createAdminClient()
     }
 
     async initializeClient() {
@@ -49,7 +49,7 @@ import { createClient, createAdminClient } from "../../../supabase/server";
           return data as T
     }
 
-    async findMany( where: Partial<T>,select: string[] = ["*"],limit: number = 1,orderBy: string = "id",ascending: boolean = false ): Promise<T[]> {
+    async findMany( where: { [K in keyof T]?: T[K] | T[K][] } ,select: string[] = ["*"],orderBy: string = "id",ascending: boolean = false, limit?: number  ): Promise<T[]> {
       await this.initializeClient()
 
       let query = this.supabase
@@ -59,11 +59,19 @@ import { createClient, createAdminClient } from "../../../supabase/server";
           for (const key in where) {
               const value = where[key as keyof T]
               if (value !== undefined && value !== null) {
-                  query = query.eq(key, value as any)
+                  if (Array.isArray(value)) {
+                    query = query.in(key, value as any)
+                  } else {
+                    query = query.eq(key, value as any)
+                  }
               }
           }
 
-          const { data, error } = await query.limit(limit).order(orderBy,{ascending: ascending})
+          if(limit){
+            query = query.limit(limit)
+          }
+
+          const { data, error } = await query.order(orderBy,{ascending: ascending})
           if (error) throw error
 
           return data as T[]
@@ -98,6 +106,13 @@ import { createClient, createAdminClient } from "../../../supabase/server";
       }
       
       const { error } = await query
+      if (error) throw error
+    }
+
+    async deleteById(id: number): Promise<void> {
+      await this.initializeClient()
+
+      const { error } = await this.supabase.from(this.tablename).delete().eq("id", id)
       if (error) throw error
     }
   }
