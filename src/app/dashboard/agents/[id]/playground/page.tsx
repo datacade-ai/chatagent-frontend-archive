@@ -46,7 +46,6 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
     chatWidth: "380px",
     chatHeight: "500px",
     headerText: "Chat Support",
-    welcomeMessage: "Hi there! How can I help you today?",
     bubbleStyle: "modern",
     avatarEnabled: true,
     position: "bottom-right" as "bottom-right" | "bottom-left",
