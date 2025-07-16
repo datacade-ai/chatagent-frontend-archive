@@ -15,23 +15,24 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
     abstract sendMessageToChannel(detail: ConversationDetail): Promise<void>;
     abstract sendNotificationToChannel(text: string, conversationId: string): Promise<void>;
   
-    protected async saveAndBroadcast(detail: ConversationDetail, tools_used?: ToolUsed[]) {
+    protected async saveAndBroadcast(detail: ConversationDetail, tools_used?: ToolUsed[], sources?: string[] ) {
       const [conversationDetail] = await Promise.all([
         conversationDetailManagerAdmin.createConversationDetail(detail),
         supabaseChannels.sendMessageToChannels( detail.conversation_id, detail, SupabaseEvent.NEW_MESSAGE),
       ]);
   
       if (  detail.sender_type === SenderDetailType.AI && tools_used?.length ) {
-        await this.createConversationDetailToolCalls( conversationDetail.id as number, tools_used );
+        await this.createConversationDetailToolCalls( conversationDetail.id as number, tools_used, sources );
       }
     }
   
-    private async createConversationDetailToolCalls( conversationDetailId: number,tools: ToolUsed[] ) {
+    private async createConversationDetailToolCalls( conversationDetailId: number,tools: ToolUsed[], sources: string[] = [] ) {
       const rows: ConversationDetailToolCall[] = tools.map((t) => ({
         conversation_detail_id: conversationDetailId,
         tool_name: t.name || "Tool",
         request: t.request,
         response: t.response,
+        sources: sources
       }));
 
       await conversationDetailToolCallManagerAdmin.createConversationDetailToolCalls( rows );
@@ -75,7 +76,7 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
         no_of_requests: ai.usage.requests
       };
   
-      await this.saveAndBroadcast(aiDetail);
+      await this.saveAndBroadcast(aiDetail, ai.tools_used, ai.sources);
 
       return aiDetail;
     }

@@ -33,7 +33,6 @@ class ConversationService {
 
         if ( feature_consumption.conversations >= feature_capacity.conversations ) conversationStatus = ConversationStatus.HUMAN
 
-        // Create conversation first
         const createConversation: CreateConversation = {
             agent_id: agentId,
             status: conversationStatus,
