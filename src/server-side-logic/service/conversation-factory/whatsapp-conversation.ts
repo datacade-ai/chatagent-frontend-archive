@@ -95,7 +95,7 @@ export class WhatsappConversation extends BaseConversation {
       await WhatsAppService.sendMessage(payload);
     }
 
-    async processIcomingMessages(conversation:Conversation): Promise<ConversationDetail> {
+    async processIcomingMessages(conversation:Conversation,metadata:object): Promise<ConversationDetail> {
         if (!this.whatsappAccount) throw new Error("Whatsapp account not found");
 
         const { id } = this.messages[this.messages.length - 1]?.metadata as WhatsappMediaMetadata
@@ -109,7 +109,7 @@ export class WhatsappConversation extends BaseConversation {
             })
         }
 
-        const conversationDetail = await this.processMessages(conversation, conversation.agent_id)
+        const conversationDetail = await this.processMessages(conversation, conversation.agent_id, metadata)
 
         if ( conversation.status === ConversationStatus.AI ) {
             await this.sendMessageToChannel(conversationDetail)

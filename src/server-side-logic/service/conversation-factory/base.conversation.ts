@@ -11,7 +11,7 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
     abstract messages: Message[];
 
     abstract mapIncomingPayload(raw?: unknown): Promise<void>;
-    abstract processIcomingMessages(conversation:Conversation): Promise<ConversationDetail>;
+    abstract processIcomingMessages(conversation:Conversation,metadata:object): Promise<ConversationDetail>;
     abstract sendMessageToChannel(detail: ConversationDetail): Promise<void>;
     abstract sendNotificationToChannel(text: string, conversationId: string): Promise<void>;
   
@@ -38,11 +38,11 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
       await conversationDetailToolCallManagerAdmin.createConversationDetailToolCalls( rows );
     }
   
-    protected async forwardMessagesToAI(agentId: string,messages: Message[],conversationId: string ) {
-      return fastApiRestApiService.forwardMessageToAI(agentId,messages,conversationId);
+    protected async forwardMessagesToAI(agentId: string,messages: Message[],metadata:object, conversationId: string ) {
+      return fastApiRestApiService.forwardMessageToAI(agentId,messages,metadata,conversationId);
     }
 
-    async processMessages( conversation: Conversation, agentId: string ): Promise<ConversationDetail> {
+    async processMessages( conversation: Conversation, agentId: string, metadata:object = {} ): Promise<ConversationDetail> {
       let detail:ConversationDetail | null = null
       const conversationId = conversation.id;  
 
@@ -63,7 +63,7 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
   
       if (conversation.status !== ConversationStatus.AI) return detail as ConversationDetail;
   
-      const ai = await this.forwardMessagesToAI( agentId,this.messages, conversationId);
+      const ai = await this.forwardMessagesToAI( agentId,this.messages, metadata, conversationId);
   
       const aiDetail: ConversationDetail = {
         conversation_id: conversationId,
