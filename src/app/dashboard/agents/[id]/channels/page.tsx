@@ -12,6 +12,7 @@ import Image from "next/image";
 import DashboardLayout from "@/components/dashboard-layout";
 import { useRouter } from "next/navigation";
 import { WhatsAppConnectModal } from "@/components/WhatsAppConnectModal";
+import { InstagramConnectModal } from "@/components/InstagramConnectModal";
 
 interface ChannelCardProps {
   title: string;
@@ -24,6 +25,7 @@ interface ChannelCardProps {
   onDisconnect?: () => void;
   isAvailable?: boolean;
   whatsappData?: any;
+  instagramData?: any;
 }
 
 function ChannelCard({
@@ -36,7 +38,8 @@ function ChannelCard({
   onConnect,
   onDisconnect,
   isAvailable = true,
-  whatsappData
+  whatsappData,
+  instagramData
 }: ChannelCardProps) {
   const router = useRouter();
   if(title === "WhatsApp" && isConnected && whatsappData){
@@ -141,8 +144,8 @@ function ChannelCard({
           </div>
         </div> */}
 
-                {/* Features Section */}
-                <div className="flex-1">
+        {/* Features Section */}
+        <div className="flex-1">
           <div className="space-y-2.5">
           {title === "WhatsApp" && isConnected && whatsappData ? (
             <div className="bg-gray-100 rounded-lg p-4">
@@ -153,6 +156,13 @@ function ChannelCard({
               <div className="flex items-start gap-2">
                 <div className="mt-1.5 h-1.5 w-1.5 rounded-full bg-slate-700" />
                 <span className="text-sm font-medium text-slate-700">Phone: <span className="text-slate-900 font-bold">{whatsappData.display_phone_number}</span></span>
+              </div>
+            </div>
+          ): title === "Instagram" && isConnected && instagramData ? (
+            <div className="bg-gray-100 rounded-lg p-4">
+              <div className="flex items-start gap-2">
+                {/* <div className="mt-1.5 h-1.5 w-1.5 rounded-full bg-slate-700" /> */}
+                <span className="text-sm font-medium text-slate-700">Account: <span className="text-slate-900 font-bold">{instagramData.instagram_user_id}</span></span>
               </div>
             </div>
           ):(
@@ -191,7 +201,7 @@ function ChannelCard({
               <Button
 
                 onClick={onConnect}
-                disabled={isLoading || title === "Instagram" || title === "Facebook Messenger"}
+                disabled={isLoading || title === "Facebook Messenger"}
                 className="w-full rounded-full bg-black text-white transition-all hover:bg-gray-800"
               >
                 {isLoading ? (
@@ -200,7 +210,7 @@ function ChannelCard({
                     <span>Connecting...</span>
                   </div>
                 ) : (
-                  title === "Instagram" || title === "Facebook Messenger"  ? "Coming Soon" : "Connect"
+                   title === "Facebook Messenger"  ? "Coming Soon" : "Connect"
                 )}
               </Button>
             )}
@@ -243,11 +253,17 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
   const agentId = params.id;
   const [isWhatsAppModalOpen, setIsWhatsAppModalOpen] = useState(false);
   const [connectedWhatsAppAccount, setConnectedWhatsAppAccount] = useState<any>(null);
-
-  async function checkWhatsAppConnection() {
+  const [isInstagramModalOpen, setIsInstagramModalOpen] = useState(false);
+  const [connectedInstagramAccount, setConnectedInstagramAccount] = useState<any>(null);
+  async function checkWhatsAppInstagramConnection() {
     const supabase = createClient();
     const { data, error } = await supabase
       .from('whatsapp_business_accounts')
+      .select('*')
+      .eq('agent_id', agentId)
+      .single();
+    const { data: instagramData, error: instagramError } = await supabase
+      .from('instagram_accounts')
       .select('*')
       .eq('agent_id', agentId)
       .single();
@@ -257,10 +273,21 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
       console.log(data);
       setConnectedChannels(prev => ({ ...prev, whatsapp: data.agent_id === agentId }));
     }
+    if (!instagramError) {
+      console.log("Instagram data found:", instagramData);
+      console.log("Agent ID comparison:", {
+        "instagramData.agent_id": instagramData?.agent_id,
+        "agentId": agentId,
+        "isEqual": instagramData?.agent_id === agentId
+      });
+      setConnectedInstagramAccount(instagramData);
+      setConnectedChannels(prev => ({ ...prev, instagram: instagramData?.agent_id === agentId }));
+    }
   }
 
   useEffect(() => { 
-    checkWhatsAppConnection();
+    // checkWhatsAppConnection();
+    checkWhatsAppInstagramConnection();
   }, [agentId]);
 
   const handleConnect = async (channel: string) => {
@@ -309,7 +336,7 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
       if (!user) {
         throw new Error("User not authenticated");
       }
-
+      if (channel === 'whatsapp') {
       const whatsappBusinessAccount = await supabase.from('whatsapp_business_accounts').select('*').eq('agent_id', agentId).eq('is_deleted', false).single();
 
       await Promise.all([
@@ -321,6 +348,7 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
           whatsappBusinessAccountId: whatsappBusinessAccount.data.wa_business_account_id
         })
       })
+      
       ])
       // await WhatsAppService.disconnectWhatsapp(whatsappBusinessAccount.data.access_token)
       await supabase.from('whatsapp_business_accounts').update({
@@ -331,6 +359,21 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
         title: "Channel Disconnected",
         description: `${channel.charAt(0).toUpperCase() + channel.slice(1)} has been disconnected successfully.`,
       });
+      }
+      if (channel === 'instagram') {
+        // const instagramAccount = await supabase.from('instagram_accounts').select('*').eq('agent_id', agentId).eq('is_deleted', false).single();
+        // await supabase.from('instagram_accounts').update({
+        //   is_deleted: true
+        // }).eq('user_id', instagramAccount.data.user_id)
+        
+        await supabase.from('instagram_accounts').delete().eq('agent_id', agentId)
+        setConnectedChannels(prev => ({ ...prev, [channel]: false }));
+        toast({
+          title: "Channel Disconnected",
+          description: `${channel.charAt(0).toUpperCase() + channel.slice(1)} has been disconnected successfully.`,
+        });
+      }
+
     } catch (error) {
       console.error(`Error disconnecting ${channel}:`, error);
       toast({
@@ -343,9 +386,13 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
     }
   };
 
-  const handleWhatsAppConnect = () => {
-    setIsWhatsAppModalOpen(true);
-  };
+    const handleWhatsAppConnect = () => {
+      setIsWhatsAppModalOpen(true);
+    };
+
+    const handleInstagramConnect = () => {
+      setIsInstagramModalOpen(true);
+    };
 
   const channels = [
     {
@@ -391,8 +438,10 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
       ],
       isConnected: connectedChannels.instagram,
       isLoading: loadingStates.instagram,
-      onConnect: () => handleConnect('instagram'),
+      // onConnect: () => handleConnect('instagram'),
+      onConnect: handleInstagramConnect,
       onDisconnect: () => handleDisconnect('instagram'),
+      instagramData: connectedInstagramAccount,
       isAvailable: true
     },
     {
@@ -435,7 +484,9 @@ export default function AgentChannels({ params }: AgentChannelsProps) {
 
         {/* WhatsApp Connect Modal */}
         <WhatsAppConnectModal isOpen={isWhatsAppModalOpen} onClose={() => setIsWhatsAppModalOpen(false)} currentAgentId={agentId} />
-        
+
+        {/* Instagram Connect Modal */}
+        <InstagramConnectModal isOpen={isInstagramModalOpen} onClose={() => setIsInstagramModalOpen(false)} currentAgentId={agentId} />
       </div>
     </DashboardLayout>
   );

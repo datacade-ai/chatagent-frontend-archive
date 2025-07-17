@@ -1,6 +1,7 @@
 import { BaseManager } from './baseManager';
 import { ConversationDetail } from './conversation-detail.repository';
 import { Agent } from './agent.repository';
+import { Customer } from './customer.repository';
 
 export enum ConversationStatus {
   AI = "AI",
@@ -10,7 +11,8 @@ export enum ConversationStatus {
 export enum ConversationChannel {
   WIDGET = "widget",
   WHATSAPP = "whatsapp",
-  PLAYGROUND = "playground"
+  PLAYGROUND = "playground",
+  INSTAGRAM = "instagram"
 }
 
 export enum ConversationCloser {
@@ -41,6 +43,7 @@ export interface Conversation {
   closed_by: ConversationCloser;
   handoff_at: Date;
   handoff_by: ConversationHandoverBy;
+  customer: Customer; 
 }
 
 export interface CreateConversation {
@@ -62,8 +65,8 @@ export class ConversationManager extends BaseManager<Conversation> {
     return this.createOne(conversation)
   }
 
-  async getConversationById(conversationId: string){
-    return this.findOne({ id: conversationId, is_closed: false })
+  async getConversationById(conversationId: string, checkIsClosed: boolean = true ){
+    return this.findOne({ id: conversationId, ...( checkIsClosed && { is_closed: false } ) })
   }
 
   async updateConversation(conversationId: string, conversation: Partial<Conversation>){
@@ -75,6 +78,15 @@ export class ConversationManager extends BaseManager<Conversation> {
       { is_closed: false },
       ["id", "created_at", "agent_id","is_closed", "conversation_details( id,sender_type,created_at )", "agents!agent_id(id, max_time_to_close)"]
     )
+  }
+
+  async getConversationWithCustomerDetails(conversationId: string) {
+    try {
+      return this.findOne( { id: conversationId }, ["id", "customer_id", "customer!customer_id(id, whatsapp_phone_number, whatsapp_phone_number_id, instagram_account_id)"])
+    } catch (error) {
+      console.error("Error getting conversation with customer details", error)
+      throw error
+    }
   }
 
   async getConversationByCustomerId(customerId: number) {

@@ -4,12 +4,18 @@ export interface Customer {
   id: number;
   whatsapp_phone_number: string;
   whatsapp_phone_number_id: string;
+  instagram_account_id: string;
 }
 
-export interface CreateCustomer {
+export interface CreateWhatsappCustomer {
   whatsapp_phone_number: string;
   whatsapp_phone_number_id: string;
 }
+
+export interface CreateInstagramCustomer {
+  instagram_account_id: string;
+}
+
 class CustomerManager extends BaseManager<Customer> {
   tablename = 'customer';
 
@@ -21,7 +27,11 @@ class CustomerManager extends BaseManager<Customer> {
     return this.findOne({ whatsapp_phone_number: phone_number, whatsapp_phone_number_id: phone_number_id })
   }
 
-  async createCustomer(customer: CreateCustomer){
+  async getCustomerByInstagramAccountId(instagram_account_id: string){
+    return this.findOne({ instagram_account_id: instagram_account_id })
+  }
+
+  async createCustomer(customer: CreateWhatsappCustomer | CreateInstagramCustomer){
     return this.createOne( customer )
   }
 }
