@@ -435,6 +435,7 @@ class ConversationService {
             })
 
             const response = await this.initiateConversation(agent_id, organization_id, parsedMessages,customerId )
+            await this.removeMessagesFromCache(phoneNumberId, customerPhone, messages.map((message) => message.messageId))
             return this.sendWhatsappMessage(response.message, phoneNumberId,customerPhone)
         }
 
