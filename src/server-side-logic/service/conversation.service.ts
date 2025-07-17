@@ -23,7 +23,7 @@ class ConversationService {
         return summary
     }
 
-    async initiateConversation(agentId: string, organizationId: string,conversationAdapter: BaseConversation, customerId?: number ) {
+    async initiateConversation(agentId: string, organizationId: string, metadata:object,conversationAdapter: BaseConversation, customerId?: number ) {
         let conversationStatus = ConversationStatus.AI            
         const subscriptionOrganization = await subscriptionOrganizationManagerAdmin.getSubscriptionOrganizationByOrganizationId(organizationId)
 
@@ -43,7 +43,7 @@ class ConversationService {
 
         const conversation = await conversationManagerAdmin.createConversation(createConversation)
 
-        const conversationDetail = await conversationAdapter.processIcomingMessages(conversation)
+        const conversationDetail = await conversationAdapter.processIcomingMessages(conversation,metadata)
 
         return {
             id: conversation.id,
@@ -52,12 +52,12 @@ class ConversationService {
         }
     }
 
-    async sendMessageToConversation(conversationId: string, conversationAdapter: BaseConversation ) {
+    async sendMessageToConversation(conversationId: string, conversationAdapter: BaseConversation, metadata:object ) {
         const conversation = await conversationManagerAdmin.getConversationById(conversationId)
 
         if( ! conversation ) throw new Error("Conversation not found")
 
-        const conversationDetail = await conversationAdapter.processIcomingMessages(conversation)
+        const conversationDetail = await conversationAdapter.processIcomingMessages(conversation,metadata)
 
         return conversationDetail;
     }
@@ -69,10 +69,10 @@ class ConversationService {
             await widgetConversationAdapter.mapIncomingPayload(widgetMessage)
 
             if (!conversationId) {
-                const response = await this.initiateConversation(agentId, organizationId, widgetConversationAdapter);
+                const response = await this.initiateConversation(agentId, organizationId,{}, widgetConversationAdapter);
                 return response;
             } else {
-                const response = await this.sendMessageToConversation(conversationId, widgetConversationAdapter);
+                const response = await this.sendMessageToConversation(conversationId, widgetConversationAdapter,{});
                 return response;
             }
         } catch (error) {
@@ -103,10 +103,10 @@ class ConversationService {
         await whatsappConversationAdapter.mapIncomingPayload()
 
         if ( ! conversation ) {
-            await this.initiateConversation(agent_id, organization_id, whatsappConversationAdapter,customerId )
+            await this.initiateConversation(agent_id, organization_id,{phone_number:customerPhone}, whatsappConversationAdapter,customerId )
         }
 
-        await this.sendMessageToConversation(conversation.id, whatsappConversationAdapter)
+        await this.sendMessageToConversation(conversation.id, whatsappConversationAdapter,{phone_number:customerPhone})
     }
 
     async handleInstagramMessage( instagramAccountId: string, senderId: string ) {  
@@ -132,10 +132,10 @@ class ConversationService {
         await instagramConversationAdapter.mapIncomingPayload()
 
         if ( ! conversation ) {
-            await this.initiateConversation(agent_id, organization_id, instagramConversationAdapter,customerId )
+            await this.initiateConversation(agent_id, organization_id, {instagram_account_id:senderId}, instagramConversationAdapter,customerId )
         }
         
-        await this.sendMessageToConversation(conversation.id, instagramConversationAdapter)
+        await this.sendMessageToConversation(conversation.id, instagramConversationAdapter,{instagram_account_id:senderId})
     }
         
     async sendHumanMessageToConversation(conversationId: string, message: string) {
