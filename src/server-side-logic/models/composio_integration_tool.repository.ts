@@ -11,6 +11,8 @@ export interface ComposioIntegrationTool {
 export interface CreateComposioIntegrationTool {
   action_id: number;
   integration_id: number;
+  user_id: string;
+  organization_id: string;
 }
 
 class ComposioIntegrationToolManager extends BaseManager<ComposioIntegrationTool> {
