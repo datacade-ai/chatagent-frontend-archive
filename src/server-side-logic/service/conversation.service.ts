@@ -104,17 +104,21 @@ class ConversationService {
 
         if ( ! conversation ) {
             await this.initiateConversation(agent_id, organization_id,{phone_number:customerPhone}, whatsappConversationAdapter,customerId )
+            return
         }
 
         await this.sendMessageToConversation(conversation.id, whatsappConversationAdapter,{phone_number:customerPhone})
     }
 
     async handleInstagramMessage( instagramAccountId: string, senderId: string ) {  
+        console.log("handleInstagramMessage -->", instagramAccountId, senderId)
         let newCustomer: Customer | null = null
         const instagramAccount = await instagramAccountManagerAdmin.getInstagramAccountByAccountId( instagramAccountId )  
         const customer = await customerManager.getCustomerByInstagramAccountId(senderId)
 
         if ( ! instagramAccount ) throw new Error("Instagram account not found")
+
+        console.log("instagramAccount -->", instagramAccount)
 
         const { agent_id, organization_id } = instagramAccount
 
@@ -126,16 +130,25 @@ class ConversationService {
             newCustomer = await customerManager.createCustomer(createCustomer)
         }
 
+        console.log("customer -->", customer)
+
         const customerId = newCustomer ? newCustomer.id : customer.id
         const conversation = await conversationManagerAdmin.getConversationByCustomerId(customerId)
         const instagramConversationAdapter = ConversationChannelFactory.create(ConversationChannel.INSTAGRAM, { instagramAccountId, senderId })
         await instagramConversationAdapter.mapIncomingPayload()
 
+        console.log("instagramConversationAdapter -->", instagramConversationAdapter)
+
         if ( ! conversation ) {
             await this.initiateConversation(agent_id, organization_id, {instagram_account_id:senderId}, instagramConversationAdapter,customerId )
+            return
         }
+
+        console.log("conversation -->", conversation)
         
         await this.sendMessageToConversation(conversation.id, instagramConversationAdapter,{instagram_account_id:senderId})
+
+        console.log("instagram message sent to inngest -->")
     }
         
     async sendHumanMessageToConversation(conversationId: string, message: string) {
