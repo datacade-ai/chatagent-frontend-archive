@@ -104,6 +104,7 @@ class ConversationService {
 
         if ( ! conversation ) {
             await this.initiateConversation(agent_id, organization_id,{phone_number:customerPhone}, whatsappConversationAdapter,customerId )
+            return
         }
 
         await this.sendMessageToConversation(conversation.id, whatsappConversationAdapter,{phone_number:customerPhone})
@@ -140,6 +141,7 @@ class ConversationService {
 
         if ( ! conversation ) {
             await this.initiateConversation(agent_id, organization_id, {instagram_account_id:senderId}, instagramConversationAdapter,customerId )
+            return
         }
 
         console.log("conversation -->", conversation)
