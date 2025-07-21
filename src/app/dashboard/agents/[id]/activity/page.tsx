@@ -551,7 +551,10 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                       <div className="flex flex-wrap gap-2 mb-4">
                         {selectedChannels.map(channel => (
                           <Badge key={channel} variant="secondary" className="py-1">
-                            {channel === 'widget' ? 'Live Chat' : channel === 'whatsapp' ? 'WhatsApp' : channel}
+                            {channel === 'widget' ? 'Live Chat' : 
+                             channel === 'whatsapp' ? 'WhatsApp' : 
+                             channel === 'instagram' ? 'Instagram' : 
+                             channel}
                             <X 
                               className="ml-1 h-3 w-3 cursor-pointer" 
                               onClick={() => toggleChannel(channel)}
@@ -607,6 +610,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                               >
                                 {channel === 'widget' ? 'Live Chat' : 
                                  channel === 'whatsapp' ? 'WhatsApp' : 
+                                 channel === 'instagram' ? 'Instagram' :
                                  channel === 'playground' ? 'Playground' : 
                                  channel}
                               </Label>
@@ -741,11 +745,16 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                     {ticket.channel && ticket.channel !== 'playground' && (
                                       <span className="absolute top-8 left-9 w-5 h-5 rounded-full bg-white flex items-center justify-center shadow border border-gray-200">
                                         <Image
-                                          src={ticket.channel === 'widget' ? '/inbox/live-chat.png' :'/inbox/whatsapp.png' }
-                                          alt={ticket.channel === 'widget' ? 'Live Chat' : ticket.channel === 'whatsapp' ? 'WhatsApp' : ''}
+                                          src={ticket.channel === 'widget' ? '/inbox/live-chat.png' : 
+                                               ticket.channel === 'whatsapp' ? '/inbox/whatsapp.png' :
+                                               ticket.channel === 'instagram' ? '/logos/Instagram-logo.png' :
+                                               '/inbox/live-chat.png'}
+                                          alt={ticket.channel === 'widget' ? 'Live Chat' : 
+                                               ticket.channel === 'whatsapp' ? 'WhatsApp' : 
+                                               ticket.channel === 'instagram' ? 'Instagram' : ''}
                                           width={20}
                                           height={20}
-                                          className="object-contain"
+                                          className={`object-contain ${ticket.channel === 'instagram' ? 'rounded-full' : ''}`}
                                         />
                                       </span>
                                     )}
