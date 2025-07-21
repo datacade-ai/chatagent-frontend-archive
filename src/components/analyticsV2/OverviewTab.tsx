@@ -2,34 +2,118 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from "recharts";
 
-const trendData = [
-  { date: "Week 1", aiResolved: 720, humanHandoff: 180, humanTakeover: 45 },
-  { date: "Week 2", aiResolved: 780, humanHandoff: 165, humanTakeover: 38 },
-  { date: "Week 3", aiResolved: 845, humanHandoff: 142, humanTakeover: 32 },
-  { date: "Week 4", aiResolved: 890, humanHandoff: 128, humanTakeover: 28 },
-];
+interface ProcessedAnalytics {
+  totalConversations: number;
+  aiResolved: number;
+  humanHandoff: number;
+  humanTakeover: number;
+  aiInProgress: number;
+  totalAiConversations: number;
+  aiResolutionRate: number;
+  avgResponseTime: string;
+  avgAiResponseTime: string;
+  avgHumanResponseTime: string;
+  avgAiResolutionTime: string;
+  avgMessagesPerConversation: number;
+  avgAiMessagesPerConversation: number;
+  humanEscalationRate: number;
+  dailyTrends: DayData[];
+  responseTimeByHour: ResponseTimeData[];
+  handoffData: HandoffData[];
+  resolutionDistribution: ResolutionData[];
+  isLoading: boolean;
+  error: string | null;
+}
 
-const resolutionData = [
-  { name: "AI Resolved", value: 78.4, color: "#10b981" },
-  { name: "Human Handoff", value: 15.2, color: "#f59e0b" },
-  { name: "Human Takeover", value: 6.4, color: "#ef4444" },
-];
+interface OverviewTabProps {
+  analytics: ProcessedAnalytics;
+}
 
-export const OverviewTab = () => {
+interface DayData {
+  date: string;
+  aiResolved: number;
+  humanHandoff: number;
+  humanTakeover: number;
+  aiInProgress: number;
+  aiTotal: number;
+  conversations: number;
+  avgMessages: number;
+  avgTime: number;
+}
+
+interface ResponseTimeData {
+  hour: string;
+  firstResponse: number;
+  avgResponse: number;
+}
+
+interface HandoffData {
+  week: string;
+  handoffs: number;
+  takeovers: number;
+  total: number;
+}
+
+interface ResolutionData {
+  name: string;
+  value: number;
+  color: string;
+}
+
+export const OverviewTab = ({ analytics }: OverviewTabProps) => {
+  if (analytics.isLoading) {
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="lg:col-span-2">
+          <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border shadow-none">
+            <CardContent className="flex items-center justify-center h-64">
+              <div className="text-slate-600">Loading conversation trends...</div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  if (analytics.error) {
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="lg:col-span-2">
+          <Card className="bg-gradient-to-r from-red-50 to-pink-50 border shadow-none">
+            <CardContent className="flex items-center justify-center h-64">
+              <div className="text-red-600">Error loading analytics: {analytics.error}</div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* Conversation Trends */}
       <Card className="lg:col-span-2 bg-gradient-to-r from-blue-50 to-indigo-50 border shadow-none ">
         <CardHeader>
           <CardTitle className="text-slate-900">Conversation Resolution Trends</CardTitle>
-          <CardDescription>Weekly breakdown of how conversations are being resolved</CardDescription>
+          <CardDescription>Daily breakdown of how conversations are being resolved</CardDescription>
         </CardHeader>
         <CardContent>
           <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={trendData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="date" stroke="#64748b" />
-              <YAxis stroke="#64748b" />
+            <LineChart data={analytics.dailyTrends}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.5} />
+              <XAxis 
+                dataKey="date" 
+                stroke="#64748b" 
+                fontSize={12}
+                tickLine={false}
+                axisLine={false}
+              />
+              <YAxis 
+                stroke="#64748b" 
+                fontSize={12}
+                tickLine={false}
+                axisLine={false}
+              />
               <Tooltip 
                 contentStyle={{ 
                   backgroundColor: 'white', 
@@ -38,28 +122,50 @@ export const OverviewTab = () => {
                   boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
                 }} 
               />
+              {/* Showing all days to maintain even distribution on x-axis */}
               <Line 
                 type="monotone" 
                 dataKey="aiResolved" 
                 stroke="#10b981" 
-                strokeWidth={3}
-                dot={{ fill: '#10b981', strokeWidth: 2, r: 6 }}
+                strokeWidth={2}
+                dot={{ fill: '#ffffff', stroke: '#10b981', strokeWidth: 2, r: 4 }}
+                activeDot={{ 
+                  r: 6, 
+                  fill: '#10b981', 
+                  stroke: '#ffffff', 
+                  strokeWidth: 3,
+                  filter: 'drop-shadow(0 2px 4px rgba(16, 185, 129, 0.3))'
+                }}
                 name="AI Resolved"
               />
               <Line 
                 type="monotone" 
                 dataKey="humanHandoff" 
                 stroke="#f59e0b" 
-                strokeWidth={3}
-                dot={{ fill: '#f59e0b', strokeWidth: 2, r: 6 }}
+                strokeWidth={2}
+                dot={{ fill: '#ffffff', stroke: '#f59e0b', strokeWidth: 2, r: 4 }}
+                activeDot={{ 
+                  r: 6, 
+                  fill: '#f59e0b', 
+                  stroke: '#ffffff', 
+                  strokeWidth: 3,
+                  filter: 'drop-shadow(0 2px 4px rgba(245, 158, 11, 0.3))'
+                }}
                 name="Human Handoff"
               />
               <Line 
                 type="monotone" 
                 dataKey="humanTakeover" 
                 stroke="#ef4444" 
-                strokeWidth={3}
-                dot={{ fill: '#ef4444', strokeWidth: 2, r: 6 }}
+                strokeWidth={2}
+                dot={{ fill: '#ffffff', stroke: '#ef4444', strokeWidth: 2, r: 4 }}
+                activeDot={{ 
+                  r: 6, 
+                  fill: '#ef4444', 
+                  stroke: '#ffffff', 
+                  strokeWidth: 3,
+                  filter: 'drop-shadow(0 2px 4px rgba(239, 68, 68, 0.3))'
+                }}
                 name="Human Takeover"
               />
             </LineChart>
@@ -77,7 +183,7 @@ export const OverviewTab = () => {
           <ResponsiveContainer width="100%" height={250}>
             <PieChart>
               <Pie
-                data={resolutionData}
+                data={analytics.resolutionDistribution}
                 cx="50%"
                 cy="50%"
                 innerRadius={60}
@@ -85,7 +191,7 @@ export const OverviewTab = () => {
                 paddingAngle={5}
                 dataKey="value"
               >
-                {resolutionData.map((entry, index) => (
+                {analytics.resolutionDistribution.map((entry, index) => (
                   <Cell key={`cell-${index}`} fill={entry.color} />
                 ))}
               </Pie>
@@ -101,7 +207,7 @@ export const OverviewTab = () => {
             </PieChart>
           </ResponsiveContainer>
           <div className="mt-4 space-y-2">
-            {resolutionData.map((item) => (
+            {analytics.resolutionDistribution.map((item) => (
               <div key={item.name} className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <div 
@@ -127,38 +233,52 @@ export const OverviewTab = () => {
           <div>
             <div className="flex justify-between items-center mb-2">
               <span className="text-sm text-slate-600">AI Self-Resolution Rate</span>
-              <span className="text-sm font-medium text-slate-900">78.4%</span>
+              <span className="text-sm font-medium text-slate-900">
+                {analytics.aiResolutionRate}%
+              </span>
             </div>
-            <Progress value={78.4} className="h-2" />
+            <Progress 
+              value={analytics.aiResolutionRate} 
+              className="h-2" 
+            />
             <p className="text-xs text-slate-500 mt-1">Conversations solved without human intervention</p>
           </div>
           
           <div>
             <div className="flex justify-between items-center mb-2">
-              <span className="text-sm text-slate-600">First Response Under 2s</span>
-              <span className="text-sm font-medium text-slate-900">98%</span>
+              <span className="text-sm text-slate-600">Total Conversations</span>
+              <span className="text-sm font-medium text-slate-900">{analytics.totalConversations}</span>
             </div>
-            <Progress value={98} className="h-2 text-blue-600" />
-            <p className="text-xs text-slate-500 mt-1">Messages responded to within 2 seconds</p>
+            <Progress value={100} className="h-2 text-blue-600" />
+            <p className="text-xs text-slate-500 mt-1">Total conversations in selected period</p>
           </div>
           
           <div>
             <div className="flex justify-between items-center mb-2">
-              <span className="text-sm text-slate-600">Customer Satisfaction</span>
-              <span className="text-sm font-medium text-slate-900">4.7/5.0</span>
+              <span className="text-sm text-slate-600">Average Response Time</span>
+              <span className="text-sm font-medium text-slate-900">{analytics.avgResponseTime}</span>
             </div>
-            <Progress value={94} className="h-2" />
-            <p className="text-xs text-slate-500 mt-1">Average rating from resolved conversations</p>
+            <Progress value={100} className="h-2 text-green-600" />
+            <p className="text-xs text-slate-500 mt-1">Average response time across all conversations</p>
           </div>
           
-          <div>
+          {/* <div>
             <div className="flex justify-between items-center mb-2">
               <span className="text-sm text-slate-600">Human Escalation Rate</span>
-              <span className="text-sm font-medium text-slate-900">21.6%</span>
+              <span className="text-sm font-medium text-slate-900">
+                {totalMetrics.totalConversations > 0 
+                  ? Math.round(((totalMetrics.humanHandoff + totalMetrics.humanTakeover) / totalMetrics.totalConversations) * 100 * 10) / 10 
+                  : 0}%
+              </span>
             </div>
-            <Progress value={21.6} className="h-2" />
+            <Progress 
+              value={totalMetrics.totalConversations > 0 
+                ? ((totalMetrics.humanHandoff + totalMetrics.humanTakeover) / totalMetrics.totalConversations) * 100 
+                : 0} 
+              className="h-2" 
+            />
             <p className="text-xs text-slate-500 mt-1">Conversations requiring human assistance</p>
-          </div>
+          </div> */}
         </CardContent>
       </Card>
     </div>

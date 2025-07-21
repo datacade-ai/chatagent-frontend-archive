@@ -12,6 +12,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { CheckCircle2 } from "lucide-react";
 
 // Test Notification Window Component
 
@@ -46,13 +47,13 @@ function InlineURLStatus({ userId, agentId, urls }: { userId: string | null; age
     const subscription = channel
       .on('broadcast', { event: '*' }, (payload) => {
         console.log('Inline URL Status notification received:', payload);
-        
+
         // Check if this is a notification event
         if (payload.event === 'notification' && payload.payload) {
           const { url, message, name, agent_id } = payload.payload;
-          
+
           console.log('Processing inline notification for URL:', url, 'Agent ID:', agent_id, 'Current Agent ID:', agentId);
-          
+
           // Check if this notification is for our current agent and URL
           if (url && agent_id === agentId && urls.includes(url)) {
             console.log('Updating inline status for URL:', url);
@@ -71,14 +72,14 @@ function InlineURLStatus({ userId, agentId, urls }: { userId: string | null; age
       .subscribe((status) => {
         console.log('Inline URL Status subscription status:', status);
         setIsListening(status === 'SUBSCRIBED');
-        
+
         // When subscription is successful, mark all URLs as processing
         if (status === 'SUBSCRIBED') {
           setProcessingStatus(prev => {
             const newStatus = new Map(prev);
             urls.forEach(url => {
               if (newStatus.get(url)?.status === 'pending') {
-                newStatus.set(url, { 
+                newStatus.set(url, {
                   status: 'processing',
                   message: 'Upload started - waiting for processing...',
                   timestamp: new Date().toLocaleTimeString()
@@ -132,7 +133,7 @@ function InlineURLStatus({ userId, agentId, urls }: { userId: string | null; age
       <div className="flex items-center justify-between text-sm text-muted-foreground">
         <span>URL Processing Status</span>
       </div>
-      
+
       <div className="space-y-2 max-h-40 overflow-y-auto">
         {urls.map((url) => {
           const status = processingStatus.get(url);
@@ -156,7 +157,7 @@ function InlineURLStatus({ userId, agentId, urls }: { userId: string | null; age
           );
         })}
       </div>
-      
+
       <div className="flex justify-between items-center text-xs text-gray-600">
         <span>Total: {urls.length}</span>
         <span>Completed: {Array.from(processingStatus.values()).filter(s => s.status === 'completed').length}</span>
@@ -181,8 +182,8 @@ interface KnowledgeBaseFormProps {
   activeInputMethod?: InputMethod;
   onInputMethodChange?: (method: string) => void;
   currentKnowledgeBaseData?: any;
-  refetchSources?:any
-  setRefetchSources?:()=>void
+  refetchSources?: any
+  setRefetchSources?: () => void
   onUploadSuccess?: () => void;
 }
 
@@ -220,12 +221,12 @@ export default function KnowledgeBaseForm({
   const [retrainAgentModal, setRetrainAgentModal] = useState(false);
   const [isClient, setIsClient] = useState(false);
   const [lastUploadTime, setLastUploadTime] = useState<number>(0);
-  
+
   // const [confirmationModal, setConfirmationModal] = useState(false);
 
   // for sources page
   const [currentKnowledgeBases, setCurrentKnowledgeBases] = useState<any[]>([]);
- 
+
   const [isUrlUploadInProgress, setIsUrlUploadInProgress] = useState(false);
   const [urlStatus, setUrlStatus] = useState<Record<string, 'idle' | 'processing' | 'completed'>>({});
 
@@ -279,67 +280,51 @@ export default function KnowledgeBaseForm({
         stats: uploadStats
       });
     }
-  }, [uploadSuccess,  knowledgeBaseId, uploadedContent, uploadStats]);
+  }, [uploadSuccess, knowledgeBaseId, uploadedContent, uploadStats]);
 
+  const fetchAgentAndKnowledgeBases = async () => {
+    console.log("fetching agent and knowledge bases");
+    
+    try {
+      const supabase = createClient();
+      console.log('User: ', await supabase.auth.getUser());
+
+      // Fetch associated knowledge bases
+      const { data: knowledgeBasesData, error: kbError } = await supabase
+        .from("knowledge_bases")
+        .select(`
+          id,
+          name,
+          created_at
+        `)
+        .eq("agent_id", agentId);
+
+      if (kbError) throw kbError;
+
+      setCurrentKnowledgeBases(knowledgeBasesData || []);
+      console.log("knowledgeBasesData fetched", knowledgeBasesData);
+
+    } catch (err) {
+      console.error("Error fetching data:", err);
+    }
+  };
+
+  // Initial load
   useEffect(() => {
-    const fetchAgentAndKnowledgeBases = async () => {
-      // Only refetch if we have a recent upload or if refetchSources is triggered
-      const now = Date.now();
-      const shouldRefetch = now - lastUploadTime < 5000 || (refetchSources !== undefined && refetchSources);
-      
-      if (!shouldRefetch) return;
-      
-      // Only show loading for non-immediate refetches to prevent flickering
-      const isImmediateRefetch = now - lastUploadTime < 1000;
-      if (!isImmediateRefetch) {
-        setIsLoading(true);
-      }
-      
-      if(setRefetchSources) {
+    if (agentId) {
+      fetchAgentAndKnowledgeBases();
+    }
+  }, [agentId]);
+
+  // Refetch when dependencies change
+  useEffect(() => {
+    if (lastUploadTime > 0 || refetchSources) {
+      fetchAgentAndKnowledgeBases();
+      if (setRefetchSources) {
         setRefetchSources();
       }
-      // setError(null);
-      try {
-        const supabase = createClient();
-
-        // Fetch agent details
-        const { data: agentData, error: agentError } = await supabase
-          .from("agents")
-          .select("*")
-          .eq("id", agentId)
-          .single();
-
-        if (agentError) throw agentError;
-
-        // Fetch associated knowledge bases
-        const { data: knowledgeBasesData, error: kbError } = await supabase
-          .from("knowledge_bases")
-          .select(`
-            id,
-            name,
-            created_at
-          `)
-          .eq("agent_id", agentId);
-
-        if (kbError) throw kbError;
-
-        setCurrentKnowledgeBases(knowledgeBasesData);
-        
-
-          // setAgent({
-          //   ...agentData,
-          //   knowledge_bases: knowledgeBasesData.map((kb: any) => kb.knowledge_bases)
-          // });
-      } catch (err) {
-        console.error("Error fetching data:", err);
-        // setError("Failed to load agent and knowledge bases");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchAgentAndKnowledgeBases();
-  }, [agentId, lastUploadTime, refetchSources]); // Removed uploadSuccess and uploadError from dependencies
+    }
+  }, [lastUploadTime, refetchSources]);
 
   useEffect(() => {
     if (activeInputMethod && activeInputMethod !== activeMethod) {
@@ -372,7 +357,7 @@ export default function KnowledgeBaseForm({
         // Single file selected - check if it's a duplicate
         const newFile = event.target.files[0];
         const isDuplicate = selectedFiles.some(file => file.name === newFile.name);
-        
+
         if (!isDuplicate) {
           setSelectedFiles(prevFiles => [...prevFiles, newFile]);
         } else {
@@ -381,15 +366,15 @@ export default function KnowledgeBaseForm({
       } else {
         // Multiple files selected - filter out duplicates
         const newFiles = Array.from(event.target.files);
-        const uniqueNewFiles = newFiles.filter(newFile => 
+        const uniqueNewFiles = newFiles.filter(newFile =>
           !selectedFiles.some(existingFile => existingFile.name === newFile.name)
         );
-        
+
         // Add only unique files
         if (uniqueNewFiles.length > 0) {
           setSelectedFiles(prevFiles => [...prevFiles, ...uniqueNewFiles]);
         }
-        
+
         // Show notification about skipped duplicates
         const duplicatesCount = newFiles.length - uniqueNewFiles.length;
         if (duplicatesCount > 0) {
@@ -506,7 +491,7 @@ export default function KnowledgeBaseForm({
 
     setIsUploading(true);
     setUploadError("");
-    
+
     // Update upload stats
     setUploadStats({
       files: selectedFiles.length,
@@ -585,7 +570,7 @@ export default function KnowledgeBaseForm({
       // Store the knowledge base in Supabase
       if (knowledgeBaseId && organizationId && userId) {
         const supabase = createClient();
-        
+
         // Handle multiple documents for URL uploads
         if (activeMethod === "website" && data.documents) {
           // Insert all documents into knowledge_bases
@@ -627,10 +612,10 @@ export default function KnowledgeBaseForm({
             .insert({
               organization_id: organizationId,
               user_id: userId,
-              name: selectedFiles.length > 0 
-                ? selectedFiles[0].name 
-                : urls.length > 0 
-                  ? urls[0] 
+              name: selectedFiles.length > 0
+                ? selectedFiles[0].name
+                : urls.length > 0
+                  ? urls[0]
                   : "Text Knowledge Base",
             });
 
@@ -699,8 +684,8 @@ export default function KnowledgeBaseForm({
     }
 
     // Track uploaded docs for Supabase insert
-    const uploadedResults: { id: string;   name: string }[] = [];
-    
+    const uploadedResults: { id: string; name: string }[] = [];
+
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 600000);
 
@@ -717,7 +702,7 @@ export default function KnowledgeBaseForm({
       if (urls.length > 0 && !selectedFiles.length && !textInput) {
         setIsUrlUploadInProgress(true);
         setUrlStatus(urls.reduce((acc, url) => { acc[url] = 'processing'; return acc; }, {} as Record<string, 'idle' | 'processing' | 'completed'>));
-        
+
         // Start the URL upload process
         const response = await fetch('/api/knowledge-base/protected/upload-urls', {
           method: 'POST',
@@ -733,7 +718,7 @@ export default function KnowledgeBaseForm({
         // For URL uploads, don't wait for completion - let notifications handle progress
         setUploadSuccess("URL upload started - tracking progress in real-time");
         setShowUploadForm(false);
-        
+
         // Store uploaded content for display
         setUploadedContent({
           type: 'website',
@@ -742,11 +727,11 @@ export default function KnowledgeBaseForm({
 
         // Don't set knowledgeBaseId or trigger refetch - let notifications handle updates
         setLastUploadTime(Date.now());
-        
+
         if (onUploadSuccess) {
           onUploadSuccess();
         }
-        
+
         return;
       }
 
@@ -830,7 +815,7 @@ export default function KnowledgeBaseForm({
         setUploadSuccess(`${uploadedResults.length} item(s) uploaded successfully`);
         setShowUploadForm(false);
         setLastUploadTime(Date.now()); // Trigger refetch with timestamp instead of uploadSuccess
-        
+
         // Store uploaded content for display
         setUploadedContent({
           type: uploadedItems.length > 1 ? 'mixed' : activeMethod,
@@ -840,24 +825,24 @@ export default function KnowledgeBaseForm({
         // Store all uploadedResults in Supabase
         if (organizationId && userId) {
           const supabase = createClient();
-          
+
           const { error: insertError } = await supabase
             .from('knowledge_bases')
             .insert(
-              uploadedResults.map((doc) => ({ 
-                organization_id: organizationId, 
-                user_id: userId, 
+              uploadedResults.map((doc) => ({
+                organization_id: organizationId,
+                user_id: userId,
                 name: doc.id,
               }))
             );
           if (insertError) console.error('Error storing knowledge bases:', insertError);
-          
+
           if (agentId) {
             const { error: relationError } = await supabase
               .from('knowledge_bases')
               .insert(
-                uploadedResults.map((doc) => ({ 
-                  agent_id: agentId, 
+                uploadedResults.map((doc) => ({
+                  agent_id: agentId,
                   name: doc.id,
                   user_id: userId,
                   organization_id: organizationId
@@ -866,7 +851,7 @@ export default function KnowledgeBaseForm({
             if (relationError) console.error('Error linking knowledge bases to agent:', relationError);
           }
         }
-        
+
         if (onUploadSuccess) {
           onUploadSuccess();
         }
@@ -885,7 +870,7 @@ export default function KnowledgeBaseForm({
       setIsUploading(false);
     }
   };
-  
+
 
   const handleTextInput = async () => {
     if (!textInput.trim() || !organizationId) return;
@@ -916,7 +901,7 @@ export default function KnowledgeBaseForm({
 
       setRetrainAgentButton(true);
 
-      
+
 
       clearTimeout(timeoutId);
 
@@ -998,9 +983,21 @@ export default function KnowledgeBaseForm({
 
       // const data = await response.json();
 
+      toast.success("Agent retraining started", {
+        icon: <CheckCircle2 className="h-4 w-4 text-green-500 animate-pulse" />,
+        description: "Please give it 2-5 minutes to complete the retraining process.",
+        duration: 5000
+      });
       setRetrainAgentButton(false);
+      
+      // Show toast notification after successful API call
+      console.log("Agent retraining started");
     } catch (error: any) {
       console.error('Error retraining agent:', error);
+      toast.error("Failed to start agent retraining", {
+        description: "Please try again or contact support if the issue persists.",
+        duration: 5000
+      });
     }
   }
 
@@ -1027,7 +1024,7 @@ export default function KnowledgeBaseForm({
   const parseUrlsFromWebsite = async (baseUrl: string) => {
     setIsParsingUrls(true);
     setParseError("");
-    
+
     try {
       const response = await fetch('/api/knowledge-base/protected/parse-urls', {
         method: 'POST',
@@ -1042,11 +1039,11 @@ export default function KnowledgeBaseForm({
       }
 
       const data = await response.json();
-      
+
       if (data.urls && data.urls.length > 0) {
         setUrls(prev => {
           // Combine arrays and remove duplicates using filter
-          const combined = [...prev, ...data.urls].filter((url, index, self) => 
+          const combined = [...prev, ...data.urls].filter((url, index, self) =>
             self.indexOf(url) === index
           );
           return combined.slice(0, 10); // Keep max 5 URLs
@@ -1099,9 +1096,9 @@ export default function KnowledgeBaseForm({
   return (
     <div className="space-y-6">
       {isLoading ? (
-        <motion.div 
-          initial={{ opacity: 0 }} 
-          animate={{ opacity: 1 }} 
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
           className="flex items-center justify-center py-8"
         >
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -1113,23 +1110,23 @@ export default function KnowledgeBaseForm({
           <div className="w-48 shrink-0 space-y-2">
             <TooltipProvider>
               {[
-                { 
-                  type: 'files' as const, 
-                  icon: Upload, 
+                {
+                  type: 'files' as const,
+                  icon: Upload,
                   label: 'Files',
                   description: 'Upload PDF, DOCX, or TXT files',
-                  count: showUploadForm ? selectedFiles.length : uploadStats.files 
+                  count: showUploadForm ? selectedFiles.length : uploadStats.files
                 },
-                { 
-                  type: 'text' as const, 
-                  icon: FileText, 
+                {
+                  type: 'text' as const,
+                  icon: FileText,
                   label: 'Text',
                   description: 'Directly input text content',
                   count: showUploadForm ? (textInput ? 1 : 0) : uploadStats.text
                 },
-                { 
-                  type: 'website' as const, 
-                  icon: Globe, 
+                {
+                  type: 'website' as const,
+                  icon: Globe,
                   label: 'Website',
                   description: 'Add URLs to include web content',
                   count: showUploadForm ? urls.length : uploadStats.urls
@@ -1137,13 +1134,13 @@ export default function KnowledgeBaseForm({
               ].map(item => (
                 <Tooltip key={item.type}>
                   <TooltipTrigger asChild>
-                    <motion.div 
+                    <motion.div
                       whileHover={{ scale: 1.01 }}
                       whileTap={{ scale: 0.99 }}
                       className={cn(
                         "flex items-center justify-between gap-3 p-3 rounded-lg cursor-pointer transition-all",
-                        activeMethod === item.type 
-                          ? "bg-primary/10 text-primary border border-primary/20" 
+                        activeMethod === item.type
+                          ? "bg-primary/10 text-primary border border-primary/20"
                           : "text-muted-foreground hover:bg-muted border border-transparent",
                         !showUploadForm && "opacity-75 cursor-not-allowed"
                       )}
@@ -1156,8 +1153,8 @@ export default function KnowledgeBaseForm({
                       {item.count > 0 && (
                         <span className={cn(
                           "text-xs px-2 py-1 rounded-full",
-                          activeMethod === item.type 
-                            ? "bg-primary text-white" 
+                          activeMethod === item.type
+                            ? "bg-primary text-white"
                             : "bg-muted-foreground/20"
                         )}>
                           {item.count}
@@ -1207,7 +1204,7 @@ export default function KnowledgeBaseForm({
                                 className="hidden"
                                 id="file-upload"
                               />
-                              <label 
+                              <label
                                 htmlFor="file-upload"
                                 className="cursor-pointer flex flex-col items-center gap-2"
                               >
@@ -1229,8 +1226,8 @@ export default function KnowledgeBaseForm({
                                     {selectedFiles && selectedFiles.map((file, index) => (
                                       <div key={index} className="flex justify-between items-center gap-2">
                                         <div className="flex gap-2">
-                                        <FileText className="h-4 w-4 text-primary" />
-                                        <span className="text-sm">{file?.name}</span>
+                                          <FileText className="h-4 w-4 text-primary" />
+                                          <span className="text-sm">{file?.name}</span>
                                         </div>
                                         <Button
                                           variant="ghost"
@@ -1241,10 +1238,10 @@ export default function KnowledgeBaseForm({
                                         </Button>
                                       </div>
                                     ))}
-                                    
+
                                     {/* <span className="text-sm">{selectedFiles[0].name}</span> */}
                                   </div>
-                                  
+
                                 </div>
                               </motion.div>
                             )}
@@ -1259,7 +1256,7 @@ export default function KnowledgeBaseForm({
                               <Globe className="h-4 w-4" />
                               Add URLs to include web content
                             </p>
-                           
+
                           </div>
                           <div className="flex gap-2">
                             <Input
@@ -1296,7 +1293,7 @@ export default function KnowledgeBaseForm({
                               )}
                             </Button>
                           </div>
-                          
+
                           {parseError && (
                             <motion.div
                               initial={{ opacity: 0, y: 10 }}
@@ -1324,35 +1321,35 @@ export default function KnowledgeBaseForm({
                                 )}
                               </div>
                               <div className="max-h-40 overflow-y-auto thin-black-scrollbar">
-                              {urls.map((url, index) => (
-                                <motion.div
-                                  key={url}
-                                  initial={{ opacity: 0, x: -10 }}
-                                  animate={{ opacity: 1, x: 0 }}
-                                  exit={{ opacity: 0, x: 10 }}
-                                  className="flex items-center justify-between p-3 bg-muted/20 rounded-lg"
-                                >
-                                  <div className="flex items-center gap-2 flex-1 min-w-0">
-                                    <Globe className="h-4 w-4 text-primary shrink-0" />
-                                    <span className="text-sm truncate">{url}</span>
-                                    {isUrlUploadInProgress && (
-                                      urlStatus[url] === 'processing' ? (
-                                        <Loader2 className="h-4 w-4 text-blue-500 animate-spin ml-2" />
-                                      ) : urlStatus[url] === 'completed' ? (
-                                        <Check className="h-4 w-4 text-green-500 ml-2" />
-                                      ) : null
-                                    )}
-                                  </div>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => handleRemoveUrl(url)}
-                                    disabled={isUploading || isParsingUrls}
+                                {urls.map((url, index) => (
+                                  <motion.div
+                                    key={url}
+                                    initial={{ opacity: 0, x: -10 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    exit={{ opacity: 0, x: 10 }}
+                                    className="flex items-center justify-between p-3 bg-muted/20 rounded-lg"
                                   >
-                                    <X className="h-4 w-4" />
-                                  </Button>
-                                </motion.div>
-                              ))}
+                                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                                      <Globe className="h-4 w-4 text-primary shrink-0" />
+                                      <span className="text-sm truncate">{url}</span>
+                                      {isUrlUploadInProgress && (
+                                        urlStatus[url] === 'processing' ? (
+                                          <Loader2 className="h-4 w-4 text-blue-500 animate-spin ml-2" />
+                                        ) : urlStatus[url] === 'completed' ? (
+                                          <Check className="h-4 w-4 text-green-500 ml-2" />
+                                        ) : null
+                                      )}
+                                    </div>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => handleRemoveUrl(url)}
+                                      disabled={isUploading || isParsingUrls}
+                                    >
+                                      <X className="h-4 w-4" />
+                                    </Button>
+                                  </motion.div>
+                                ))}
                               </div>
                             </motion.div>
                           )}
@@ -1380,10 +1377,10 @@ export default function KnowledgeBaseForm({
                         //   activeMethod === "text" ? handleTextInput : handleUpload : 
                         //   activeMethod === "text" ? handleTextInputDirect : handleUploadDirect}
                         onClick={
-                          activeMethod === "text" ? handleTextInput : handleUpload 
-                          }
+                          activeMethod === "text" ? handleTextInput : handleUpload
+                        }
                         disabled={
-                          isUploading || 
+                          isUploading ||
                           (activeMethod === "files" && !selectedFiles.length) ||
                           (activeMethod === "website" && !urls.length) ||
                           (activeMethod === "text" && !textInput.trim())
@@ -1415,98 +1412,98 @@ export default function KnowledgeBaseForm({
 
                   {uploadSuccess && (
                     uploadedContent?.type === 'website' && uploadedContent.content.some((url: string) => urlStatus[url] !== 'completed') ? null : (
-                    <motion.div
-                      key="success-card"
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
+                      <motion.div
+                        key="success-card"
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
                       // className={isSourcesPage ? "" : "mt-8"}
                       // className={ "mt-8"}
-                    >
-                      {/* Fix width issues by removing fixed width */}
-                      
-                      <div className="bg-card border rounded-lg overflow-hidden">
-                       
-                        <div className="bg-primary/5 border-b px-6 py-4">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                              <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
-                                <Check className="h-5 w-5 text-primary" />
-                              </div>
-                              <div>
-                                <h3 className="font-medium">Knowledge Base Created</h3>
-                              </div>
-                            </div>
-                            
-                            
-                            
-                          </div>
-                        </div>
-                        <div className="overflow-y-auto shadow-sm max-h-[250px]" style={{
-                       
-                          scrollbarWidth: 'none',
-                          
-                        }}>
-                        <AnimatePresence>
-                          {/* {isSummaryExpanded && ( */}
-                            <motion.div
-                              initial={{ height: 0, opacity: 0 }}
-                              animate={{ height: "auto", opacity: 1 }}
-                              exit={{ height: 0, opacity: 0 }}
-                            >
-                              {uploadedContent && (
-                                <div className="px-6 py-4 border-b">
-                                  <h4 className="font-medium text-sm text-muted-foreground mb-3">Uploaded Content</h4>
-                                  <p className="text-sm text-muted-foreground mb-3">
-                                    {uploadedContent.type === 'website' ? (
-                                      <>
-                                        All URLs have been successfully processed! Press <span className="font-bold text-black">{
-                                          getPathname().includes('sources') ? 'Retrain Agent' : 'Train Agent'
-                                        }</span> to train your agent with the uploaded knowledge base or press <span className="font-bold text-black">Upload Another</span> to add more knowledge bases
-                                      </>
-                                    ) : (
-                                      <>
-                                        Press <span className="font-bold text-black">{
-                                          getPathname().includes('sources') ? 'Retrain Agent' : 'Train Agent'
-                                        }</span> to train your agent with the uploaded knowledge base or press <span className="font-bold text-black">Upload Another</span> to add more knowledge bases
-                                      </>
-                                    )}
-                                  </p>
-                                  
-                                  <div className="space-y-2">
-                                    {uploadedContent.content.map((item, index) => (
-                                      <motion.div
-                                        key={index}
-                                        initial={{ opacity: 0, x: -10 }}
-                                        animate={{ opacity: 1, x: 0 }}
-                                        className="flex items-center gap-2 text-sm bg-muted/10 p-2 rounded"
-                                      >
-                                        {uploadedContent.type === 'website' ? (
-                                          <Globe className="h-4 w-4 text-primary" />
-                                        ) : (
-                                          <FileText className="h-4 w-4 text-primary" />
-                                        )}
-                                        <span className="truncate flex-1">{item}</span>
-                                        {uploadedContent.type === 'website' && (
-                                          <Check className="h-4 w-4 text-green-500 ml-2" />
-                                        )}
-                                      </motion.div>
-                                    ))}
-                                  </div>
+                      >
+                        {/* Fix width issues by removing fixed width */}
+
+                        <div className="bg-card border rounded-lg overflow-hidden">
+
+                          <div className="bg-primary/5 border-b px-6 py-4">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-3">
+                                <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
+                                  <Check className="h-5 w-5 text-primary" />
                                 </div>
-                              )}
-                            </motion.div>
-                          {/* )} */}
-                        </AnimatePresence>
-                        </div>
-                        <div className="bg-muted/5 px-6 py-4 flex items-center justify-between">
-                          <Button
-                            variant="outline"
-                            onClick={clearForm}
-                            className="hover:bg-primary/5"
-                          >
-                            Upload Another
-                          </Button>
-                          {/* { !window.location.pathname.includes('sources') &&
+                                <div>
+                                  <h3 className="font-medium">Knowledge Base Created</h3>
+                                </div>
+                              </div>
+
+
+
+                            </div>
+                          </div>
+                          <div className="overflow-y-auto shadow-sm max-h-[250px]" style={{
+
+                            scrollbarWidth: 'none',
+
+                          }}>
+                            <AnimatePresence>
+                              {/* {isSummaryExpanded && ( */}
+                              <motion.div
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: "auto", opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                              >
+                                {uploadedContent && (
+                                  <div className="px-6 py-4 border-b">
+                                    <h4 className="font-medium text-sm text-muted-foreground mb-3">Uploaded Content</h4>
+                                    <p className="text-sm text-muted-foreground mb-3">
+                                      {uploadedContent.type === 'website' ? (
+                                        <>
+                                          All URLs have been successfully processed! Press <span className="font-bold text-black">{
+                                            getPathname().includes('sources') ? 'Retrain Agent' : 'Train Agent'
+                                          }</span> to train your agent with the uploaded knowledge base or press <span className="font-bold text-black">Upload Another</span> to add more knowledge bases
+                                        </>
+                                      ) : (
+                                        <>
+                                          Press <span className="font-bold text-black">{
+                                            getPathname().includes('sources') ? 'Retrain Agent' : 'Train Agent'
+                                          }</span> to train your agent with the uploaded knowledge base or press <span className="font-bold text-black">Upload Another</span> to add more knowledge bases
+                                        </>
+                                      )}
+                                    </p>
+
+                                    <div className="space-y-2">
+                                      {uploadedContent.content.map((item, index) => (
+                                        <motion.div
+                                          key={index}
+                                          initial={{ opacity: 0, x: -10 }}
+                                          animate={{ opacity: 1, x: 0 }}
+                                          className="flex items-center gap-2 text-sm bg-muted/10 p-2 rounded"
+                                        >
+                                          {uploadedContent.type === 'website' ? (
+                                            <Globe className="h-4 w-4 text-primary" />
+                                          ) : (
+                                            <FileText className="h-4 w-4 text-primary" />
+                                          )}
+                                          <span className="truncate flex-1">{item}</span>
+                                          {uploadedContent.type === 'website' && (
+                                            <Check className="h-4 w-4 text-green-500 ml-2" />
+                                          )}
+                                        </motion.div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                              </motion.div>
+                              {/* )} */}
+                            </AnimatePresence>
+                          </div>
+                          <div className="bg-muted/5 px-6 py-4 flex items-center justify-between">
+                            <Button
+                              variant="outline"
+                              onClick={clearForm}
+                              className="hover:bg-primary/5"
+                            >
+                              Upload Another
+                            </Button>
+                            {/* { !window.location.pathname.includes('sources') &&
                             <Button
                               onClick={() => setConfirmationModal(true)}
                               className="ml-auto bg-primary hover:bg-primary/90"
@@ -1514,9 +1511,9 @@ export default function KnowledgeBaseForm({
                               Next Step
                             </Button>
                           } */}
+                          </div>
                         </div>
-                      </div>
-                    </motion.div>
+                      </motion.div>
                     )
                   )}
 
@@ -1566,83 +1563,120 @@ export default function KnowledgeBaseForm({
 
               {/* Sources card - Only shown on sources page */}
               {/* {isSourcesPage && ( */}
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="bg-card border rounded-lg overflow-hidden shadow-sm h-fit"
-                >
-                  {/* <div className="bg-primary/5 border-b px-6 py-4"> */}
-                  <div className=" px-6 pt-4">
-                   
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                       
-                        <div>
-                          <p className="text-sm font-bold">
-                            {currentKnowledgeBases && currentKnowledgeBases.length > 0 
-                              ? "SOURCES" 
-                              : "No Sources Uploaded"}
-                          </p>
-                        </div>
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="bg-card border rounded-lg overflow-hidden shadow-sm h-fit"
+              >
+                {/* <div className="bg-primary/5 border-b px-6 py-4"> */}
+                <div className=" px-6 pt-4">
+
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+
+                      <div>
+                        <p className="text-sm font-bold">
+                          {currentKnowledgeBases && currentKnowledgeBases.length > 0
+                            ? "SOURCES"
+                            : "No Sources Uploaded"}
+                        </p>
                       </div>
                     </div>
                   </div>
-                  
-                  <div className="px-6 py-4 min-h-40 flex flex-col justify-between">
-                   
-                    {currentKnowledgeBases && currentKnowledgeBases.length > 0 ? (
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2">
-                          <FileText className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm">{currentKnowledgeBases.length} Knowledge Base{currentKnowledgeBases.length !== 1 ? 's' : ''}</span>
+                </div>
+
+                <div className="px-6 py-4 min-h-40 flex flex-col justify-between">
+
+                  {currentKnowledgeBases && currentKnowledgeBases.length > 0 ? (
+                    <div className="space-y-3">
+                      {(() => {
+                        // Categorize knowledge bases by type
+                        const websites = currentKnowledgeBases.filter((kb: any) => 
+                          (kb.name.includes('http_') || kb.name.includes('https_')) && kb.name.includes('.html')
+                        );
+                        const textFiles = currentKnowledgeBases.filter((kb: any) => 
+                          kb.name.includes('/') && kb.name.includes(':') && kb.name.toLowerCase().includes('.txt')
+                        );
+                        const otherFiles = currentKnowledgeBases.filter((kb: any) => 
+                          kb.name.includes('/') && kb.name.includes(':') && !kb.name.toLowerCase().includes('.txt')
+                        );
+
+                        return (
+                          <>
+                            {websites.length > 0 && (
+                              <div className="flex items-center gap-2">
+                                <Globe className="h-4 w-4 text-blue-500" />
+                                <span className="text-sm">{websites.length} Website{websites.length !== 1 ? 's' : ''}</span>
+                              </div>
+                            )}
+                            {otherFiles.length > 0 && (
+                              <div className="flex items-center gap-2">
+                                <FileText className="h-4 w-4 text-green-500" />
+                                <span className="text-sm">{otherFiles.length} File{otherFiles.length !== 1 ? 's' : ''}</span>
+                              </div>
+                            )}
+                            {textFiles.length > 0 && (
+                              <div className="flex items-center gap-2">
+                                <AlignLeft className="h-4 w-4 text-orange-500" />
+                                <span className="text-sm">{textFiles.length} Text File{textFiles.length !== 1 ? 's' : ''}</span>
+                              </div>
+                            )}
+                            <div className="border-t pt-2 mt-3">
+                              <div className="flex items-center gap-2">
+                                <FileText className="h-4 w-4 text-muted-foreground" />
+                                <span className="text-sm font-medium">Total: {currentKnowledgeBases.length} Knowledge Base{currentKnowledgeBases.length !== 1 ? 's' : ''}</span>
+                              </div>
+                            </div>
+                          </>
+                        );
+                      })()}
+                    </div>
+                  ) : (
+                    <div className="text-center py-6">
+                      <p className="text-muted-foreground mb-2">No knowledge sources have been uploaded yet</p>
+                    </div>
+                  )}
+                  {/* { window.location.pathname.includes('sources') && */}
+                  <Button
+                    onClick={handleRetrainAgentModal}
+                    disabled={uploadedContent?.type === 'website' && uploadedContent.content.some((url: string) => urlStatus[url] !== 'completed') || false}
+                    className="ml-auto bg-primary hover:bg-primary/90 mt-10 w-full"
+                  >
+
+                    {window.location.pathname.includes('sources') ? "Retrain Agent" : "Train Agent"}
+                  </Button>
+                  {/* }  */}
+
+                  <Dialog
+                    open={retrainAgentModal}
+                    onOpenChange={setRetrainAgentModal}
+                  >
+
+                    <DialogContent>
+
+                      <div className="p-6">
+                        <h3 className="text-lg font-medium mb-2">Retrain Agent</h3>
+                        <p className="mb-4">Are you sure? This might take a minute or two depending on the size of the knowledge base.</p>
+                        <div className="flex justify-end gap-3">
+                          <Button variant="outline" onClick={() => setRetrainAgentModal(false)}>Cancel</Button>
+                          <Button onClick={() => {
+                            handleRetrainAgent();
+                            setRetrainAgentModal(false);
+                            if (!window.location.pathname.includes('sources')) {
+                              router.push(`/dashboard/agents/${agentId}/playground`);
+                            }
+                          }}>Confirm</Button>
                         </div>
                       </div>
-                    ) : (
-                      <div className="text-center py-6">
-                        <p className="text-muted-foreground mb-2">No knowledge sources have been uploaded yet</p>
-                      </div>
-                    )}
-                    {/* { window.location.pathname.includes('sources') && */}
-                          <Button
-                        onClick={handleRetrainAgentModal}
-                        disabled={uploadedContent?.type === 'website' && uploadedContent.content.some((url: string) => urlStatus[url] !== 'completed') || false}
-                        className="ml-auto bg-primary hover:bg-primary/90 mt-10 w-full"
-                      >
-                        
-                        {window.location.pathname.includes('sources') ? "Retrain Agent" : "Train Agent"}
-                          </Button>
-                        {/* }  */}
-                  
-                    <Dialog
-                      open={retrainAgentModal}
-                      onOpenChange={setRetrainAgentModal}
-                    >
-                     
-                      <DialogContent>
-                    
-                        <div className="p-6">
-                          <h3 className="text-lg font-medium mb-2">Retrain Agent</h3>
-                          <p className="mb-4">Are you sure? This might take a minute or two depending on the size of the knowledge base.</p>
-                          <div className="flex justify-end gap-3">
-                            <Button variant="outline" onClick={() => setRetrainAgentModal(false)}>Cancel</Button>
-                            <Button onClick={() => {
-                              handleRetrainAgent();
-                              setRetrainAgentModal(false);
-                              if(!window.location.pathname.includes('sources')){
-                                router.push(`/dashboard/agents/${agentId}/playground`);
-                              }
-                            }}>Confirm</Button>
-                          </div>
-                        </div>
-                      </DialogContent>
-                
-                    </Dialog>
-                  </div>
-                </motion.div>
+                    </DialogContent>
+
+                  </Dialog>
+                </div>
+              </motion.div>
               {/* )} */}
             </div>
-            
-            
+
+
           </div>
         </div>
       )}

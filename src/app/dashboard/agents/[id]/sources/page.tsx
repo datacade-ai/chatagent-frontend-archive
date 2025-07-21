@@ -27,6 +27,63 @@ interface Agent {
   knowledge_bases: KnowledgeBase[];
 }
 
+// Add this function to format website names nicely
+const formatWebsiteName = (fileName: string): string => {
+  // Check if it's a website file (contains http_ or https_ and ends with .html)
+  if ((fileName.includes('http_') || fileName.includes('https_')) && fileName.includes('.html')) {
+    // Remove the UUID prefix (everything before the first slash)
+    const withoutUUID = fileName.includes('/') ? fileName.split('/').slice(1).join('/') : fileName;
+    
+    // Remove the protocol prefix (http_ or https_)
+    let cleanName = withoutUUID.replace(/^https?_/, '');
+    
+    // Remove the .html extension
+    cleanName = cleanName.replace(/\.html$/, '');
+    
+    // Split by underscores to rebuild the URL structure
+    const parts = cleanName.split('_');
+    
+    if (parts.length > 0) {
+      // First part is the domain
+      const domain = parts[0];
+      
+      // Rest are path segments
+      const pathSegments = parts.slice(1);
+      
+      // Join path segments with forward slashes
+      const path = pathSegments.join('/');
+      
+      // For special cases like Google Docs with very long IDs, truncate
+      if (domain.includes('docs.google.com') && path.length > 50) {
+        const pathParts = path.split('/');
+        if (pathParts.length > 2) {
+          return `${domain}/${pathParts[0]}/${pathParts[1]}/...`;
+        }
+      }
+      
+      return path ? `${domain}/${path}` : domain;
+    }
+    
+    return cleanName;
+  }
+  
+  // For uploaded files with format: UUID/hash:filename.extension
+  if (fileName.includes('/') && fileName.includes(':')) {
+    const parts = fileName.split('/');
+    if (parts.length >= 2) {
+      const fileWithHash = parts[parts.length - 1]; // Get the last part (hash:filename.extension)
+      const colonIndex = fileWithHash.indexOf(':');
+      if (colonIndex !== -1) {
+        // Extract just the filename after the colon
+        return fileWithHash.substring(colonIndex + 1);
+      }
+    }
+  }
+  
+  // For other files, return the original name
+  return fileName;
+};
+
 // Add this function to get the appropriate file icon based on extension
 const getFileIcon = (fileName: string) => {
   if ((fileName.includes('http_') || fileName.includes('https_')) && fileName.includes('.html')) {
@@ -144,9 +201,18 @@ const KnowledgeBaseCard = ({ kb, onRemove, deletingId }: { kb: KnowledgeBase, on
             {getFileIcon(kb.name)} 
             
             <div>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
               <h3 className="font-medium text-base truncate max-w-[180px]">
-                {kb.name}
+                      {formatWebsiteName(kb.name)}
               </h3>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p className="max-w-xs break-words">{formatWebsiteName(kb.name)}</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
               <p className="text-xs text-muted-foreground">
                 Created: {formatRelativeTime(kb.created_at)}
               </p>
