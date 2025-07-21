@@ -12,12 +12,14 @@ import { toast } from '@/hooks/use-toast';
 import { createClient } from '../../../../../../supabase/client';
 import { useParams } from 'next/navigation';
 import {  Scenario, PersonalityData } from '@/types/agent-config';
+import { Tag } from '@/app/api/tags/protected/route';
 
 const Index = () => {
   const params = useParams();
   const agentId = params.id as string;
-  
+  const [tags, setTags] = useState<Tag[]>([]);
   const [isModified, setIsModified] = useState(false);
+
   const [activeTab, setActiveTab] = useState('personality');
   const [showPromptPreview, setShowPromptPreview] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -48,7 +50,8 @@ const Index = () => {
       agentName: 'Alex',
       organization: 'TechCorp Solutions',
       gender: 'male',
-      additionalIdentity: "You have 5+ years of experience in technical support and customer service. Your responses must mirror the user’s last message. This is a core behavior and not optional. Always respond in the same language — English or Roman Urdu."
+      additionalIdentity: "You have 5+ years of experience in technical support and customer service. Your responses must mirror the user’s last message. This is a core behavior and not optional. Always respond in the same language — English or Roman Urdu.",
+      organizationObjective: "You are a professional customer support assistant working for TechCorp Solutions. You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor."
     },
     response: [
       "Always respond in the same language the user used last — English or Roman Urdu. This is mandatory.",
@@ -75,115 +78,132 @@ const Index = () => {
   });
 
   // Central JSON storage
-  const [mainJson, setMainJson] = useState({});
+  const [mainJson, setMainJson] = useState<PersonalityData>({} as PersonalityData);
   const [mainPrompt, setMainPrompt] = useState('');
 
   // Fetch agent data from database
-  useEffect(() => {
-    const fetchAgent = async () => {
-      try {
-        setIsLoading(true);
-        setError(null);
-        const supabase = createClient();
-        
-        // Get current user
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) {
-          throw new Error('User not authenticated');
-        }
-
-        // Fetch agent data
-        const { data: agentData, error: agentError } = await supabase
-          .from('agents')
-          .select('*')
-          .eq('id', agentId)
-          .eq('user_id', user.id)
-          .single();
-
-        if (agentError) throw agentError;
-        setAgent(agentData);
-
-        // Parse and populate data from database
-        if (agentData.json_data) {
-          try {
-            const configData = agentData.json_data;
-            
-            // Update personality data from database with new structure
-            if (configData.identity || configData.objective || configData.tone || configData.personality) {
-              // Handle new format
-              if (configData.identity) {
-                setPersonalityData({
-                  identity: configData.identity || personalityData.identity,
-                  objective: configData.objective || personalityData.objective,
-                  tone: configData.tone || personalityData.tone,
-                  emoji: configData.emoji || personalityData.emoji,
-                  language: {
-                    understand: configData.language?.understand || ['English'],
-                    respond: configData.language?.respond || ['English']
-                  },
-                  response: configData.response || [],
-                  complex: configData.complex || [],
-                  resolution: configData.resolution || [],
-                  metadata: configData.metadata || {}
-                });
-              } 
-              // Handle legacy format
-              else if (configData.personality) {
-                setPersonalityData({
-                  identity: configData.personality.bot_identity || personalityData.identity,
-                  objective: configData.personality.objective || personalityData.objective,
-                  tone: configData.personality.tone || [
-                    { heading: "Professional and Polite", definition: "You must be professional and formal. Use precise language and avoid slang or contractions." }
-                  ],
-                  emoji: configData.personality.emoji_usage_policy || personalityData.emoji,
-                  language: {
-                    understand: configData.personality.understands_languages || ['English'],
-                    respond: configData.personality.responds_languages || ['English']
-                  },
-                  response: configData.guidelines?.response_guidelines || [],
-                  complex: configData.guidelines?.complex_issues || [],
-                  resolution: configData.guidelines?.resolution_steps || [],
-                  metadata: configData.metadata || {}
-                });
-              }
-            }
-            
-            // Update scenarios from database
-            if (configData.scenarios && configData.scenarios.length > 0) {
-              const scenariosFromDb = configData.scenarios.map((scenario: any) => ({
-                id: scenario.id,
-                name: scenario.name,
-                trigger: scenario.trigger_description || `Customer situation related to: ${scenario.name}`,
-                steps: scenario.logic_flow ? scenario.logic_flow.map((step: any) => ({
-                  condition: step.condition,
-                  action: step.action_type,
-                  instruction: step.instruction || undefined
-                })) : []
-              }));
-              setScenarios(scenariosFromDb);
-            }
-          } catch (parseError) {
-            console.error('Error parsing JSON data:', parseError);
-            // Keep default values if parsing fails
-          }
-        }
-      } catch (err) {
-        console.error('Error fetching agent:', err);
-        setError('Failed to load agent data');
-        toast({
-          title: "Error",
-          description: "Failed to load agent data. Please try again.",
-          variant: "destructive",
-        });
-      } finally {
-        setIsLoading(false);
+  const fetchAgent = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      const supabase = createClient();
+      
+      // Get current user
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        throw new Error('User not authenticated');
       }
-    };
+
+      // Fetch agent data
+      const { data: agentData, error: agentError } = await supabase
+        .from('agents')
+        .select('*')
+        .eq('id', agentId)
+        .eq('user_id', user.id)
+        .single();
+
+      if (agentError) throw agentError;
+      setAgent(agentData);
+
+      // Parse and populate data from database
+      if (agentData.json_data) {
+        try {
+          const configData = agentData.json_data;
+          
+          // Update personality data from database with new structure
+          if (configData.identity || configData.objective || configData.tone || configData.personality) {
+            // Handle new format
+            if (configData.identity) {
+              setPersonalityData({
+                identity: configData.identity || personalityData.identity,
+                objective: configData.objective || personalityData.objective,
+                tone: configData.tone || personalityData.tone,
+                emoji: configData.emoji || personalityData.emoji,
+                language: {
+                  understand: configData.language?.understand || ['English'],
+                  respond: configData.language?.respond || ['English']
+                },
+                response: configData.response || [],
+                complex: configData.complex || [],
+                resolution: configData.resolution || [],
+                metadata: configData.metadata || {}
+              });
+            } 
+            // Handle legacy format
+            else if (configData.personality) {
+              setPersonalityData({
+                identity: configData.personality.bot_identity || personalityData.identity,
+                objective: configData.personality.objective || personalityData.objective,
+                tone: configData.personality.tone || [
+                  { heading: "Professional and Polite", definition: "You must be professional and formal. Use precise language and avoid slang or contractions." }
+                ],
+                emoji: configData.personality.emoji_usage_policy || personalityData.emoji,
+                language: {
+                  understand: configData.personality.understands_languages || ['English'],
+                  respond: configData.personality.responds_languages || ['English']
+                },
+                response: configData.guidelines?.response_guidelines || [],
+                complex: configData.guidelines?.complex_issues || [],
+                resolution: configData.guidelines?.resolution_steps || [],
+                metadata: configData.metadata || {}
+              });
+            }
+          }
+          
+          // Update scenarios from database
+          if (configData.scenarios && configData.scenarios.length > 0) {
+            const scenariosFromDb = configData.scenarios.map((scenario: any) => ({
+              id: scenario.id,
+              name: scenario.name,
+              trigger: scenario.trigger_description || `Customer situation related to: ${scenario.name}`,
+              steps: scenario.logic_flow ? scenario.logic_flow.map((step: any) => ({
+                condition: step.condition,
+                action: step.action_type,
+                instruction: step.instruction || undefined
+              })) : []
+            }));
+            setScenarios(scenariosFromDb);
+          }
+        } catch (parseError) {
+          console.error('Error parsing JSON data:', parseError);
+          // Keep default values if parsing fails
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching agent:', err);
+      setError('Failed to load agent data');
+      toast({
+        title: "Error",
+        description: "Failed to load agent data. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const fetchTags = async () => {
+    const tags = await fetch(`/api/tags/protected?agentId=${agentId}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+    const tagsData = await tags.json();
+    setTags(tagsData);
+  }
+
+  useEffect(() => {
 
     if (agentId) {
       fetchAgent();
+      fetchTags();
     }
   }, [agentId]);
+
+  useEffect(() => {
+    console.log('tags', tags);
+  }, [tags]);
 
   // Update main JSON whenever data changes
   useEffect(() => {
@@ -266,6 +286,8 @@ const Index = () => {
 
       if (updateError) throw updateError;
 
+      
+
       if (isAutoSave) {
         setLastAutoSaved(new Date());
         // Don't show toast for auto-save to avoid spam
@@ -305,14 +327,14 @@ const Index = () => {
     return () => clearTimeout(autoSaveTimer);
   }, [isModified, agent, handleSave]);
 
-  const handleReset = () => {
-    toast({
-      title: "Settings Reset",
-      description: "All configurations have been reset to default values.",
-      variant: "destructive",
-    });
-    setIsModified(false);
-  };
+  // const handleReset = () => {
+  //   toast({
+  //     title: "Settings Reset",
+  //     description: "All configurations have been reset to default values.",
+  //     variant: "destructive",
+  //   });
+  //   setIsModified(false);
+  // };
 
   const handlePersonalityDataChange = useCallback((data: PersonalityData) => {
     setPersonalityData(data);
@@ -365,7 +387,7 @@ const Index = () => {
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Header */}
         <div>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between w-full">
             <div className="flex items-center space-x-4">
               {/* <div className="bg-blue-100 p-3 rounded-lg">
                 <Bot className="h-8 w-8 text-blue-600" />
@@ -376,7 +398,16 @@ const Index = () => {
                 </h1>
                 <p className="text-gray-600 mt-0">Configure how your AI assistant helps customers</p>
               </div>
+
             </div>
+              <div className='bg-black '>
+                {tags.map((tag, index) => (
+                  <div key={index} className='bg-white p-2 rounded-md w-full'>
+                    <h2 className='text-lg font-bold'>{tag.tagName}</h2>
+                    {/* <p>{tag.subTags.join(', ')}</p> */}
+                  </div>
+                ))}
+              </div>
             
             <div className="flex items-center space-x-3 min-w-0 flex-shrink-0">
               {/* Auto-save status with fixed width container */}

@@ -7,7 +7,7 @@ class TagService {
         return tags
     }
 
-    async createConversationTag(agentId: string, tagName: string, subTags: string[] = []) {
+    async createTag(agentId: string, tagName: string, subTags: string[] = []) {
         const tag = await tagsManagerAdmin.createOne({
             agent_id: agentId,
             tag_name: tagName,
