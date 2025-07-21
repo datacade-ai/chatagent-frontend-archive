@@ -13,8 +13,10 @@ class ComposioActionManager extends BaseManager<ComposioAction> {
     super(isAdmin);
   }
 
-  async getComposioActionByNames(appName: string ){
-    return this.findMany( { app_name:appName })
+  async getComposioActionByNames(appName: string )
+  {
+    const data = await this.findMany( { app_name:appName })
+    return data
   }
 
 }

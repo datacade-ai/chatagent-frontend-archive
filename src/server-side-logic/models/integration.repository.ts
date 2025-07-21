@@ -37,7 +37,7 @@ class IntegrationManager extends BaseManager<Integration> {
 
   async getComposioAndCustomActions( agentId: string ) {
     return this.findMany({ agent_id: agentId }, 
-      ["id", "created_at", "agent_id","type","apps","composio_integration_tool(action_id,composio_action!action_id(id,action_name)),custom_integration_tool(name))"]
+      ["id", "created_at", "agent_id","type","apps","composio_integration_tool(action_id,composio_action!action_id(id,action_name)),custom_integration_tool(name,is_active)"]
     )
   }
 }

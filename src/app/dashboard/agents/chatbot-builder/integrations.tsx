@@ -61,7 +61,7 @@ function IntegrationCard({
             ) : (
               <div className="flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1">
                 <AlertCircle className="h-4 w-4 text-amber-600" />
-                <span className="text-sm font-medium text-amber-600">Not Connected</span>
+                <span className="text-sm font-medium text-amber-600">Disconnected</span>
               </div>
             )}
           </div>
