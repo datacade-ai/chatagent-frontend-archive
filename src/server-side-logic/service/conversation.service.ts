@@ -10,6 +10,7 @@ import { BaseConversation } from "./conversation-factory/base.conversation";
 import { ConversationChannelFactory } from "./conversation-factory/factory";
 import { WidgetMessage } from "../interface/widget.message.interface";
 import { instagramAccountManagerAdmin } from "../models/instagram-account.repository";
+import { conversationTagService } from "./conversation-tag.service";
 
 class ConversationService {
 
@@ -186,8 +187,9 @@ class ConversationService {
         
         const summary = await this.summarizeConversation(conversationId)
         await Promise.all([
-            manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary: summary.summary, handoff_by: handedoffBy, handoff_at: new Date()  }),
-            this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId)
+            manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary: summary.summary, sentiment: summary.sentiment, handoff_by: handedoffBy, handoff_at: new Date()  }),
+            this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId),
+            ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags))
         ])
 
         return conversation
@@ -222,8 +224,9 @@ class ConversationService {
        
         const summary = await this.summarizeConversation(conversationId)
         await Promise.all([
-            manager.updateConversation(conversationId, { is_closed: isClosed, summary: summary.summary, closed_by: closedBy, closed_at: new Date() }),
-            this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open"}`, channel, conversationId )
+            manager.updateConversation(conversationId, { is_closed: isClosed, summary: summary.summary, sentiment: summary.sentiment, closed_by: closedBy, closed_at: new Date() }),
+            this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open"}`, channel, conversationId ),
+            ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags))
         ])
 
         if ( ! isClosed ) return conversation

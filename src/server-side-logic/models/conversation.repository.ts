@@ -44,6 +44,7 @@ export interface Conversation {
   handoff_at: Date;
   handoff_by: ConversationHandoverBy;
   customer: Customer; 
+  sentiment: string;
 }
 
 export interface CreateConversation {
