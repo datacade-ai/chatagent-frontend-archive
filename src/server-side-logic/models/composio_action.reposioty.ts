@@ -4,6 +4,7 @@ export interface ComposioAction {
   id: number;
   action_name: string;
   app_name: string;
+  description: string;
 }
 
 class ComposioActionManager extends BaseManager<ComposioAction> {

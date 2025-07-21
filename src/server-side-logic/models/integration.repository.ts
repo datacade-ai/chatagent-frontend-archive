@@ -31,7 +31,7 @@ class IntegrationManager extends BaseManager<Integration> {
   async getComposioSavedActions(agentId: string, appName: string){
 
     return this.findOne({ agent_id: agentId,type: IntegrationType.COMPOSIO, apps: appName }, 
-      ["id", "created_at", "agent_id","composio_integration_tool(id,action_id,composio_action!action_id(id,action_name))"]
+      ["id", "created_at", "agent_id","composio_integration_tool(id,action_id,composio_action!action_id(id,action_name,description))"]
     )
 
   }
@@ -43,7 +43,7 @@ class IntegrationManager extends BaseManager<Integration> {
     }
     
     return this.findMany(whereClause, 
-      ["id", "created_at", "agent_id","organization_id","type","apps","composio_integration_tool(action_id,composio_action!action_id(id,action_name)),custom_integration_tool(name,is_active)"]
+      ["id", "created_at", "agent_id","organization_id","type","apps","composio_integration_tool(action_id,composio_action!action_id(id,action_name,description)),custom_integration_tool(name,is_active,description)"]
     )
   }
 }

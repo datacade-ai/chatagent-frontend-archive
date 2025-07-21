@@ -252,7 +252,7 @@ export default function GoogleCalendarIntegration({ agentId }: GoogleCalendarInt
       title: "Calendly",
       description: "Integrate Calendly for automated scheduling",
       icon: <Clock className="h-4 w-4" />,
-      logo: "/logos/calendly.png",
+      logo: "/logos/Calendly.png",
       features: [
         "Automated meeting scheduling",
         "Custom booking pages",
