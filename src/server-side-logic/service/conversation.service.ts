@@ -19,8 +19,8 @@ class ConversationService {
     }
 
     async summarizeConversation(conversationId: string) {
-        const { summary } = await fastApiRestApiService.summarizeConversation(conversationId)
-        return summary
+        const { summary,tags,sentiment } = await fastApiRestApiService.summarizeConversation(conversationId)
+        return { summary, tags, sentiment }
     }
 
     async initiateConversation(agentId: string, organizationId: string, metadata:object,conversationAdapter: BaseConversation, customerId?: number ) {
@@ -186,7 +186,7 @@ class ConversationService {
         
         const summary = await this.summarizeConversation(conversationId)
         await Promise.all([
-            manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary, handoff_by: handedoffBy, handoff_at: new Date()  }),
+            manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary: summary.summary, handoff_by: handedoffBy, handoff_at: new Date()  }),
             this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId)
         ])
 
@@ -222,7 +222,7 @@ class ConversationService {
        
         const summary = await this.summarizeConversation(conversationId)
         await Promise.all([
-            manager.updateConversation(conversationId, { is_closed: isClosed, summary, closed_by: closedBy, closed_at: new Date() }),
+            manager.updateConversation(conversationId, { is_closed: isClosed, summary: summary.summary, closed_by: closedBy, closed_at: new Date() }),
             this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open"}`, channel, conversationId )
         ])
 
