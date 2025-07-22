@@ -5,6 +5,7 @@ export interface ComposioAction {
   action_name: string;
   app_name: string;
   description: string;
+  method: string;
 }
 
 class ComposioActionManager extends BaseManager<ComposioAction> {
