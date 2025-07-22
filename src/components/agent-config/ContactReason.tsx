@@ -62,7 +62,7 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
       const transformedData = tagsData.map((tag: any) => ({
         id: tag.id.toString(),
         name: tag.tag_name,
-        expanded: true,
+        expanded: false,
         subReasons: tag.subtags ? tag.subtags.map((subTag: string, index: number) => ({
           id: `${tag.id}-${index}`,
           name: subTag
@@ -233,6 +233,9 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
       )
     );
     
+    // Clear input immediately for better UX (optimistic update)
+    setSubReasonInputs(prev => ({ ...prev, [reasonId]: "" }));
+    
     // Save to API
     console.log('🚀 ADD SUBTAG - Calling saveTag API with:', updatedReason);
     setIsSaving(true);
@@ -259,12 +262,11 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
       console.error('❌ ADD SUBTAG - API Error:', error);
       console.log('🔔 Showing error toast');
       // toast.error("Failed to save subtag. Please try again.");
+      // If API fails, we could optionally restore the input, but for now keep it cleared
       return;
     } finally {
       setIsSaving(false);
     }
-    
-    setSubReasonInputs(prev => ({ ...prev, [reasonId]: "" }));
   };
 
   const deleteReason = async (reasonId: string) => {
