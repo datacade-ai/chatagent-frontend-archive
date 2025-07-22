@@ -15,19 +15,11 @@ class TagsManager extends BaseManager<Tags> {
   }
 
   async getTagsByAgentId(agentId: string): Promise<Tags[]> {
-    return this.findMany({ agent_id: agentId },["subtags","tag_name"]);
+    return this.findMany({ agent_id: agentId },["subtags","tag_name","id"]);
   }
 
-  async updateTag(agentId: string, tagName: string, subTags: string[]) {
-    const tag = await this.findOne({
-        agent_id: agentId,
-        tag_name: tagName
-    })
-
-    if (!tag) throw new Error("Tag not found")
-
-    tag.subtags = subTags
-    await this.update({id:tag.id},tag)
+  async updateTag(id:number,subtags:string[],tag_name:string) {
+    await this.update({id:id},{subtags:subtags,tag_name:tag_name})
   }
   
 } 

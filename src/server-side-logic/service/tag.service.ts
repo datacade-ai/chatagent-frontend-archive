@@ -7,18 +7,18 @@ class TagService {
         return tags
     }
 
-    async createTag(agentId: string, tagName: string, subTags: string[] = []) {
-        const tag = await tagsManagerAdmin.createOne({
-            agent_id: agentId,
-            tag_name: tagName,
-            subtags: subTags
-        })
-        return tag
-    }
-
-    async updateConversationTag(agentId: string, tagName: string, subTags: string[]) {
-        const tag = await tagsManagerAdmin.updateTag(agentId, tagName, subTags)
-        return tag
+    async createOrUpdateTag(agentId: string, tagName: string, subTags: string[] = [],id?:number) {
+        if (id) {
+            const tag = await tagsManagerAdmin.updateTag(id,subTags,tagName)
+            return tag
+        } else {
+            const tag = await tagsManagerAdmin.createOne({
+                agent_id: agentId,
+                tag_name: tagName,
+                subtags: subTags
+            })
+            return tag
+        }
     }
 
     async deleteConversationTag(agentId: string, tagName: string) {
