@@ -561,22 +561,23 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
             {contactReasons.map((reason) => (
               <Card key={reason.id} className={`bg-muted/30 shadow-none border-[0.5px] ${reason.expanded ? 'h-auto' : 'h-12 flex items-center'}`}>
                 <CardContent className={`p-4 ${reason.expanded ? '' : 'w-full'}`}>
-                  <div className={`flex items-center justify-between ${reason.expanded ? 'mb-3' : ''}`}>
+                  <div 
+                    className={`flex items-center justify-between ${reason.expanded ? 'mb-3' : ''} cursor-pointer`}
+                    onClick={() => toggleExpanded(reason.id)}
+                  >
                     <div className="flex items-center gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => toggleExpanded(reason.id)}
-                        className="p-1 h-6 w-6"
-                      >
+                      <div className="p-1 h-6 w-6 flex items-center justify-center">
                         {reason.expanded ? 
-                          <ChevronDown className="h-4 w-4" /> : 
-                          <ChevronRight className="h-4 w-4" />
+                          <ChevronDown className="h-4 w-4 text-muted-foreground" /> : 
+                          <ChevronRight className="h-4 w-4 text-muted-foreground" />
                         }
-                      </Button>
+                      </div>
                       
                       {editingReason === reason.id ? (
-                        <div className="flex items-center gap-2">
+                        <div 
+                          className="flex items-center gap-2" 
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <Input
                             value={editReasonName}
                             onChange={(e) => setEditReasonName(e.target.value)}
@@ -587,23 +588,29 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
                             }}
                             autoFocus
                           />
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="h-6 w-6 p-0 text-green-600 hover:bg-green-100"
-                            onClick={() => updateReason(reason.id, editReasonName)}
-                            disabled={isSaving}
-                          >
-                            <Check className="h-3 w-3" />
-                          </Button>
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="h-6 w-6 p-0 text-gray-500 hover:bg-gray-100"
-                            onClick={cancelEditingReason}
-                          >
-                            <X className="h-3 w-3" />
-                          </Button>
+                                                     <Button 
+                             variant="ghost" 
+                             size="sm" 
+                             className="h-6 w-6 p-0 text-green-600 hover:bg-green-100"
+                             onClick={(e) => {
+                               e.stopPropagation();
+                               updateReason(reason.id, editReasonName);
+                             }}
+                             disabled={isSaving}
+                           >
+                             <Check className="h-3 w-3" />
+                           </Button>
+                           <Button 
+                             variant="ghost" 
+                             size="sm" 
+                             className="h-6 w-6 p-0 text-gray-500 hover:bg-gray-100"
+                             onClick={(e) => {
+                               e.stopPropagation();
+                               cancelEditingReason();
+                             }}
+                           >
+                             <X className="h-3 w-3" />
+                           </Button>
                         </div>
                       ) : (
                         <>
@@ -619,27 +626,33 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
                     <div className="flex gap-1">
                       {editingReason !== reason.id && (
                         <>
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="h-8 w-8 p-0"
-                            onClick={() => startEditingReason(reason)}
-                          >
-                            <Edit className="h-3 w-3" />
-                          </Button>
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="h-8 w-8 p-0 text-destructive hover:text-destructive"
-                            onClick={() => deleteReason(reason.id)}
-                            disabled={isDeleting === reason.id}
-                          >
-                            {isDeleting === reason.id ? (
-                              <div className="h-3 w-3 animate-spin rounded-full border-2 border-destructive border-t-transparent" />
-                            ) : (
-                              <Trash2 className="h-3 w-3" />
-                            )}
-                          </Button>
+                                                     <Button 
+                             variant="ghost" 
+                             size="sm" 
+                             className="h-8 w-8 p-0"
+                             onClick={(e) => {
+                               e.stopPropagation();
+                               startEditingReason(reason);
+                             }}
+                           >
+                             <Edit className="h-3 w-3" />
+                           </Button>
+                           <Button 
+                             variant="ghost" 
+                             size="sm" 
+                             className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                             onClick={(e) => {
+                               e.stopPropagation();
+                               deleteReason(reason.id);
+                             }}
+                             disabled={isDeleting === reason.id}
+                           >
+                             {isDeleting === reason.id ? (
+                               <div className="h-3 w-3 animate-spin rounded-full border-2 border-destructive border-t-transparent" />
+                             ) : (
+                               <Trash2 className="h-3 w-3" />
+                             )}
+                           </Button>
                         </>
                       )}
                     </div>
