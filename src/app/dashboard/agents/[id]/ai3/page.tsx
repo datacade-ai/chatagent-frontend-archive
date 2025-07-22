@@ -349,7 +349,7 @@ const Index = () => {
   const tabData = [
     { id: 'personality', label: 'Personality & Identity', icon: Bot, color: 'text-blue-600' },
     // { id: 'response', label: 'Response Control', icon: MessageSquare, color: 'text-purple-600' },
-    { id: 'tags', label: 'Tags', icon: Tag, color: 'text-green-600' },
+    { id: 'tags', label: 'Tags & Sub-Tags', icon: Tag, color: 'text-green-600' },
     // { id: 'scenarios', label: 'Smart Scenarios', icon: GitBranch, color: 'text-green-600' },
   ];
 
@@ -467,7 +467,7 @@ const Index = () => {
                     <TabsTrigger
                       key={tab.id}
                       value={tab.id}
-                      className="flex flex-col items-center space-y-2 py-4 px-4 bg-transparent data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:border rounded-lg transition-all min-h-6 min-w-32"
+                      className="flex flex-col items-center space-y-2 py-4 px-4 bg-transparent data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:border rounded-lg transition-all min-h-6 min-w-72"
                     >
                       
                       <tab.icon className={`h-6 w-6 ${tab.color}`} />
