@@ -521,9 +521,9 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
           {/* Contact Reasons List */}
           <div className="space-y-4">
             {contactReasons.map((reason) => (
-              <Card key={reason.id} className="bg-muted/30 border-border/30">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between mb-3">
+              <Card key={reason.id} className={`bg-muted/30 shadow-none border-[0.5px] ${reason.expanded ? 'h-auto' : 'h-12 flex items-center'}`}>
+                <CardContent className={`p-4 ${reason.expanded ? '' : 'w-full'}`}>
+                  <div className={`flex items-center justify-between ${reason.expanded ? 'mb-3' : ''}`}>
                     <div className="flex items-center gap-2">
                       <Button
                         variant="ghost"
