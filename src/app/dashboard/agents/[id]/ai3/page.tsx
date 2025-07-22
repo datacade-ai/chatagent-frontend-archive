@@ -1,23 +1,25 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
-import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Bot, Loader2 } from 'lucide-react';
+import { Bot, Loader2, MessageSquare, Tag} from 'lucide-react';
 import { PersonalitySection } from '@/components/agent-config/PersonalitySection';
+import { ContactReasons } from '@/components/agent-config/ContactReason';
 import { ScenarioHandlingSection } from '@/components/agent-config/ScenarioControlSection';
 import { PromptPreview } from '@/components/agent-config/PromptPreview';
 import { toast } from '@/hooks/use-toast';
 import { createClient } from '../../../../../../supabase/client';
 import { useParams } from 'next/navigation';
 import {  Scenario, PersonalityData } from '@/types/agent-config';
-import { Tag } from '@/app/api/tags/protected/route';
+import { Tag as TagType } from '@/app/api/tags/protected/route';
+
 
 const Index = () => {
   const params = useParams();
   const agentId = params.id as string;
-  const [tags, setTags] = useState<Tag[]>([]);
+  const [tags, setTags] = useState<TagType[]>([]);
   const [isModified, setIsModified] = useState(false);
 
   const [activeTab, setActiveTab] = useState('personality');
@@ -347,6 +349,7 @@ const Index = () => {
   const tabData = [
     { id: 'personality', label: 'Personality & Identity', icon: Bot, color: 'text-blue-600' },
     // { id: 'response', label: 'Response Control', icon: MessageSquare, color: 'text-purple-600' },
+    { id: 'tags', label: 'Tags', icon: Tag, color: 'text-green-600' },
     // { id: 'scenarios', label: 'Smart Scenarios', icon: GitBranch, color: 'text-green-600' },
   ];
 
@@ -463,8 +466,22 @@ const Index = () => {
         <Card className="shadow-sm border-sm">
           <CardContent className="p-0">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              {/* <div className="border-b bg-gray-50/50">
-                <TabsList className="grid w-full grid-cols-1 gap-4 h-auto p-1 bg-transparent">
+            <div className="border-b bg-gray-50/50 ">
+                <TabsList className="flex justify-center gap-4 h-auto p-1 bg-transparent">
+                  {tabData.map((tab) => (
+                    <TabsTrigger
+                      key={tab.id}
+                      value={tab.id}
+                      className="flex flex-col items-center space-y-2 py-4 px-4 bg-transparent data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:border rounded-lg transition-all"
+                    >
+                      <tab.icon className={`h-6 w-6 ${tab.color}`} />
+                      <span className="text-sm font-medium text-center">{tab.label}</span>
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </div>
+              {/* <div className="border-b bg-gray-50/50 ">
+                <TabsList className="grid w-full grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 h-auto p-1 bg-transparent">
                   {tabData.map((tab) => (
                     <TabsTrigger
                       key={tab.id}
@@ -493,13 +510,19 @@ const Index = () => {
                   />
                 </TabsContent> */}
 
-                <TabsContent value="scenarios" className="mt-0">
+                <TabsContent value="tags" className="mt-0">
+                  <ContactReasons 
+          
+                  />
+                </TabsContent>
+
+{/* <TabsContent value="scenario" className="mt-0">
                   <ScenarioHandlingSection 
                     onModify={() => setIsModified(true)}
                     onScenariosChange={setScenarios}
                     currentScenarios={scenarios}
                   />
-                </TabsContent>
+                </TabsContent> */}
               </div>
             </Tabs>
           </CardContent>
