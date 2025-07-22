@@ -512,7 +512,7 @@ const Index = () => {
 
                 <TabsContent value="tags" className="mt-0">
                   <ContactReasons 
-          
+                    agentId={agentId}
                   />
                 </TabsContent>
 

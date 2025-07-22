@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,9 +20,14 @@ interface ContactReason {
   expanded?: boolean;
 }
 
-export const ContactReasons = () => {
+interface ContactReasonsProps {
+  agentId: string;
+}
+
+export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
   const { toast } = useToast();
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [editingReason, setEditingReason] = useState<ContactReason | null>(null);
   const [editingSubReason, setEditingSubReason] = useState<{ reason: ContactReason; subReason: SubReason } | null>(null);
   const [newReasonName, setNewReasonName] = useState("");
@@ -32,37 +37,85 @@ export const ContactReasons = () => {
   const [editSubReasonName, setEditSubReasonName] = useState("");
   const [aiPrompt, setAiPrompt] = useState("");
 
-  const [contactReasons, setContactReasons] = useState<ContactReason[]>([
-    {
-      id: "1",
-      name: "Technical Support",
-      expanded: true,
-      subReasons: [
-        { id: "1-1", name: "Login Issues" },
-        { id: "1-2", name: "Feature Not Working" },
-        { id: "1-3", name: "Performance Problems" }
-      ]
-    },
-    {
-      id: "2",
-      name: "Billing & Payments",
-      expanded: false,
-      subReasons: [
-        { id: "2-1", name: "Payment Failed" },
-        { id: "2-2", name: "Subscription Changes" },
-        { id: "2-3", name: "Refund Request" }
-      ]
-    },
-    {
-      id: "3",
-      name: "General Inquiry",
-      expanded: false,
-      subReasons: [
-        { id: "3-1", name: "Product Information" },
-        { id: "3-2", name: "Feature Request" }
-      ]
+  const [contactReasons, setContactReasons] = useState<ContactReason[]>([]);
+
+  // Fetch tags from API
+  const fetchTags = async () => {
+    try {
+      setIsLoading(true);
+      const response = await fetch(`/api/tags/protected?agentId=${agentId}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      const tagsData = await response.json();
+      console.log('Fetched tags:', tagsData);
+      
+      // Transform API data to component format
+      const transformedData = tagsData.map((tag: any) => ({
+        id: tag.id.toString(),
+        name: tag.tag_name,
+        expanded: true,
+        subReasons: tag.subtags ? tag.subtags.map((subTag: string, index: number) => ({
+          id: `${tag.id}-${index}`,
+          name: subTag
+        })) : []
+      }));
+      
+      setContactReasons(transformedData);
+    } catch (error) {
+      console.error('Error fetching tags:', error);
+      toast({
+        title: "Error",
+        description: "Failed to fetch tags.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsLoading(false);
     }
-  ]);
+  };
+
+  // Fetch tags on component mount
+  useEffect(() => {
+    if (agentId) {
+      fetchTags();
+    }
+  }, [agentId]);
+
+  // Save/Update tag using API
+  const saveTag = async (reason: ContactReason) => {
+    try {
+      const response = await fetch('/api/tags/protected/update-create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          tagName: reason.name,
+          subTags: reason.subReasons.map(sub => sub.name),
+          agentId,
+          id: reason.id !== 'new' ? parseInt(reason.id) : undefined
+        })
+      });
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      const result = await response.json();
+      console.log('Save API response:', result);
+      return result;
+    } catch (error) {
+      console.error('Error saving tag:', error);
+      throw error;
+    }
+  };
 
   const generateAIReason = async () => {
     if (!aiPrompt.trim()) return;
@@ -103,17 +156,40 @@ export const ContactReasons = () => {
     );
   };
 
-  const addNewReason = () => {
+  const addNewReason = async () => {
     if (!newReasonName.trim()) return;
     
     const newReason: ContactReason = {
-      id: Date.now().toString(),
+      id: 'new',
       name: newReasonName,
       expanded: true,
       subReasons: []
     };
     
     setContactReasons(prev => [...prev, newReason]);
+    
+    // Save to API
+    try {
+      const result = await saveTag(newReason);
+      // Update with the actual ID from the API
+      if (result && result.id) {
+        setContactReasons(prev => 
+          prev.map(reason => 
+            reason.id === 'new' && reason.name === newReasonName
+              ? { ...reason, id: result.id.toString() }
+              : reason
+          )
+        );
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to save new reason.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
     setNewReasonName("");
     toast({
       title: "Reason Added",
@@ -121,7 +197,7 @@ export const ContactReasons = () => {
     });
   };
 
-  const addSubReason = (reasonId: string) => {
+  const addSubReason = async (reasonId: string) => {
     const inputValue = subReasonInputs[reasonId] || "";
     if (!inputValue.trim()) return;
     
@@ -130,13 +206,42 @@ export const ContactReasons = () => {
       name: inputValue
     };
     
+    let updatedReason: ContactReason | undefined;
+    
     setContactReasons(prev => 
-      prev.map(reason => 
-        reason.id === reasonId 
-          ? { ...reason, subReasons: [...reason.subReasons, newSubReason] }
-          : reason
-      )
+      prev.map(reason => {
+        if (reason.id === reasonId) {
+          updatedReason = { ...reason, subReasons: [...reason.subReasons, newSubReason] };
+          return updatedReason;
+        }
+        return reason;
+      })
     );
+    
+    // Save to API
+    if (updatedReason) {
+      try {
+        const result = await saveTag(updatedReason);
+        // Update with the actual ID from the API if it's a new tag
+        if (result && result.id && updatedReason.id === 'new') {
+          setContactReasons(prev => 
+            prev.map(reason => 
+              reason.id === reasonId 
+                ? { ...reason, id: result.id.toString() }
+                : reason
+            )
+          );
+        }
+      } catch (error) {
+        toast({
+          title: "Error",
+          description: "Failed to save sub-reason.",
+          variant: "destructive"
+        });
+        return;
+      }
+    }
+    
     setSubReasonInputs(prev => ({ ...prev, [reasonId]: "" }));
     toast({
       title: "Sub-reason Added",
@@ -144,7 +249,8 @@ export const ContactReasons = () => {
     });
   };
 
-  const deleteReason = (reasonId: string) => {
+  const deleteReason = async (reasonId: string) => {
+    // Note: This might need a specific delete API endpoint
     setContactReasons(prev => prev.filter(reason => reason.id !== reasonId));
     toast({
       title: "Reason Deleted",
@@ -152,30 +258,68 @@ export const ContactReasons = () => {
     });
   };
 
-  const deleteSubReason = (reasonId: string, subReasonId: string) => {
+  const deleteSubReason = async (reasonId: string, subReasonId: string) => {
+    let updatedReason: ContactReason | undefined;
+    
     setContactReasons(prev => 
-      prev.map(reason => 
-        reason.id === reasonId 
-          ? { ...reason, subReasons: reason.subReasons.filter(sub => sub.id !== subReasonId) }
-          : reason
-      )
+      prev.map(reason => {
+        if (reason.id === reasonId) {
+          updatedReason = { ...reason, subReasons: reason.subReasons.filter(sub => sub.id !== subReasonId) };
+          return updatedReason;
+        }
+        return reason;
+      })
     );
+    
+    // Save to API
+    if (updatedReason) {
+      try {
+        await saveTag(updatedReason);
+      } catch (error) {
+        toast({
+          title: "Error",
+          description: "Failed to delete sub-reason.",
+          variant: "destructive"
+        });
+        return;
+      }
+    }
+    
     toast({
       title: "Sub-reason Deleted",
       description: "Sub-reason has been deleted."
     });
   };
 
-  const updateReason = () => {
+  const updateReason = async () => {
     if (!editingReason || !editReasonName.trim()) return;
     
+    let updatedReason: ContactReason | undefined;
+    
     setContactReasons(prev => 
-      prev.map(reason => 
-        reason.id === editingReason.id 
-          ? { ...reason, name: editReasonName }
-          : reason
-      )
+      prev.map(reason => {
+        if (reason.id === editingReason.id) {
+          updatedReason = { ...reason, name: editReasonName };
+          return updatedReason;
+        }
+        return reason;
+      })
     );
+    
+    // Save to API
+    if (updatedReason) {
+      try {
+        await saveTag(updatedReason);
+      } catch (error) {
+        toast({
+          title: "Error",
+          description: "Failed to update reason.",
+          variant: "destructive"
+        });
+        return;
+      }
+    }
+    
     setEditingReason(null);
     setEditReasonName("");
     toast({
@@ -184,23 +328,42 @@ export const ContactReasons = () => {
     });
   };
 
-  const updateSubReason = () => {
+  const updateSubReason = async () => {
     if (!editingSubReason || !editSubReasonName.trim()) return;
     
+    let updatedReason: ContactReason | undefined;
+    
     setContactReasons(prev => 
-      prev.map(reason => 
-        reason.id === editingSubReason.reason.id 
-          ? { 
-              ...reason, 
-              subReasons: reason.subReasons.map(sub => 
-                sub.id === editingSubReason.subReason.id 
-                  ? { ...sub, name: editSubReasonName }
-                  : sub
-              )
-            }
-          : reason
-      )
+      prev.map(reason => {
+        if (reason.id === editingSubReason.reason.id) {
+          updatedReason = { 
+            ...reason, 
+            subReasons: reason.subReasons.map(sub => 
+              sub.id === editingSubReason.subReason.id 
+                ? { ...sub, name: editSubReasonName }
+                : sub
+            )
+          };
+          return updatedReason;
+        }
+        return reason;
+      })
     );
+    
+    // Save to API
+    if (updatedReason) {
+      try {
+        await saveTag(updatedReason);
+      } catch (error) {
+        toast({
+          title: "Error",
+          description: "Failed to update sub-reason.",
+          variant: "destructive"
+        });
+        return;
+      }
+    }
+    
     setEditingSubReason(null);
     setEditSubReasonName("");
     toast({
@@ -224,6 +387,13 @@ export const ContactReasons = () => {
           </div>
         </CardHeader>
         <CardContent className="space-y-6">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent mr-2" />
+              <span>Loading tags...</span>
+            </div>
+          ) : (
+            <>
           {/* Generate with AI */}
           <Card className="bg-gradient-to-r from-primary/5 to-primary/10 border-primary/20">
             <CardContent className="p-4">
@@ -452,6 +622,8 @@ export const ContactReasons = () => {
               </Card>
             ))}
           </div>
+            </>
+          )}
         </CardContent>
       </Card>
     </div>
