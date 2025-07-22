@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Sparkles, Edit, Trash2, ChevronDown, ChevronRight, Check, X } from "lucide-react";
+import { Plus, Sparkles, Edit, Trash2, ChevronDown, ChevronRight, Check, X, Bot } from "lucide-react";
 import { toast } from "sonner";
 
 interface SubReason {
@@ -613,10 +613,12 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
           ) : (
             <>
           {/* Generate with AI */}
-          <Card className="bg-gradient-to-r from-primary/5 to-primary/10 border-primary/20">
+          <Card className=" border-primary/20 shadow-none">
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-3">
-                <Sparkles className="h-4 w-4 text-primary" />
+                <span className="bg-primary/10 rounded-full p-1">
+                <Bot className="h-4 w-4 text-primary" />
+                </span>
                 <span className="font-medium text-foreground">Generate with AI</span>
               </div>
               <div className="flex gap-2">
@@ -707,7 +709,7 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {aiSuggestions.map((suggestion, index) => (
-                      <div key={index} className="flex items-center gap-1 group">
+                      <div key={index} className="flex items-center gap-1">
                         {editingAiSuggestion === index ? (
                           <div className="flex items-center gap-2">
                             <Input
@@ -738,34 +740,32 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
                             </Button>
                           </div>
                         ) : (
-                          <>
-                            <Badge 
-                              variant="secondary" 
-                              className="text-xs bg-primary/10 hover:bg-primary/20 border border-primary/20"
-                            >
-                              {suggestion}
-                            </Badge>
-                            <div className="ml-1 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                          <Badge 
+                            variant="secondary" 
+                            className="text-xs bg-primary/10 hover:bg-primary/20 border border-primary/20 px-2 py-1 flex items-center gap-2"
+                          >
+                            <span>{suggestion}</span>
+                            <div className="flex gap-1 ml-1">
                               <Button
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => startEditingAiSuggestion(index, suggestion)}
-                                className="h-6 w-6 p-0 hover:bg-primary/10"
+                                className="h-4 w-4 p-0 hover:bg-primary/30 rounded-full"
                                 disabled={isSaving}
                               >
-                                <Edit className="h-3 w-3" />
+                                <Edit className="h-2.5 w-2.5" />
                               </Button>
                               <Button
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => deleteAiSuggestion(index)}
-                                className="h-6 w-6 p-0 hover:bg-destructive/10 hover:text-destructive"
+                                className="h-4 w-4 p-0 text-destructive hover:bg-destructive/30 rounded-full"
                                 disabled={isSaving}
                               >
-                                <Trash2 className="h-3 w-3" />
+                                <Trash2 className="h-2.5 w-2.5" />
                               </Button>
                             </div>
-                          </>
+                          </Badge>
                         )}
                       </div>
                     ))}
@@ -851,47 +851,43 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
                            </Button>
                         </div>
                       ) : (
-                        <>
-                          <Badge variant="outline" className="font-medium">
-                            {reason.name}
+                        <div className="flex items-center gap-3 group">
+                          <Badge variant="outline" className="font-medium px-3 py-1 flex items-center gap-2">
+                            <span>{reason.name}</span>
+                            <div className="flex gap-1">
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className="h-4 w-4 p-0 hover:bg-primary/30 rounded-full"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  startEditingReason(reason);
+                                }}
+                              >
+                                <Edit className="h-2.5 w-2.5" />
+                              </Button>
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className="h-4 w-4 p-0 text-destructive hover:bg-destructive/30 rounded-full"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  deleteReason(reason.id);
+                                }}
+                                disabled={isDeleting === reason.id}
+                              >
+                                {isDeleting === reason.id ? (
+                                  <div className="h-2.5 w-2.5 animate-spin rounded-full border border-destructive border-t-transparent" />
+                                ) : (
+                                  <Trash2 className="h-2.5 w-2.5" />
+                                )}
+                              </Button>
+                            </div>
                           </Badge>
                           <span className="text-xs text-muted-foreground">
                             ({reason.subReasons.length} sub-reasons)
                           </span>
-                        </>
-                      )}
-                    </div>
-                    <div className="flex gap-1">
-                      {editingReason !== reason.id && (
-                        <>
-                                                     <Button 
-                             variant="ghost" 
-                             size="sm" 
-                             className="h-8 w-8 p-0"
-                             onClick={(e) => {
-                               e.stopPropagation();
-                               startEditingReason(reason);
-                             }}
-                           >
-                             <Edit className="h-3 w-3" />
-                           </Button>
-                           <Button 
-                             variant="ghost" 
-                             size="sm" 
-                             className="h-8 w-8 p-0 text-destructive hover:text-destructive"
-                             onClick={(e) => {
-                               e.stopPropagation();
-                               deleteReason(reason.id);
-                             }}
-                             disabled={isDeleting === reason.id}
-                           >
-                             {isDeleting === reason.id ? (
-                               <div className="h-3 w-3 animate-spin rounded-full border-2 border-destructive border-t-transparent" />
-                             ) : (
-                               <Trash2 className="h-3 w-3" />
-                             )}
-                           </Button>
-                        </>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -964,37 +960,41 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
                                 </Button>
                               </div>
                             ) : (
-                              <>
-                                <Badge 
+                                                              <Badge 
                                   variant="secondary" 
-                                  className="text-xs bg-background/50 hover:bg-background/70 border border-border/50 transition-all duration-200 group-hover:pr-2"
+                                  className="text-xs bg-background/50 hover:bg-background/70 border border-border/50 transition-all duration-200 px-2 py-1 flex items-center gap-2 group cursor-default"
                                 >
-                                  {subReason.name}
-                                </Badge>
-                                <div className="ml-1 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                                  <span>{subReason.name}</span>
+                                  <div className="flex gap-1 ml-1">
                                   <Button 
                                     variant="ghost" 
                                     size="sm" 
-                                    className="h-5 w-5 p-0 hover:bg-primary/20 rounded-full"
-                                    onClick={() => startEditingSubReason(subReason)}
+                                    className="h-4 w-4 p-0 hover:bg-primary/30 rounded-full"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      startEditingSubReason(subReason);
+                                    }}
                                   >
-                                    <Edit className="h-3 w-3" />
+                                    <Edit className="h-2.5 w-2.5" />
                                   </Button>
                                   <Button 
                                     variant="ghost" 
                                     size="sm" 
-                                    className="h-5 w-5 p-0 text-destructive hover:bg-destructive/20 rounded-full"
-                                    onClick={() => deleteSubReason(reason.id, subReason.id)}
+                                    className="h-4 w-4 p-0 text-destructive hover:bg-destructive/30 rounded-full"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      deleteSubReason(reason.id, subReason.id);
+                                    }}
                                     disabled={isSaving}
                                   >
                                     {isSaving ? (
-                                      <div className="h-3 w-3 animate-spin rounded-full border border-destructive border-t-transparent" />
+                                      <div className="h-2.5 w-2.5 animate-spin rounded-full border border-destructive border-t-transparent" />
                                     ) : (
-                                      <Trash2 className="h-3 w-3" />
+                                      <Trash2 className="h-2.5 w-2.5" />
                                     )}
                                   </Button>
                                 </div>
-                              </>
+                              </Badge>
                             )}
                           </div>
                         ))}
