@@ -82,9 +82,6 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
   useEffect(() => {
     if (agentId) {
       fetchTags();
-      // Test toast
-      console.log('🔔 Testing toast on component mount');
-      toast.success("Contact reasons component is ready.");
     }
   }, [agentId]);
 
@@ -172,7 +169,6 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
     
     // Save to API
     setIsSaving(true);
-    toast.loading("Adding new contact reason...");
     
     try {
       const result = await saveTag(newReason);
@@ -286,7 +282,6 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
     
     // Call DELETE API
     setIsDeleting(reasonId);
-    toast.loading("Removing contact reason and all its subtags...");
     
     try {
       console.log('🚀 DELETE TAG - Calling DELETE API with id:', reasonToDelete.id);
@@ -378,7 +373,6 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
     // Save to API
     if (updatedReason) {
       setIsSaving(true);
-      toast.loading("Updating contact reason name...");
       
       try {
         await saveTag(updatedReason);
@@ -428,7 +422,6 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
     // Save to API
     console.log('🚀 UPDATE SUBTAG - Calling saveTag API with:', updatedReason);
     setIsSaving(true);
-    toast.loading("Updating subtag name...");
     
     try {
       const result = await saveTag(updatedReason);
