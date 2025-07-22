@@ -461,12 +461,15 @@ const Index = () => {
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <div className="border-b bg-gray-50/50 ">
                 <TabsList className="flex justify-center gap-4 h-auto p-1 bg-transparent">
+                  
                   {tabData.map((tab) => (
+                    
                     <TabsTrigger
                       key={tab.id}
                       value={tab.id}
-                      className="flex flex-col items-center space-y-2 py-4 px-4 bg-transparent data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:border rounded-lg transition-all"
+                      className="flex flex-col items-center space-y-2 py-4 px-4 bg-transparent data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:border rounded-lg transition-all min-h-6 min-w-32"
                     >
+                      
                       <tab.icon className={`h-6 w-6 ${tab.color}`} />
                       <span className="text-sm font-medium text-center">{tab.label}</span>
                     </TabsTrigger>
