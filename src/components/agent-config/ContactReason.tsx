@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Sparkles, Edit, Trash2, ChevronDown, ChevronRight, Check, X } from "lucide-react";
+import { Plus, Sparkles, Edit, Trash2, ChevronDown, ChevronRight, Check, X, Bot } from "lucide-react";
 import { toast } from "sonner";
 
 interface SubReason {
@@ -20,9 +20,12 @@ interface ContactReason {
 
 interface ContactReasonsProps {
   agentId: string;
+  description: string;
 }
 
-export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
+export const ContactReasons = ({ agentId, description }: ContactReasonsProps) => {
+
+  console.log('description', description);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -34,6 +37,10 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
   const [editReasonName, setEditReasonName] = useState("");
   const [editSubReasonName, setEditSubReasonName] = useState("");
   const [aiPrompt, setAiPrompt] = useState("");
+  const [aiSuggestions, setAiSuggestions] = useState<string[]>([]);
+  const [showAiSuggestions, setShowAiSuggestions] = useState(false);
+  const [editingAiSuggestion, setEditingAiSuggestion] = useState<number | null>(null);
+  const [editAiSuggestionName, setEditAiSuggestionName] = useState("");
 
   const [contactReasons, setContactReasons] = useState<ContactReason[]>([]);
 
@@ -120,28 +127,133 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
     if (!aiPrompt.trim()) return;
     
     setIsGenerating(true);
-    // Simulate AI generation based on user prompt
-    setTimeout(() => {
-      // Simple simulation - in real app would use AI to generate based on prompt
-      const reasonName = aiPrompt.charAt(0).toUpperCase() + aiPrompt.slice(1);
-      const subReasons = [
-        { id: `${Date.now()}-1`, name: `${reasonName} - Basic Issue` },
-        { id: `${Date.now()}-2`, name: `${reasonName} - Advanced Issue` },
-        { id: `${Date.now()}-3`, name: `${reasonName} - Technical Problem` }
-      ];
+    console.log('🤖 AI GENERATE - Starting with:', { tag: aiPrompt, description });
+    
+    try {
+      const response = await fetch('/api/tags/protected/new', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          tag: aiPrompt.trim(),
+          description: description
+        })
+      });
       
-      const newReason: ContactReason = {
-        id: Date.now().toString(),
-        name: reasonName,
-        expanded: true,
-        subReasons
-      };
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
       
-      setContactReasons(prev => [...prev, newReason]);
-      setAiPrompt("");
+      const result = await response.json();
+      console.log('🤖 AI GENERATE - API Success:', result);
+      
+      // Extract subtags from the API response
+      const suggestions = result.tags || result.enrichedTag || result.subtags || result.suggestions || [];
+      console.log('🤖 AI GENERATE - Extracted suggestions:', suggestions);
+      
+      setAiSuggestions(suggestions);
+      setShowAiSuggestions(true);
+      
+      toast.success(`Generated ${suggestions.length} subtag suggestions!`);
+    } catch (error) {
+      console.error('🤖 AI GENERATE - API Error:', error);
+      toast.error("Failed to generate AI suggestions. Please try again.");
+    } finally {
       setIsGenerating(false);
-      toast.success(`Created "${reasonName}" with ${subReasons.length} sub-reasons.`);
-    }, 2000);
+    }
+  };
+
+  const acceptAiSuggestions = async () => {
+    if (!aiPrompt.trim() || aiSuggestions.length === 0) return;
+    
+    const reasonName = aiPrompt.trim();
+    const subReasons = aiSuggestions.map((suggestion, index) => ({
+      id: `${Date.now()}-${index}`,
+      name: suggestion
+    }));
+    
+    const newReason: ContactReason = {
+      id: 'new',
+      name: reasonName,
+      expanded: true,
+      subReasons
+    };
+    
+    setContactReasons(prev => [...prev, newReason]);
+    
+    // Save to API
+    setIsSaving(true);
+    
+    try {
+      const result = await saveTag(newReason);
+      // Update with the actual ID from the API
+      if (result && result.id) {
+        setContactReasons(prev => 
+          prev.map(reason => 
+            reason.id === 'new' && reason.name === reasonName
+              ? { ...reason, id: result.id.toString() }
+              : reason
+          )
+        );
+      }
+      
+      toast.success(`Created "${reasonName}" with ${subReasons.length} AI-generated subtags!`);
+    } catch (error) {
+      toast.error("Failed to save the new tag. Please try again.");
+      return;
+    } finally {
+      setIsSaving(false);
+    }
+    
+    // Reset AI state
+    resetAiState();
+  };
+
+  const regenerateAiSuggestions = () => {
+    setAiSuggestions([]);
+    setShowAiSuggestions(false);
+    generateAIReason();
+  };
+
+  const cancelAiSuggestions = () => {
+    resetAiState();
+  };
+
+  const resetAiState = () => {
+    setAiPrompt("");
+    setAiSuggestions([]);
+    setShowAiSuggestions(false);
+    setIsGenerating(false);
+    setEditingAiSuggestion(null);
+    setEditAiSuggestionName("");
+  };
+
+  const startEditingAiSuggestion = (index: number, currentName: string) => {
+    setEditingAiSuggestion(index);
+    setEditAiSuggestionName(currentName);
+  };
+
+  const cancelEditingAiSuggestion = () => {
+    setEditingAiSuggestion(null);
+    setEditAiSuggestionName("");
+  };
+
+  const updateAiSuggestion = (index: number, newName: string) => {
+    if (!newName.trim()) return;
+    
+    setAiSuggestions(prev => 
+      prev.map((suggestion, i) => i === index ? newName.trim() : suggestion)
+    );
+    
+    setEditingAiSuggestion(null);
+    setEditAiSuggestionName("");
+    toast.success("Suggestion updated!");
+  };
+
+  const deleteAiSuggestion = (index: number) => {
+    setAiSuggestions(prev => prev.filter((_, i) => i !== index));
+    toast.success("Suggestion removed!");
   };
 
   const toggleExpanded = (reasonId: string) => {
@@ -501,39 +613,165 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
           ) : (
             <>
           {/* Generate with AI */}
-          <Card className="bg-gradient-to-r from-primary/5 to-primary/10 border-primary/20">
+          <Card className=" border-primary/20 shadow-none">
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-3">
-                <Sparkles className="h-4 w-4 text-primary" />
+                <span className="bg-primary/10 rounded-full p-1">
+                <Bot className="h-4 w-4 text-primary" />
+                </span>
                 <span className="font-medium text-foreground">Generate with AI</span>
               </div>
               <div className="flex gap-2">
                 <Input
-                  placeholder="Describe your contact reason (e.g., 'Customer wants to cancel subscription')..."
+                  placeholder="Enter tag name (e.g., 'Technical Support', 'Billing Issues')..."
                   value={aiPrompt}
                   onChange={(e) => setAiPrompt(e.target.value)}
                   className="bg-background/70 border-border/50 flex-1"
-                  onKeyPress={(e) => e.key === 'Enter' && generateAIReason()}
+                  onKeyPress={(e) => e.key === 'Enter' && !showAiSuggestions && generateAIReason()}
+                  disabled={showAiSuggestions}
                 />
-                <Button 
-                  onClick={generateAIReason} 
-                  disabled={isGenerating || !aiPrompt.trim()}
-                  variant="default"
-                  className="shrink-0"
-                >
-                  {isGenerating ? (
-                    <>
-                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent mr-2" />
-                      Generating...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-4 w-4 mr-2" />
-                      Generate
-                    </>
-                  )}
-                </Button>
+                {!showAiSuggestions ? (
+                  <Button 
+                    onClick={generateAIReason} 
+                    disabled={isGenerating || !aiPrompt.trim()}
+                    variant="default"
+                    className="shrink-0"
+                  >
+                    {isGenerating ? (
+                      <>
+                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent mr-2" />
+                        Generating...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-4 w-4 mr-2" />
+                        Generate
+                      </>
+                    )}
+                  </Button>
+                ) : (
+                  <div className="flex gap-2 shrink-0">
+                    <Button 
+                      onClick={acceptAiSuggestions}
+                      disabled={isSaving}
+                      variant="default"
+                      size="sm"
+                    >
+                      {isSaving ? (
+                        <>
+                          <div className="h-3 w-3 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent mr-2" />
+                          Saving...
+                        </>
+                      ) : (
+                        <>
+                          <Check className="h-3 w-3 mr-2" />
+                          Accept
+                        </>
+                      )}
+                    </Button>
+                    <Button 
+                      onClick={regenerateAiSuggestions}
+                      disabled={isGenerating || isSaving}
+                      variant="outline"
+                      size="sm"
+                    >
+                      {isGenerating ? (
+                        <>
+                          <div className="h-3 w-3 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent mr-2" />
+                          Regenerating...
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="h-3 w-3 mr-2" />
+                          Regenerate
+                        </>
+                      )}
+                    </Button>
+                    <Button 
+                      onClick={cancelAiSuggestions}
+                      disabled={isGenerating || isSaving}
+                      variant="ghost"
+                      size="sm"
+                    >
+                      <X className="h-3 w-3 mr-2" />
+                      Cancel
+                    </Button>
+                  </div>
+                )}
               </div>
+              
+              {/* AI Suggestions */}
+              {showAiSuggestions && aiSuggestions.length > 0 && (
+                <div className="mt-4 p-3 bg-background/50 rounded-lg border border-border/30">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Sparkles className="h-3 w-3 text-primary" />
+                    <span className="text-sm font-medium">AI Generated Subtags:</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {aiSuggestions.map((suggestion, index) => (
+                      <div key={index} className="flex items-center gap-1">
+                        {editingAiSuggestion === index ? (
+                          <div className="flex items-center gap-2">
+                            <Input
+                              value={editAiSuggestionName}
+                              onChange={(e) => setEditAiSuggestionName(e.target.value)}
+                              className="h-7 text-xs px-2 py-1 min-w-[100px]"
+                              onKeyPress={(e) => {
+                                if (e.key === 'Enter') updateAiSuggestion(index, editAiSuggestionName);
+                                if (e.key === 'Escape') cancelEditingAiSuggestion();
+                              }}
+                              autoFocus
+                            />
+                            <Button
+                              size="sm"
+                              onClick={() => updateAiSuggestion(index, editAiSuggestionName)}
+                              className="h-7 w-7 p-0"
+                              disabled={isSaving}
+                            >
+                              <Check className="h-3 w-3" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={cancelEditingAiSuggestion}
+                              className="h-7 w-7 p-0"
+                            >
+                              <X className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <Badge 
+                            variant="secondary" 
+                            className="text-xs bg-primary/10 hover:bg-primary/20 border border-primary/20 px-2 py-1 flex items-center gap-2"
+                          >
+                            <span>{suggestion}</span>
+                            <div className="flex gap-1 ml-1">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => startEditingAiSuggestion(index, suggestion)}
+                                className="h-4 w-4 p-0 hover:bg-primary/30 rounded-full"
+                                disabled={isSaving}
+                              >
+                                <Edit className="h-2.5 w-2.5" />
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => deleteAiSuggestion(index)}
+                                className="h-4 w-4 p-0 text-destructive hover:bg-destructive/30 rounded-full"
+                                disabled={isSaving}
+                              >
+                                <Trash2 className="h-2.5 w-2.5" />
+                              </Button>
+                            </div>
+                          </Badge>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -561,22 +799,23 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
             {contactReasons.map((reason) => (
               <Card key={reason.id} className={`bg-muted/30 shadow-none border-[0.5px] ${reason.expanded ? 'h-auto' : 'h-12 flex items-center'}`}>
                 <CardContent className={`p-4 ${reason.expanded ? '' : 'w-full'}`}>
-                  <div className={`flex items-center justify-between ${reason.expanded ? 'mb-3' : ''}`}>
+                  <div 
+                    className={`flex items-center justify-between ${reason.expanded ? 'mb-3' : ''} cursor-pointer`}
+                    onClick={() => toggleExpanded(reason.id)}
+                  >
                     <div className="flex items-center gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => toggleExpanded(reason.id)}
-                        className="p-1 h-6 w-6"
-                      >
+                      <div className="p-1 h-6 w-6 flex items-center justify-center">
                         {reason.expanded ? 
-                          <ChevronDown className="h-4 w-4" /> : 
-                          <ChevronRight className="h-4 w-4" />
+                          <ChevronDown className="h-4 w-4 text-muted-foreground" /> : 
+                          <ChevronRight className="h-4 w-4 text-muted-foreground" />
                         }
-                      </Button>
+                      </div>
                       
                       {editingReason === reason.id ? (
-                        <div className="flex items-center gap-2">
+                        <div 
+                          className="flex items-center gap-2" 
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <Input
                             value={editReasonName}
                             onChange={(e) => setEditReasonName(e.target.value)}
@@ -587,60 +826,68 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
                             }}
                             autoFocus
                           />
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="h-6 w-6 p-0 text-green-600 hover:bg-green-100"
-                            onClick={() => updateReason(reason.id, editReasonName)}
-                            disabled={isSaving}
-                          >
-                            <Check className="h-3 w-3" />
-                          </Button>
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="h-6 w-6 p-0 text-gray-500 hover:bg-gray-100"
-                            onClick={cancelEditingReason}
-                          >
-                            <X className="h-3 w-3" />
-                          </Button>
+                                                     <Button 
+                             variant="ghost" 
+                             size="sm" 
+                             className="h-6 w-6 p-0 text-green-600 hover:bg-green-100"
+                             onClick={(e) => {
+                               e.stopPropagation();
+                               updateReason(reason.id, editReasonName);
+                             }}
+                             disabled={isSaving}
+                           >
+                             <Check className="h-3 w-3" />
+                           </Button>
+                           <Button 
+                             variant="ghost" 
+                             size="sm" 
+                             className="h-6 w-6 p-0 text-gray-500 hover:bg-gray-100"
+                             onClick={(e) => {
+                               e.stopPropagation();
+                               cancelEditingReason();
+                             }}
+                           >
+                             <X className="h-3 w-3" />
+                           </Button>
                         </div>
                       ) : (
-                        <>
-                          <Badge variant="outline" className="font-medium">
-                            {reason.name}
+                        <div className="flex items-center gap-3 group">
+                          <Badge variant="outline" className="font-medium px-3 py-1 flex items-center gap-2">
+                            <span>{reason.name}</span>
+                            <div className="flex gap-1">
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className="h-4 w-4 p-0 hover:bg-primary/30 rounded-full"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  startEditingReason(reason);
+                                }}
+                              >
+                                <Edit className="h-2.5 w-2.5" />
+                              </Button>
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className="h-4 w-4 p-0 text-destructive hover:bg-destructive/30 rounded-full"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  deleteReason(reason.id);
+                                }}
+                                disabled={isDeleting === reason.id}
+                              >
+                                {isDeleting === reason.id ? (
+                                  <div className="h-2.5 w-2.5 animate-spin rounded-full border border-destructive border-t-transparent" />
+                                ) : (
+                                  <Trash2 className="h-2.5 w-2.5" />
+                                )}
+                              </Button>
+                            </div>
                           </Badge>
                           <span className="text-xs text-muted-foreground">
                             ({reason.subReasons.length} sub-reasons)
                           </span>
-                        </>
-                      )}
-                    </div>
-                    <div className="flex gap-1">
-                      {editingReason !== reason.id && (
-                        <>
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="h-8 w-8 p-0"
-                            onClick={() => startEditingReason(reason)}
-                          >
-                            <Edit className="h-3 w-3" />
-                          </Button>
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="h-8 w-8 p-0 text-destructive hover:text-destructive"
-                            onClick={() => deleteReason(reason.id)}
-                            disabled={isDeleting === reason.id}
-                          >
-                            {isDeleting === reason.id ? (
-                              <div className="h-3 w-3 animate-spin rounded-full border-2 border-destructive border-t-transparent" />
-                            ) : (
-                              <Trash2 className="h-3 w-3" />
-                            )}
-                          </Button>
-                        </>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -713,37 +960,41 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
                                 </Button>
                               </div>
                             ) : (
-                              <>
-                                <Badge 
+                                                              <Badge 
                                   variant="secondary" 
-                                  className="text-xs bg-background/50 hover:bg-background/70 border border-border/50 transition-all duration-200 group-hover:pr-2"
+                                  className="text-xs bg-background/50 hover:bg-background/70 border border-border/50 transition-all duration-200 px-2 py-1 flex items-center gap-2 group cursor-default"
                                 >
-                                  {subReason.name}
-                                </Badge>
-                                <div className="ml-1 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                                  <span>{subReason.name}</span>
+                                  <div className="flex gap-1 ml-1">
                                   <Button 
                                     variant="ghost" 
                                     size="sm" 
-                                    className="h-5 w-5 p-0 hover:bg-primary/20 rounded-full"
-                                    onClick={() => startEditingSubReason(subReason)}
+                                    className="h-4 w-4 p-0 hover:bg-primary/30 rounded-full"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      startEditingSubReason(subReason);
+                                    }}
                                   >
-                                    <Edit className="h-3 w-3" />
+                                    <Edit className="h-2.5 w-2.5" />
                                   </Button>
                                   <Button 
                                     variant="ghost" 
                                     size="sm" 
-                                    className="h-5 w-5 p-0 text-destructive hover:bg-destructive/20 rounded-full"
-                                    onClick={() => deleteSubReason(reason.id, subReason.id)}
+                                    className="h-4 w-4 p-0 text-destructive hover:bg-destructive/30 rounded-full"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      deleteSubReason(reason.id, subReason.id);
+                                    }}
                                     disabled={isSaving}
                                   >
                                     {isSaving ? (
-                                      <div className="h-3 w-3 animate-spin rounded-full border border-destructive border-t-transparent" />
+                                      <div className="h-2.5 w-2.5 animate-spin rounded-full border border-destructive border-t-transparent" />
                                     ) : (
-                                      <Trash2 className="h-3 w-3" />
+                                      <Trash2 className="h-2.5 w-2.5" />
                                     )}
                                   </Button>
                                 </div>
-                              </>
+                              </Badge>
                             )}
                           </div>
                         ))}
