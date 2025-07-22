@@ -72,7 +72,7 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
       setContactReasons(transformedData);
     } catch (error) {
       console.error('Error fetching tags:', error);
-      toast.error("Failed to fetch tags.");
+      // toast.error("Failed to fetch tags.");
     } finally {
       setIsLoading(false);
     }
@@ -189,7 +189,7 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
       
       toast.success("Contact reason created successfully.");
     } catch (error) {
-      toast.error("Failed to create contact reason. Please try again.");
+      // toast.error("Failed to create contact reason. Please try again.");
       return;
     } finally {
       setIsSaving(false);
@@ -258,7 +258,7 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
     } catch (error) {
       console.error('❌ ADD SUBTAG - API Error:', error);
       console.log('🔔 Showing error toast');
-      toast.error("Failed to save subtag. Please try again.");
+      // toast.error("Failed to save subtag. Please try again.");
       return;
     } finally {
       setIsSaving(false);
@@ -310,7 +310,7 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
       // Restore the tag on error
       setContactReasons(prev => [...prev, reasonToDelete]);
       
-      toast.error("Failed to delete contact reason. Please try again.");
+      // toast.error("Failed to delete contact reason. Please try again.");
     } finally {
       setIsDeleting(null);
     }
@@ -351,7 +351,7 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
       toast.success("Subtag deleted successfully.");
     } catch (error) {
       console.error('❌ DELETE SUBTAG - API Error:', error);
-      toast.error("Failed to delete subtag. Please try again.");
+      // toast.error("Failed to delete subtag. Please try again.");
       return;
     } finally {
       setIsSaving(false);
@@ -383,7 +383,7 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
         
         toast.success("Contact reason updated successfully.");
       } catch (error) {
-        toast.error("Failed to update contact reason. Please try again.");
+        // toast.error("Failed to update contact reason. Please try again.");
         return;
       } finally {
         setIsSaving(false);
@@ -435,7 +435,7 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
       toast.success("Subtag updated successfully.");
     } catch (error) {
       console.error('❌ UPDATE SUBTAG - API Error:', error);
-      toast.error("Failed to update subtag. Please try again.");
+      // toast.error("Failed to update subtag. Please try again.");
       return;
     } finally {
       setIsSaving(false);
