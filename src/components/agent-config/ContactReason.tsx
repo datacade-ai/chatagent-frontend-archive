@@ -39,6 +39,8 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiSuggestions, setAiSuggestions] = useState<string[]>([]);
   const [showAiSuggestions, setShowAiSuggestions] = useState(false);
+  const [editingAiSuggestion, setEditingAiSuggestion] = useState<number | null>(null);
+  const [editAiSuggestionName, setEditAiSuggestionName] = useState("");
 
   const [contactReasons, setContactReasons] = useState<ContactReason[]>([]);
 
@@ -223,6 +225,35 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
     setAiSuggestions([]);
     setShowAiSuggestions(false);
     setIsGenerating(false);
+    setEditingAiSuggestion(null);
+    setEditAiSuggestionName("");
+  };
+
+  const startEditingAiSuggestion = (index: number, currentName: string) => {
+    setEditingAiSuggestion(index);
+    setEditAiSuggestionName(currentName);
+  };
+
+  const cancelEditingAiSuggestion = () => {
+    setEditingAiSuggestion(null);
+    setEditAiSuggestionName("");
+  };
+
+  const updateAiSuggestion = (index: number, newName: string) => {
+    if (!newName.trim()) return;
+    
+    setAiSuggestions(prev => 
+      prev.map((suggestion, i) => i === index ? newName.trim() : suggestion)
+    );
+    
+    setEditingAiSuggestion(null);
+    setEditAiSuggestionName("");
+    toast.success("Suggestion updated!");
+  };
+
+  const deleteAiSuggestion = (index: number) => {
+    setAiSuggestions(prev => prev.filter((_, i) => i !== index));
+    toast.success("Suggestion removed!");
   };
 
   const toggleExpanded = (reasonId: string) => {
@@ -676,13 +707,67 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {aiSuggestions.map((suggestion, index) => (
-                      <Badge 
-                        key={index}
-                        variant="secondary" 
-                        className="text-xs bg-primary/10 hover:bg-primary/20 border border-primary/20"
-                      >
-                        {suggestion}
-                      </Badge>
+                      <div key={index} className="flex items-center gap-1 group">
+                        {editingAiSuggestion === index ? (
+                          <div className="flex items-center gap-2">
+                            <Input
+                              value={editAiSuggestionName}
+                              onChange={(e) => setEditAiSuggestionName(e.target.value)}
+                              className="h-7 text-xs px-2 py-1 min-w-[100px]"
+                              onKeyPress={(e) => {
+                                if (e.key === 'Enter') updateAiSuggestion(index, editAiSuggestionName);
+                                if (e.key === 'Escape') cancelEditingAiSuggestion();
+                              }}
+                              autoFocus
+                            />
+                            <Button
+                              size="sm"
+                              onClick={() => updateAiSuggestion(index, editAiSuggestionName)}
+                              className="h-7 w-7 p-0"
+                              disabled={isSaving}
+                            >
+                              <Check className="h-3 w-3" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={cancelEditingAiSuggestion}
+                              className="h-7 w-7 p-0"
+                            >
+                              <X className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <>
+                            <Badge 
+                              variant="secondary" 
+                              className="text-xs bg-primary/10 hover:bg-primary/20 border border-primary/20"
+                            >
+                              {suggestion}
+                            </Badge>
+                            <div className="ml-1 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => startEditingAiSuggestion(index, suggestion)}
+                                className="h-6 w-6 p-0 hover:bg-primary/10"
+                                disabled={isSaving}
+                              >
+                                <Edit className="h-3 w-3" />
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => deleteAiSuggestion(index)}
+                                className="h-6 w-6 p-0 hover:bg-destructive/10 hover:text-destructive"
+                                disabled={isSaving}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          </>
+                        )}
+                      </div>
                     ))}
                   </div>
                 </div>
