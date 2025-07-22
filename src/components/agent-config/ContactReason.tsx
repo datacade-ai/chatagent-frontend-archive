@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Plus, Sparkles, Edit, Trash2, ChevronDown, ChevronRight } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 
 interface SubReason {
   id: string;
@@ -25,9 +25,10 @@ interface ContactReasonsProps {
 }
 
 export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
-  const { toast } = useToast();
   const [isGenerating, setIsGenerating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [editingReason, setEditingReason] = useState<ContactReason | null>(null);
   const [editingSubReason, setEditingSubReason] = useState<{ reason: ContactReason; subReason: SubReason } | null>(null);
   const [newReasonName, setNewReasonName] = useState("");
@@ -71,11 +72,7 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
       setContactReasons(transformedData);
     } catch (error) {
       console.error('Error fetching tags:', error);
-      toast({
-        title: "Error",
-        description: "Failed to fetch tags.",
-        variant: "destructive"
-      });
+      toast.error("Failed to fetch tags.");
     } finally {
       setIsLoading(false);
     }
@@ -85,6 +82,9 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
   useEffect(() => {
     if (agentId) {
       fetchTags();
+      // Test toast
+      console.log('🔔 Testing toast on component mount');
+      toast.success("Contact reasons component is ready.");
     }
   }, [agentId]);
 
@@ -146,10 +146,7 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
       setContactReasons(prev => [...prev, newReason]);
       setAiPrompt("");
       setIsGenerating(false);
-      toast({
-        title: "AI Reason Generated",
-        description: `Created "${reasonName}" with ${subReasons.length} sub-reasons.`
-      });
+      toast.success(`Created "${reasonName}" with ${subReasons.length} sub-reasons.`);
     }, 2000);
   };
 
@@ -174,6 +171,9 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
     setContactReasons(prev => [...prev, newReason]);
     
     // Save to API
+    setIsSaving(true);
+    toast.loading("Adding new contact reason...");
+    
     try {
       const result = await saveTag(newReason);
       // Update with the actual ID from the API
@@ -186,20 +186,16 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
           )
         );
       }
+      
+      toast.success("Contact reason created successfully.");
     } catch (error) {
-      toast({
-        title: "Error",
-        description: "Failed to save new reason.",
-        variant: "destructive"
-      });
+      toast.error("Failed to create contact reason. Please try again.");
       return;
+    } finally {
+      setIsSaving(false);
     }
     
     setNewReasonName("");
-    toast({
-      title: "Reason Added",
-      description: "New contact reason has been added."
-    });
   };
 
   const addSubReason = async (reasonId: string) => {
@@ -239,6 +235,8 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
     
     // Save to API
     console.log('🚀 ADD SUBTAG - Calling saveTag API with:', updatedReason);
+    setIsSaving(true);
+    
     try {
       const result = await saveTag(updatedReason);
       console.log('✅ ADD SUBTAG - API Success:', result);
@@ -254,21 +252,19 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
           )
         );
       }
+      
+      console.log('🔔 Showing success toast: Subtag added');
+      toast.success("Subtag added successfully.");
     } catch (error) {
       console.error('❌ ADD SUBTAG - API Error:', error);
-      toast({
-        title: "Error",
-        description: "Failed to save sub-reason.",
-        variant: "destructive"
-      });
+      console.log('🔔 Showing error toast');
+      toast.error("Failed to save subtag. Please try again.");
       return;
+    } finally {
+      setIsSaving(false);
     }
     
     setSubReasonInputs(prev => ({ ...prev, [reasonId]: "" }));
-    toast({
-      title: "Sub-reason Added",
-      description: "New sub-reason has been added."
-    });
   };
 
   const deleteReason = async (reasonId: string) => {
@@ -287,6 +283,9 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
     setContactReasons(prev => prev.filter(reason => reason.id !== reasonId));
     
     // Call DELETE API
+    setIsDeleting(reasonId);
+    toast.loading("Removing contact reason and all its subtags...");
+    
     try {
       console.log('🚀 DELETE TAG - Calling DELETE API with id:', reasonToDelete.id);
       
@@ -304,21 +303,16 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
       const result = await response.json();
       console.log('✅ DELETE TAG - API Success:', result);
       
-      toast({
-        title: "Tag Deleted",
-        description: "Contact reason has been deleted."
-      });
+      toast.success("Contact reason deleted successfully.");
     } catch (error) {
       console.error('❌ DELETE TAG - API Error:', error);
       
       // Restore the tag on error
       setContactReasons(prev => [...prev, reasonToDelete]);
       
-      toast({
-        title: "Error",
-        description: "Failed to delete contact reason.",
-        variant: "destructive"
-      });
+      toast.error("Failed to delete contact reason. Please try again.");
+    } finally {
+      setIsDeleting(null);
     }
   };
 
@@ -348,23 +342,20 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
     
     // Save to API
     console.log('🚀 DELETE SUBTAG - Calling saveTag API with:', updatedReason);
+    setIsSaving(true);
+    
     try {
       const result = await saveTag(updatedReason);
       console.log('✅ DELETE SUBTAG - API Success:', result);
+      
+      toast.success("Subtag deleted successfully.");
     } catch (error) {
       console.error('❌ DELETE SUBTAG - API Error:', error);
-      toast({
-        title: "Error",
-        description: "Failed to delete sub-reason.",
-        variant: "destructive"
-      });
+      toast.error("Failed to delete subtag. Please try again.");
       return;
+    } finally {
+      setIsSaving(false);
     }
-    
-    toast({
-      title: "Sub-reason Deleted",
-      description: "Sub-reason has been deleted."
-    });
   };
 
   const updateReason = async () => {
@@ -384,24 +375,23 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
     
     // Save to API
     if (updatedReason) {
+      setIsSaving(true);
+      toast.loading("Updating contact reason name...");
+      
       try {
         await saveTag(updatedReason);
+        
+        toast.success("Contact reason updated successfully.");
       } catch (error) {
-        toast({
-          title: "Error",
-          description: "Failed to update reason.",
-          variant: "destructive"
-        });
+        toast.error("Failed to update contact reason. Please try again.");
         return;
+      } finally {
+        setIsSaving(false);
       }
     }
     
     setEditingReason(null);
     setEditReasonName("");
-    toast({
-      title: "Reason Updated",
-      description: "Contact reason has been updated."
-    });
   };
 
   const updateSubReason = async () => {
@@ -435,25 +425,24 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
     
     // Save to API
     console.log('🚀 UPDATE SUBTAG - Calling saveTag API with:', updatedReason);
+    setIsSaving(true);
+    toast.loading("Updating subtag name...");
+    
     try {
       const result = await saveTag(updatedReason);
       console.log('✅ UPDATE SUBTAG - API Success:', result);
+      
+      toast.success("Subtag updated successfully.");
     } catch (error) {
       console.error('❌ UPDATE SUBTAG - API Error:', error);
-      toast({
-        title: "Error",
-        description: "Failed to update sub-reason.",
-        variant: "destructive"
-      });
+      toast.error("Failed to update subtag. Please try again.");
       return;
+    } finally {
+      setIsSaving(false);
     }
     
     setEditingSubReason(null);
     setEditSubReasonName("");
-    toast({
-      title: "Sub-reason Updated",
-      description: "Sub-reason has been updated."
-    });
   };
 
   return (
@@ -523,9 +512,14 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
               onChange={(e) => setNewReasonName(e.target.value)}
               className="bg-background/50 border-border/50"
               onKeyPress={(e) => e.key === 'Enter' && addNewReason()}
+              disabled={isSaving}
             />
-            <Button onClick={addNewReason} variant="outline">
-              <Plus className="h-4 w-4" />
+            <Button onClick={addNewReason} variant="outline" disabled={isSaving}>
+              {isSaving ? (
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
+              ) : (
+                <Plus className="h-4 w-4" />
+              )}
             </Button>
           </div>
 
@@ -598,7 +592,16 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
                               >
                                 Cancel
                               </Button>
-                              <Button size="sm" onClick={updateReason}>Save Changes</Button>
+                              <Button size="sm" onClick={updateReason} disabled={isSaving}>
+                                {isSaving ? (
+                                  <>
+                                    <div className="h-3 w-3 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent mr-2" />
+                                    Saving...
+                                  </>
+                                ) : (
+                                  "Save Changes"
+                                )}
+                              </Button>
                             </div>
                           </div>
                         </DialogContent>
@@ -608,8 +611,13 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
                         size="sm" 
                         className="h-8 w-8 p-0 text-destructive hover:text-destructive"
                         onClick={() => deleteReason(reason.id)}
+                        disabled={isDeleting === reason.id}
                       >
-                        <Trash2 className="h-3 w-3" />
+                        {isDeleting === reason.id ? (
+                          <div className="h-3 w-3 animate-spin rounded-full border-2 border-destructive border-t-transparent" />
+                        ) : (
+                          <Trash2 className="h-3 w-3" />
+                        )}
                       </Button>
                     </div>
                   </div>
@@ -637,8 +645,13 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
                           }} 
                           variant="outline" 
                           size="sm"
+                          disabled={isSaving}
                         >
-                          <Plus className="h-3 w-3" />
+                          {isSaving ? (
+                            <div className="h-3 w-3 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
+                          ) : (
+                            <Plus className="h-3 w-3" />
+                          )}
                         </Button>
                       </div>
 
@@ -691,7 +704,16 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
                                       >
                                         Cancel
                                       </Button>
-                                      <Button size="sm" onClick={updateSubReason}>Save Changes</Button>
+                                      <Button size="sm" onClick={updateSubReason} disabled={isSaving}>
+                                        {isSaving ? (
+                                          <>
+                                            <div className="h-3 w-3 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent mr-2" />
+                                            Saving...
+                                          </>
+                                        ) : (
+                                          "Save Changes"
+                                        )}
+                                      </Button>
                                     </div>
                                   </div>
                                 </DialogContent>
@@ -701,8 +723,13 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
                                 size="sm" 
                                 className="h-6 w-6 p-0 text-destructive hover:text-destructive"
                                 onClick={() => deleteSubReason(reason.id, subReason.id)}
+                                disabled={isSaving}
                               >
-                                <Trash2 className="h-3 w-3" />
+                                {isSaving ? (
+                                  <div className="h-3 w-3 animate-spin rounded-full border-2 border-destructive border-t-transparent" />
+                                ) : (
+                                  <Trash2 className="h-3 w-3" />
+                                )}
                               </Button>
                             </div>
                           </div>
