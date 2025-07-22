@@ -403,14 +403,7 @@ const Index = () => {
               </div>
 
             </div>
-              <div className='bg-black '>
-                {tags.map((tag, index) => (
-                  <div key={index} className='bg-white p-2 rounded-md w-full'>
-                    <h2 className='text-lg font-bold'>{tag.tagName}</h2>
-                    {/* <p>{tag.subTags.join(', ')}</p> */}
-                  </div>
-                ))}
-              </div>
+              
             
             <div className="flex items-center space-x-3 min-w-0 flex-shrink-0">
               {/* Auto-save status with fixed width container */}
