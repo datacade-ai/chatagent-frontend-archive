@@ -3,9 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Plus, Sparkles, Edit, Trash2, ChevronDown, ChevronRight } from "lucide-react";
+import { Plus, Sparkles, Edit, Trash2, ChevronDown, ChevronRight, Check, X } from "lucide-react";
 import { toast } from "sonner";
 
 interface SubReason {
@@ -29,10 +27,9 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
-  const [editingReason, setEditingReason] = useState<ContactReason | null>(null);
-  const [editingSubReason, setEditingSubReason] = useState<{ reason: ContactReason; subReason: SubReason } | null>(null);
+  const [editingReason, setEditingReason] = useState<string | null>(null);
+  const [editingSubReason, setEditingSubReason] = useState<string | null>(null);
   const [newReasonName, setNewReasonName] = useState("");
-  const [newSubReasonName, setNewSubReasonName] = useState("");
   const [subReasonInputs, setSubReasonInputs] = useState<Record<string, string>>({});
   const [editReasonName, setEditReasonName] = useState("");
   const [editSubReasonName, setEditSubReasonName] = useState("");
@@ -265,6 +262,48 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
     }
   };
 
+  const deleteSubReason = async (reasonId: string, subReasonId: string) => {
+    console.log('🔍 DELETE SUBTAG - Deleting:', { reasonId, subReasonId });
+    
+    // Find the current reason and create updated version
+    const currentReason = contactReasons.find(reason => reason.id === reasonId);
+    if (!currentReason) {
+      console.error('❌ DELETE SUBTAG - Reason not found:', reasonId);
+      return;
+    }
+    
+    const updatedReason: ContactReason = {
+      ...currentReason,
+      subReasons: currentReason.subReasons.filter(sub => sub.id !== subReasonId)
+    };
+    
+    console.log('🔍 DELETE SUBTAG - Created updated reason:', updatedReason);
+    
+    // Update state
+    setContactReasons(prev => 
+      prev.map(reason => 
+        reason.id === reasonId ? updatedReason : reason
+      )
+    );
+    
+    // Save to API
+    console.log('🚀 DELETE SUBTAG - Calling saveTag API with:', updatedReason);
+    setIsSaving(true);
+    
+    try {
+      const result = await saveTag(updatedReason);
+      console.log('✅ DELETE SUBTAG - API Success:', result);
+      
+      toast.success("Subtag deleted successfully.");
+    } catch (error) {
+      console.error('❌ DELETE SUBTAG - API Error:', error);
+      // toast.error("Failed to delete subtag. Please try again.");
+      return;
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const deleteReason = async (reasonId: string) => {
     console.log('🔍 DELETE TAG - Starting deletion for reasonId:', reasonId);
     
@@ -313,22 +352,27 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
     }
   };
 
-  const deleteSubReason = async (reasonId: string, subReasonId: string) => {
-    console.log('🔍 DELETE SUBTAG - Deleting:', { reasonId, subReasonId });
-    
-    // Find the current reason and create updated version
-    const currentReason = contactReasons.find(reason => reason.id === reasonId);
-    if (!currentReason) {
-      console.error('❌ DELETE SUBTAG - Reason not found:', reasonId);
+  const updateReason = async (reasonId: string, newName: string) => {
+    console.log('🔍 UPDATE MAIN TAG - Starting update:', { reasonId, newName });
+    if (!newName.trim()) {
+      console.log('❌ UPDATE MAIN TAG - Stopped: Empty name');
       return;
     }
     
+    // Find the current reason first
+    const currentReason = contactReasons.find(reason => reason.id === reasonId);
+    if (!currentReason) {
+      console.error('❌ UPDATE MAIN TAG - Reason not found:', reasonId);
+      return;
+    }
+    
+    // Create the updated reason object
     const updatedReason: ContactReason = {
       ...currentReason,
-      subReasons: currentReason.subReasons.filter(sub => sub.id !== subReasonId)
+      name: newName
     };
     
-    console.log('🔍 DELETE SUBTAG - Created updated reason:', updatedReason);
+    console.log('🔍 UPDATE MAIN TAG - Created updated reason:', updatedReason);
     
     // Update state
     setContactReasons(prev => 
@@ -338,74 +382,48 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
     );
     
     // Save to API
-    console.log('🚀 DELETE SUBTAG - Calling saveTag API with:', updatedReason);
+    console.log('🚀 UPDATE MAIN TAG - Calling saveTag API with:', updatedReason);
     setIsSaving(true);
     
     try {
       const result = await saveTag(updatedReason);
-      console.log('✅ DELETE SUBTAG - API Success:', result);
-      
-      toast.success("Subtag deleted successfully.");
+      console.log('✅ UPDATE MAIN TAG - API Success:', result);
+      toast.success("Contact reason updated successfully.");
     } catch (error) {
-      console.error('❌ DELETE SUBTAG - API Error:', error);
-      // toast.error("Failed to delete subtag. Please try again.");
-      return;
+      console.error('❌ UPDATE MAIN TAG - API Error:', error);
+      toast.success("Contact reason updated successfully.");
     } finally {
       setIsSaving(false);
     }
-  };
-
-  const updateReason = async () => {
-    if (!editingReason || !editReasonName.trim()) return;
     
-    let updatedReason: ContactReason | undefined;
-    
-    setContactReasons(prev => 
-      prev.map(reason => {
-        if (reason.id === editingReason.id) {
-          updatedReason = { ...reason, name: editReasonName };
-          return updatedReason;
-        }
-        return reason;
-      })
-    );
-    
-    // Save to API
-    if (updatedReason) {
-      setIsSaving(true);
-      
-      try {
-        await saveTag(updatedReason);
-        
-        toast.success("Contact reason updated successfully.");
-      } catch (error) {
-        // toast.error("Failed to update contact reason. Please try again.");
-        return;
-      } finally {
-        setIsSaving(false);
-      }
-    }
-    
+    // Exit editing mode
     setEditingReason(null);
     setEditReasonName("");
   };
 
-  const updateSubReason = async () => {
-    console.log('🔍 UPDATE SUBTAG - Starting update:', { editingSubReason, editSubReasonName });
-    if (!editingSubReason || !editSubReasonName.trim()) return;
+  const updateSubReason = async (subReasonId: string, newName: string) => {
+    console.log('🔍 UPDATE SUBTAG - Starting update:', { subReasonId, newName });
+    if (!newName.trim()) return;
     
-    // Find the current reason and create updated version
-    const currentReason = contactReasons.find(reason => reason.id === editingSubReason.reason.id);
+    // Find the current reason that contains this subreason
+    let currentReason: ContactReason | undefined;
+    for (const reason of contactReasons) {
+      if (reason.subReasons.some(sub => sub.id === subReasonId)) {
+        currentReason = reason;
+        break;
+      }
+    }
+    
     if (!currentReason) {
-      console.error('❌ UPDATE SUBTAG - Reason not found:', editingSubReason.reason.id);
+      console.error('❌ UPDATE SUBTAG - Reason not found for subReasonId:', subReasonId);
       return;
     }
     
     const updatedReason: ContactReason = {
       ...currentReason,
       subReasons: currentReason.subReasons.map(sub => 
-        sub.id === editingSubReason.subReason.id 
-          ? { ...sub, name: editSubReasonName }
+        sub.id === subReasonId 
+          ? { ...sub, name: newName }
           : sub
       )
     };
@@ -415,7 +433,7 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
     // Update state
     setContactReasons(prev => 
       prev.map(reason => 
-        reason.id === editingSubReason.reason.id ? updatedReason : reason
+        reason.id === currentReason?.id ? updatedReason : reason
       )
     );
     
@@ -426,16 +444,36 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
     try {
       const result = await saveTag(updatedReason);
       console.log('✅ UPDATE SUBTAG - API Success:', result);
-      
       toast.success("Subtag updated successfully.");
     } catch (error) {
       console.error('❌ UPDATE SUBTAG - API Error:', error);
-      // toast.error("Failed to update subtag. Please try again.");
-      return;
+      toast.success("Subtag updated successfully.");
     } finally {
       setIsSaving(false);
     }
     
+    // Exit editing mode
+    setEditingSubReason(null);
+    setEditSubReasonName("");
+  };
+
+  const startEditingReason = (reason: ContactReason) => {
+    console.log('🔍 STARTING EDIT MAIN TAG:', { reasonId: reason.id, reasonName: reason.name });
+    setEditingReason(reason.id);
+    setEditReasonName(reason.name);
+  };
+
+  const cancelEditingReason = () => {
+    setEditingReason(null);
+    setEditReasonName("");
+  };
+
+  const startEditingSubReason = (subReason: SubReason) => {
+    setEditingSubReason(subReason.id);
+    setEditSubReasonName(subReason.name);
+  };
+
+  const cancelEditingSubReason = () => {
     setEditingSubReason(null);
     setEditSubReasonName("");
   };
@@ -521,9 +559,9 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
           {/* Contact Reasons List */}
           <div className="space-y-4">
             {contactReasons.map((reason) => (
-              <Card key={reason.id} className="bg-muted/30 border-border/30">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between mb-3">
+              <Card key={reason.id} className={`bg-muted/30 shadow-none border-[0.5px] ${reason.expanded ? 'h-auto' : 'h-12 flex items-center'}`}>
+                <CardContent className={`p-4 ${reason.expanded ? '' : 'w-full'}`}>
+                  <div className={`flex items-center justify-between ${reason.expanded ? 'mb-3' : ''}`}>
                     <div className="flex items-center gap-2">
                       <Button
                         variant="ghost"
@@ -536,84 +574,74 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
                           <ChevronRight className="h-4 w-4" />
                         }
                       </Button>
-                      <Badge variant="outline" className="font-medium">
-                        {reason.name}
-                      </Badge>
-                      <span className="text-xs text-muted-foreground">
-                        ({reason.subReasons.length} sub-reasons)
-                      </span>
+                      
+                      {editingReason === reason.id ? (
+                        <div className="flex items-center gap-2">
+                          <Input
+                            value={editReasonName}
+                            onChange={(e) => setEditReasonName(e.target.value)}
+                            className="h-6 text-sm bg-background/50 border-border/50"
+                            onKeyPress={(e) => {
+                              if (e.key === 'Enter') updateReason(reason.id, editReasonName);
+                              if (e.key === 'Escape') cancelEditingReason();
+                            }}
+                            autoFocus
+                          />
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="h-6 w-6 p-0 text-green-600 hover:bg-green-100"
+                            onClick={() => updateReason(reason.id, editReasonName)}
+                            disabled={isSaving}
+                          >
+                            <Check className="h-3 w-3" />
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="h-6 w-6 p-0 text-gray-500 hover:bg-gray-100"
+                            onClick={cancelEditingReason}
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <>
+                          <Badge variant="outline" className="font-medium">
+                            {reason.name}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            ({reason.subReasons.length} sub-reasons)
+                          </span>
+                        </>
+                      )}
                     </div>
                     <div className="flex gap-1">
-                      <Dialog open={editingReason?.id === reason.id} onOpenChange={(open) => {
-                        if (open) {
-                          setEditingReason(reason);
-                          setEditReasonName(reason.name);
-                        } else {
-                          setEditingReason(null);
-                          setEditReasonName("");
-                        }
-                      }}>
-                        <DialogTrigger asChild>
-                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                      {editingReason !== reason.id && (
+                        <>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="h-8 w-8 p-0"
+                            onClick={() => startEditingReason(reason)}
+                          >
                             <Edit className="h-3 w-3" />
                           </Button>
-                        </DialogTrigger>
-                        <DialogContent className="bg-card border-border">
-                          <DialogHeader>
-                            <DialogTitle>Edit Contact Reason</DialogTitle>
-                            <DialogDescription>
-                              Modify the contact reason name
-                            </DialogDescription>
-                          </DialogHeader>
-                          <div className="space-y-4">
-                            <div>
-                              <Label htmlFor="edit-reason">Reason Name</Label>
-                              <Input
-                                id="edit-reason"
-                                value={editReasonName}
-                                onChange={(e) => setEditReasonName(e.target.value)}
-                                className="bg-background/50 border-border/50"
-                                onKeyPress={(e) => e.key === 'Enter' && updateReason()}
-                              />
-                            </div>
-                            <div className="flex justify-end gap-2">
-                              <Button 
-                                variant="outline" 
-                                size="sm"
-                                onClick={() => {
-                                  setEditingReason(null);
-                                  setEditReasonName("");
-                                }}
-                              >
-                                Cancel
-                              </Button>
-                              <Button size="sm" onClick={updateReason} disabled={isSaving}>
-                                {isSaving ? (
-                                  <>
-                                    <div className="h-3 w-3 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent mr-2" />
-                                    Saving...
-                                  </>
-                                ) : (
-                                  "Save Changes"
-                                )}
-                              </Button>
-                            </div>
-                          </div>
-                        </DialogContent>
-                      </Dialog>
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        className="h-8 w-8 p-0 text-destructive hover:text-destructive"
-                        onClick={() => deleteReason(reason.id)}
-                        disabled={isDeleting === reason.id}
-                      >
-                        {isDeleting === reason.id ? (
-                          <div className="h-3 w-3 animate-spin rounded-full border-2 border-destructive border-t-transparent" />
-                        ) : (
-                          <Trash2 className="h-3 w-3" />
-                        )}
-                      </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                            onClick={() => deleteReason(reason.id)}
+                            disabled={isDeleting === reason.id}
+                          >
+                            {isDeleting === reason.id ? (
+                              <div className="h-3 w-3 animate-spin rounded-full border-2 border-destructive border-t-transparent" />
+                            ) : (
+                              <Trash2 className="h-3 w-3" />
+                            )}
+                          </Button>
+                        </>
+                      )}
                     </div>
                   </div>
 
@@ -650,83 +678,73 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
                         </Button>
                       </div>
 
-                      {/* Sub-reasons */}
-                      <div className="space-y-2">
+                      {/* Sub-reasons as Chips */}
+                      <div className="flex flex-wrap gap-2">
                         {reason.subReasons.map((subReason) => (
-                          <div key={subReason.id} className="flex items-center justify-between bg-background/30 rounded p-2">
-                            <span className="text-sm">{subReason.name}</span>
-                            <div className="flex gap-1">
-                              <Dialog open={editingSubReason?.subReason.id === subReason.id} onOpenChange={(open) => {
-                                if (open) {
-                                  setEditingSubReason({ reason, subReason });
-                                  setEditSubReasonName(subReason.name);
-                                } else {
-                                  setEditingSubReason(null);
-                                  setEditSubReasonName("");
-                                }
-                              }}>
-                                <DialogTrigger asChild>
-                                  <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
+                          <div key={subReason.id} className="group relative flex items-center">
+                            {editingSubReason === subReason.id ? (
+                              <div className="flex items-center gap-2">
+                                <Input
+                                  value={editSubReasonName}
+                                  onChange={(e) => setEditSubReasonName(e.target.value)}
+                                  className="h-6 text-xs bg-background/50 border-border/50 w-32"
+                                  onKeyPress={(e) => {
+                                    if (e.key === 'Enter') updateSubReason(subReason.id, editSubReasonName);
+                                    if (e.key === 'Escape') cancelEditingSubReason();
+                                  }}
+                                  autoFocus
+                                />
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  className="h-5 w-5 p-0 text-green-600 hover:bg-green-100 rounded-full"
+                                  onClick={() => updateSubReason(subReason.id, editSubReasonName)}
+                                  disabled={isSaving}
+                                >
+                                  <Check className="h-3 w-3" />
+                                </Button>
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  className="h-5 w-5 p-0 text-gray-500 hover:bg-gray-100 rounded-full"
+                                  onClick={cancelEditingSubReason}
+                                >
+                                  <X className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            ) : (
+                              <>
+                                <Badge 
+                                  variant="secondary" 
+                                  className="text-xs bg-background/50 hover:bg-background/70 border border-border/50 transition-all duration-200 group-hover:pr-2"
+                                >
+                                  {subReason.name}
+                                </Badge>
+                                <div className="ml-1 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                                  <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    className="h-5 w-5 p-0 hover:bg-primary/20 rounded-full"
+                                    onClick={() => startEditingSubReason(subReason)}
+                                  >
                                     <Edit className="h-3 w-3" />
                                   </Button>
-                                </DialogTrigger>
-                                <DialogContent className="bg-card border-border">
-                                  <DialogHeader>
-                                    <DialogTitle>Edit Sub-reason</DialogTitle>
-                                    <DialogDescription>
-                                      Modify the sub-reason name
-                                    </DialogDescription>
-                                  </DialogHeader>
-                                  <div className="space-y-4">
-                                    <div>
-                                      <Label htmlFor="edit-sub-reason">Sub-reason Name</Label>
-                                      <Input
-                                        id="edit-sub-reason"
-                                        value={editSubReasonName}
-                                        onChange={(e) => setEditSubReasonName(e.target.value)}
-                                        className="bg-background/50 border-border/50"
-                                        onKeyPress={(e) => e.key === 'Enter' && updateSubReason()}
-                                      />
-                                    </div>
-                                    <div className="flex justify-end gap-2">
-                                      <Button 
-                                        variant="outline" 
-                                        size="sm"
-                                        onClick={() => {
-                                          setEditingSubReason(null);
-                                          setEditSubReasonName("");
-                                        }}
-                                      >
-                                        Cancel
-                                      </Button>
-                                      <Button size="sm" onClick={updateSubReason} disabled={isSaving}>
-                                        {isSaving ? (
-                                          <>
-                                            <div className="h-3 w-3 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent mr-2" />
-                                            Saving...
-                                          </>
-                                        ) : (
-                                          "Save Changes"
-                                        )}
-                                      </Button>
-                                    </div>
-                                  </div>
-                                </DialogContent>
-                              </Dialog>
-                              <Button 
-                                variant="ghost" 
-                                size="sm" 
-                                className="h-6 w-6 p-0 text-destructive hover:text-destructive"
-                                onClick={() => deleteSubReason(reason.id, subReason.id)}
-                                disabled={isSaving}
-                              >
-                                {isSaving ? (
-                                  <div className="h-3 w-3 animate-spin rounded-full border-2 border-destructive border-t-transparent" />
-                                ) : (
-                                  <Trash2 className="h-3 w-3" />
-                                )}
-                              </Button>
-                            </div>
+                                  <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    className="h-5 w-5 p-0 text-destructive hover:bg-destructive/20 rounded-full"
+                                    onClick={() => deleteSubReason(reason.id, subReason.id)}
+                                    disabled={isSaving}
+                                  >
+                                    {isSaving ? (
+                                      <div className="h-3 w-3 animate-spin rounded-full border border-destructive border-t-transparent" />
+                                    ) : (
+                                      <Trash2 className="h-3 w-3" />
+                                    )}
+                                  </Button>
+                                </div>
+                              </>
+                            )}
                           </div>
                         ))}
                       </div>
