@@ -184,28 +184,15 @@ const Index = () => {
     }
   };
 
-  const fetchTags = async () => {
-    const tags = await fetch(`/api/tags/protected?agentId=${agentId}`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
-    const tagsData = await tags.json();
-    setTags(tagsData);
-  }
+ 
 
   useEffect(() => {
 
     if (agentId) {
       fetchAgent();
-      fetchTags();
     }
   }, [agentId]);
 
-  useEffect(() => {
-    console.log('tags', tags);
-  }, [tags]);
 
   // Update main JSON whenever data changes
   useEffect(() => {
@@ -509,6 +496,7 @@ const Index = () => {
                 <TabsContent value="tags" className="mt-0">
                   <ContactReasons 
                     agentId={agentId}
+                    description={personalityData.metadata?.additionalIdentity || ''}
                   />
                 </TabsContent>
 

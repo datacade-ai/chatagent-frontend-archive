@@ -20,9 +20,12 @@ interface ContactReason {
 
 interface ContactReasonsProps {
   agentId: string;
+  description: string;
 }
 
-export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
+export const ContactReasons = ({ agentId, description }: ContactReasonsProps) => {
+
+  console.log('description', description);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -34,6 +37,8 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
   const [editReasonName, setEditReasonName] = useState("");
   const [editSubReasonName, setEditSubReasonName] = useState("");
   const [aiPrompt, setAiPrompt] = useState("");
+  const [aiSuggestions, setAiSuggestions] = useState<string[]>([]);
+  const [showAiSuggestions, setShowAiSuggestions] = useState(false);
 
   const [contactReasons, setContactReasons] = useState<ContactReason[]>([]);
 
@@ -120,28 +125,104 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
     if (!aiPrompt.trim()) return;
     
     setIsGenerating(true);
-    // Simulate AI generation based on user prompt
-    setTimeout(() => {
-      // Simple simulation - in real app would use AI to generate based on prompt
-      const reasonName = aiPrompt.charAt(0).toUpperCase() + aiPrompt.slice(1);
-      const subReasons = [
-        { id: `${Date.now()}-1`, name: `${reasonName} - Basic Issue` },
-        { id: `${Date.now()}-2`, name: `${reasonName} - Advanced Issue` },
-        { id: `${Date.now()}-3`, name: `${reasonName} - Technical Problem` }
-      ];
+    console.log('🤖 AI GENERATE - Starting with:', { tag: aiPrompt, description });
+    
+    try {
+      const response = await fetch('/api/tags/protected/new', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          tag: aiPrompt.trim(),
+          description: description
+        })
+      });
       
-      const newReason: ContactReason = {
-        id: Date.now().toString(),
-        name: reasonName,
-        expanded: true,
-        subReasons
-      };
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
       
-      setContactReasons(prev => [...prev, newReason]);
-      setAiPrompt("");
+      const result = await response.json();
+      console.log('🤖 AI GENERATE - API Success:', result);
+      
+      // Extract subtags from the API response
+      const suggestions = result.tags || result.enrichedTag || result.subtags || result.suggestions || [];
+      console.log('🤖 AI GENERATE - Extracted suggestions:', suggestions);
+      
+      setAiSuggestions(suggestions);
+      setShowAiSuggestions(true);
+      
+      toast.success(`Generated ${suggestions.length} subtag suggestions!`);
+    } catch (error) {
+      console.error('🤖 AI GENERATE - API Error:', error);
+      toast.error("Failed to generate AI suggestions. Please try again.");
+    } finally {
       setIsGenerating(false);
-      toast.success(`Created "${reasonName}" with ${subReasons.length} sub-reasons.`);
-    }, 2000);
+    }
+  };
+
+  const acceptAiSuggestions = async () => {
+    if (!aiPrompt.trim() || aiSuggestions.length === 0) return;
+    
+    const reasonName = aiPrompt.trim();
+    const subReasons = aiSuggestions.map((suggestion, index) => ({
+      id: `${Date.now()}-${index}`,
+      name: suggestion
+    }));
+    
+    const newReason: ContactReason = {
+      id: 'new',
+      name: reasonName,
+      expanded: true,
+      subReasons
+    };
+    
+    setContactReasons(prev => [...prev, newReason]);
+    
+    // Save to API
+    setIsSaving(true);
+    
+    try {
+      const result = await saveTag(newReason);
+      // Update with the actual ID from the API
+      if (result && result.id) {
+        setContactReasons(prev => 
+          prev.map(reason => 
+            reason.id === 'new' && reason.name === reasonName
+              ? { ...reason, id: result.id.toString() }
+              : reason
+          )
+        );
+      }
+      
+      toast.success(`Created "${reasonName}" with ${subReasons.length} AI-generated subtags!`);
+    } catch (error) {
+      toast.error("Failed to save the new tag. Please try again.");
+      return;
+    } finally {
+      setIsSaving(false);
+    }
+    
+    // Reset AI state
+    resetAiState();
+  };
+
+  const regenerateAiSuggestions = () => {
+    setAiSuggestions([]);
+    setShowAiSuggestions(false);
+    generateAIReason();
+  };
+
+  const cancelAiSuggestions = () => {
+    resetAiState();
+  };
+
+  const resetAiState = () => {
+    setAiPrompt("");
+    setAiSuggestions([]);
+    setShowAiSuggestions(false);
+    setIsGenerating(false);
   };
 
   const toggleExpanded = (reasonId: string) => {
@@ -509,31 +590,103 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
               </div>
               <div className="flex gap-2">
                 <Input
-                  placeholder="Describe your contact reason (e.g., 'Customer wants to cancel subscription')..."
+                  placeholder="Enter tag name (e.g., 'Technical Support', 'Billing Issues')..."
                   value={aiPrompt}
                   onChange={(e) => setAiPrompt(e.target.value)}
                   className="bg-background/70 border-border/50 flex-1"
-                  onKeyPress={(e) => e.key === 'Enter' && generateAIReason()}
+                  onKeyPress={(e) => e.key === 'Enter' && !showAiSuggestions && generateAIReason()}
+                  disabled={showAiSuggestions}
                 />
-                <Button 
-                  onClick={generateAIReason} 
-                  disabled={isGenerating || !aiPrompt.trim()}
-                  variant="default"
-                  className="shrink-0"
-                >
-                  {isGenerating ? (
-                    <>
-                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent mr-2" />
-                      Generating...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-4 w-4 mr-2" />
-                      Generate
-                    </>
-                  )}
-                </Button>
+                {!showAiSuggestions ? (
+                  <Button 
+                    onClick={generateAIReason} 
+                    disabled={isGenerating || !aiPrompt.trim()}
+                    variant="default"
+                    className="shrink-0"
+                  >
+                    {isGenerating ? (
+                      <>
+                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent mr-2" />
+                        Generating...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-4 w-4 mr-2" />
+                        Generate
+                      </>
+                    )}
+                  </Button>
+                ) : (
+                  <div className="flex gap-2 shrink-0">
+                    <Button 
+                      onClick={acceptAiSuggestions}
+                      disabled={isSaving}
+                      variant="default"
+                      size="sm"
+                    >
+                      {isSaving ? (
+                        <>
+                          <div className="h-3 w-3 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent mr-2" />
+                          Saving...
+                        </>
+                      ) : (
+                        <>
+                          <Check className="h-3 w-3 mr-2" />
+                          Accept
+                        </>
+                      )}
+                    </Button>
+                    <Button 
+                      onClick={regenerateAiSuggestions}
+                      disabled={isGenerating || isSaving}
+                      variant="outline"
+                      size="sm"
+                    >
+                      {isGenerating ? (
+                        <>
+                          <div className="h-3 w-3 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent mr-2" />
+                          Regenerating...
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="h-3 w-3 mr-2" />
+                          Regenerate
+                        </>
+                      )}
+                    </Button>
+                    <Button 
+                      onClick={cancelAiSuggestions}
+                      disabled={isGenerating || isSaving}
+                      variant="ghost"
+                      size="sm"
+                    >
+                      <X className="h-3 w-3 mr-2" />
+                      Cancel
+                    </Button>
+                  </div>
+                )}
               </div>
+              
+              {/* AI Suggestions */}
+              {showAiSuggestions && aiSuggestions.length > 0 && (
+                <div className="mt-4 p-3 bg-background/50 rounded-lg border border-border/30">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Sparkles className="h-3 w-3 text-primary" />
+                    <span className="text-sm font-medium">AI Generated Subtags:</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {aiSuggestions.map((suggestion, index) => (
+                      <Badge 
+                        key={index}
+                        variant="secondary" 
+                        className="text-xs bg-primary/10 hover:bg-primary/20 border border-primary/20"
+                      >
+                        {suggestion}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
 
