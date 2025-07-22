@@ -272,12 +272,54 @@ export const ContactReasons = ({ agentId }: ContactReasonsProps) => {
   };
 
   const deleteReason = async (reasonId: string) => {
-    // Note: This might need a specific delete API endpoint
+    console.log('🔍 DELETE TAG - Starting deletion for reasonId:', reasonId);
+    
+    // Find the reason to delete
+    const reasonToDelete = contactReasons.find(reason => reason.id === reasonId);
+    if (!reasonToDelete) {
+      console.error('❌ DELETE TAG - Reason not found:', reasonId);
+      return;
+    }
+    
+    console.log('🔍 DELETE TAG - Found reason to delete:', reasonToDelete);
+    
+    // Remove from UI first
     setContactReasons(prev => prev.filter(reason => reason.id !== reasonId));
-    toast({
-      title: "Reason Deleted",
-      description: "Contact reason has been deleted."
-    });
+    
+    // Call DELETE API
+    try {
+      console.log('🚀 DELETE TAG - Calling DELETE API with id:', reasonToDelete.id);
+      
+      const response = await fetch(`/api/tags/protected?id=${reasonToDelete.id}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+        }
+      });
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      const result = await response.json();
+      console.log('✅ DELETE TAG - API Success:', result);
+      
+      toast({
+        title: "Tag Deleted",
+        description: "Contact reason has been deleted."
+      });
+    } catch (error) {
+      console.error('❌ DELETE TAG - API Error:', error);
+      
+      // Restore the tag on error
+      setContactReasons(prev => [...prev, reasonToDelete]);
+      
+      toast({
+        title: "Error",
+        description: "Failed to delete contact reason.",
+        variant: "destructive"
+      });
+    }
   };
 
   const deleteSubReason = async (reasonId: string, subReasonId: string) => {

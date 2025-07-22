@@ -21,15 +21,8 @@ class TagService {
         }
     }
 
-    async deleteConversationTag(agentId: string, tagName: string) {
-        const tag = await tagsManagerAdmin.findOne({
-            agent_id: agentId,
-            tag_name: tagName
-        })
-        
-        if (!tag) throw new Error("Tag not found")
-        
-        await tagsManagerAdmin.deleteById(tag.id)
+    async deleteConversationTag(id:number) {
+        await tagsManagerAdmin.deleteById(id)
     }
 }
 
