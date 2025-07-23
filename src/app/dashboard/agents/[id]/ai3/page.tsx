@@ -496,7 +496,7 @@ const Index = () => {
                 <TabsContent value="tags" className="mt-0">
                   <ContactReasons 
                     agentId={agentId}
-                    description={personalityData.metadata?.additionalIdentity || ''}
+                    description={personalityData.metadata?.organizationObjective || ''}
                   />
                 </TabsContent>
 

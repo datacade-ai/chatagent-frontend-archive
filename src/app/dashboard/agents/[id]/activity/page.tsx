@@ -139,7 +139,9 @@ export default function AgentActivity({ params }: AgentActivityProps) {
             ),
             sentiment,
             conversation_tags:conversation_tags!conversation_id(
-              tag_name
+              id,
+              tag_name,
+              subtags
             )
           `)
           .eq("organization_id", organizationId)
@@ -918,6 +920,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                   onBack={handleBackToList}
                   onToggleChatList={handleToggleChatList}
                   tags={selectedTicket.conversation_tags || []}
+                  agentId={agentId}
                 />
               ) : (
                 <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
