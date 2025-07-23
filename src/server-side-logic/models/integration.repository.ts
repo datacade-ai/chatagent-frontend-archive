@@ -48,4 +48,4 @@ class IntegrationManager extends BaseManager<Integration> {
   }
 }
 
-export const integrationManager = new IntegrationManager();
+export const integrationManager = new IntegrationManager(true);

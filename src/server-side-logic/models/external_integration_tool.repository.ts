@@ -30,6 +30,6 @@ class ExternalIntegrationToolManager extends BaseManager<ExternalIntegrationTool
     return this.deleteById(integrationActionId)
   }
   
+  
 }
-
-export const externalIntegrationToolManager = new ExternalIntegrationToolManager();
+export const externalIntegrationToolManager = new ExternalIntegrationToolManager(true);
