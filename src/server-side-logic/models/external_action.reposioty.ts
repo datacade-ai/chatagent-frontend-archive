@@ -4,6 +4,8 @@ export interface ExternalAction {
   id: number;
   action_name: string;
   app_name: string;
+  method: string;
+  description: string;
 }
 
 class ExternalActionManager extends BaseManager<ExternalAction> {

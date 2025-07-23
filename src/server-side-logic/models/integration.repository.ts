@@ -10,6 +10,7 @@ export enum IntegrationType {
 export interface Integration {
   id: number;
   agent_id: string;
+  organization_id: string;
   apps: string
   type: IntegrationType
   external_integration_tool: ExternalIntegrationTool[]
@@ -35,9 +36,14 @@ class IntegrationManager extends BaseManager<Integration> {
 
   }
 
-  async getExternalAndCustomActions( agentId: string ) {
-    return this.findMany({ agent_id: agentId }, 
-      ["id", "created_at", "agent_id","type","apps","external_integration_tool(action_id,external_action!action_id(id,action_name)),custom_integration_tool(name,is_active)"]
+  async getExternalAndCustomActions( agentId: string, organizationId?: string ) {
+    const whereClause: any = { agent_id: agentId };
+    if (organizationId) {
+      whereClause.organization_id = organizationId;
+    }
+    
+    return this.findMany(whereClause, 
+      ["id", "created_at", "agent_id","organization_id","type","apps","external_integration_tool(id,action_id,external_action!action_id(id,action_name,description,method)),custom_integration_tool(name,is_active,description)"]
     )
   }
 }
