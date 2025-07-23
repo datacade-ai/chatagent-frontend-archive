@@ -774,12 +774,12 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                 </div>
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center justify-between mb-1">
-                                    <h3 className="text-sm font-semibold text-gray-900 max-w-[127px] truncate block">
+                                    {/* <h3 className="text-sm font-semibold text-gray-900 max-w-[127px] truncate block">
                                       {ticket.channel === 'whatsapp' && ticket.customer?.whatsapp_phone_number 
                                         ? ticket.customer.whatsapp_phone_number 
                                         : `REDACTED`}
-                                    </h3>
-                                    <div className="flex items-center justify-between gap-x-1">
+                                    </h3> */}
+                                    <div className="flex items-center justify-between gap-x-1 w-full">
                                       <div>
                                         {ticket.conversation_tags && ticket.conversation_tags.length > 0 && (
                                           <div className="flex items-end gap-x-0.5">
@@ -788,7 +788,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                                   <TooltipTrigger>
                                             <Badge 
                                               variant="secondary" 
-                                              className="text-xs px-1 py-0.5 bg-blue-100 text-blue-800 hover:bg-blue-200 transition-colors max-w-[90px] truncate block"
+                                              className="text-xs px-1 py-0.5 bg-blue-100 text-blue-800 hover:bg-blue-200 transition-colors"
                                             >
                                               {typeof ticket.conversation_tags[0] === 'string' 
                                                 ? ticket.conversation_tags[0] 
