@@ -21,7 +21,8 @@ class ConversationTagsManager extends BaseManager<ConversationTags> {
     async tagConversation(conversationId: string, tagName: string, subTags: string[] | string) {
         const tag = await this.findOne({ conversation_id: conversationId, tag_name: tagName });
         if (tag) {
-            await this.update({ id: tag.id }, { subtags: [...tag.subtags, ...(Array.isArray(subTags) ? subTags : [subTags])] });
+            const uniqueSubtags = Array.from(new Set([...tag.subtags, ...(Array.isArray(subTags) ? subTags : [subTags])]));
+            await this.update({ id: tag.id }, { subtags: uniqueSubtags });
         } else {
             await this.createOne({ conversation_id: conversationId, tag_name: tagName, subtags: Array.isArray(subTags) ? subTags : [subTags] });
         }
