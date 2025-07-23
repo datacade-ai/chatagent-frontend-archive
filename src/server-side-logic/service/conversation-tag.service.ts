@@ -15,6 +15,10 @@ export class ConversationTagService {
         return conversationTagsManager.untagConversation(conversationId, tagName);
     }
 
+    async untagAllConversation(conversationId: string) {
+        return conversationTagsManager.deleteMany({ conversation_id: conversationId });
+    }
+
     async unsubtagConversation(conversationId: string, subtag: string) {
         const tags = await conversationTagsManager.getConversationTags(conversationId);
         const tag = tags.find(tag => tag.subtags.includes(subtag));

@@ -24,8 +24,38 @@ class ConversationService {
         return { summary, tags, sentiment }
     }
 
+    async summarizeAndUpdateConversation(conversationId: string) {
+        const { summary,tags,sentiment } = await this.summarizeConversation(conversationId)
+        await conversationTagService.untagAllConversation(conversationId);
+        await Promise.all(tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags)))
+        await conversationManagerAdmin.updateConversation(conversationId, { summary, sentiment });
+        
+        return conversationManagerAdmin.getConversationById(conversationId)
+    }
+
+    async summarizeAndUpdateBulkConversations(agentId: string) {
+        const conversations = await conversationManagerAdmin.getConversationsByAgentId(agentId)
+        let promises = []
+
+        for (const conversation of conversations) {
+            promises.push(this.summarizeAndUpdateConversation(conversation.id))
+
+            if (promises.length >= 10) {
+                await Promise.all(promises)
+                promises = []
+            }
+        }
+
+        await Promise.all(promises)
+
+        return {
+            success: true,
+            message: "All conversations have been summarized and updated"
+        }
+    }
+
     async initiateConversation(agentId: string, organizationId: string, metadata:object,conversationAdapter: BaseConversation, customerId?: number ) {
-        let conversationStatus = ConversationStatus.AI            
+        let conversationStatus = ConversationStatus.AI
         const subscriptionOrganization = await subscriptionOrganizationManagerAdmin.getSubscriptionOrganizationByOrganizationId(organizationId)
 
         if ( ! subscriptionOrganization ) throw new Error("Subscription for organization not found")

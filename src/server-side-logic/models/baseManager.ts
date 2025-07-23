@@ -116,5 +116,21 @@ import { createClient, createAdminClient } from "../../../supabase/server";
       const { error } = await this.supabase.from(this.tablename).delete().eq("id", id)
       if (error) throw error
     }
+
+    async deleteMany(where: Partial<T>): Promise<void> {
+      await this.initializeClient()
+
+      let query = this.supabase.from(this.tablename).delete()
+
+      for (const key in where) {
+        const value = where[key as keyof T]
+        if (value !== undefined && value !== null) {
+          query = query.eq(key, value as any)
+        }
+      }
+
+      const { error } = await query
+      if (error) throw error
+    }
   }
 
