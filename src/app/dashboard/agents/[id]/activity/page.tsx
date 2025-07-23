@@ -131,6 +131,10 @@ export default function AgentActivity({ params }: AgentActivityProps) {
               message,
               sender_type,
               created_at
+            ),
+            sentiment,
+            conversation_tags:conversation_tags!conversation_id(
+              tag_name
             )
           `)
           .eq("organization_id", organizationId)
