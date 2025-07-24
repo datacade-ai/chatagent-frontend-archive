@@ -47,6 +47,8 @@ import { createClient, createAdminClient } from "../../../supabase/server";
 
           if (error) throw error
 
+          console.log("raw data---->",data)
+
           return data as T
     }
 
@@ -117,7 +119,7 @@ import { createClient, createAdminClient } from "../../../supabase/server";
       if (error) throw error
     }
 
-    async deleteMany(where: Partial<T>): Promise<void> {
+    async deleteBy(where: Partial<T>): Promise<void> {
       await this.initializeClient()
 
       let query = this.supabase.from(this.tablename).delete()
@@ -125,12 +127,17 @@ import { createClient, createAdminClient } from "../../../supabase/server";
       for (const key in where) {
         const value = where[key as keyof T]
         if (value !== undefined && value !== null) {
-          query = query.eq(key, value as any)
+            if (Array.isArray(value)) {
+              query = query.in(key, value as any)
+            } else {
+              query = query.eq(key, value as any)
+            }
         }
-      }
+    }
 
       const { error } = await query
       if (error) throw error
+
     }
   }
 
