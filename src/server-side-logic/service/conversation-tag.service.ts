@@ -16,7 +16,7 @@ export class ConversationTagService {
     }
 
     async untagAllConversation(conversationId: string) {
-        return conversationTagsManager.deleteMany({ conversation_id: conversationId });
+        return conversationTagsManager.deleteBy({ conversation_id: conversationId });
     }
 
     async unsubtagConversation(conversationId: string, subtag: string) {
