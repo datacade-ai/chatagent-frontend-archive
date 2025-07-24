@@ -46,6 +46,10 @@ class IntegrationManager extends BaseManager<Integration> {
       ["id", "created_at", "agent_id","organization_id","type","apps","external_integration_tool(id,action_id,external_action!action_id(id,action_name,description,method)),custom_integration_tool(name,is_active,description)"]
     )
   }
+
+  async deleteIntegration(id: number){
+    return this.deleteById(id)
+  }
 }
 
 export const integrationManager = new IntegrationManager(true);

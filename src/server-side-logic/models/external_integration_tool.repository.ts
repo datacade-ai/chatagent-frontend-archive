@@ -33,6 +33,10 @@ class ExternalIntegrationToolManager extends BaseManager<ExternalIntegrationTool
   async getExternalIntegrationToolBy(actionId: number, integrationId: number){
     return this.findOne({ action_id: actionId, integration_id: integrationId })
   }
+
+  async deleteExternalIntegrationToolByIntegrationId(integrationId: number){
+    return this.deleteBy({ integration_id: integrationId })
+  }
   
 }
 export const externalIntegrationToolManager = new ExternalIntegrationToolManager(true);
