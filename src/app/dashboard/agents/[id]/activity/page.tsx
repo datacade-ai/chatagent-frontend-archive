@@ -524,6 +524,25 @@ export default function AgentActivity({ params }: AgentActivityProps) {
     setShowChatList(show);
   };
 
+  // Handle tag updates from ChatView
+  const handleTagsUpdate = (updatedTags: any[]) => {
+    if (!selectedTicket) return;
+    
+    // Update the selected ticket
+    const updatedSelectedTicket = {
+      ...selectedTicket,
+      conversation_tags: updatedTags
+    };
+    setSelectedTicket(updatedSelectedTicket);
+    
+    // Update the ticket in the main tickets array
+    setTickets(prev => prev.map(ticket => 
+      ticket.id === selectedTicket.id 
+        ? { ...ticket, conversation_tags: updatedTags }
+        : ticket
+    ));
+  };
+
   return (
     <SubscriptionCheck bypassCheck={true}>
       <style>{styles}</style>
@@ -921,6 +940,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                   onToggleChatList={handleToggleChatList}
                   tags={selectedTicket.conversation_tags || []}
                   agentId={agentId}
+                  onTagsUpdate={handleTagsUpdate}
                 />
               ) : (
                 <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
