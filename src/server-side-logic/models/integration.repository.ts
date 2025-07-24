@@ -50,6 +50,8 @@ class IntegrationManager extends BaseManager<Integration> {
   async deleteIntegration(id: number){
     return this.deleteById(id)
   }
+
+
 }
 
 export const integrationManager = new IntegrationManager(true);
