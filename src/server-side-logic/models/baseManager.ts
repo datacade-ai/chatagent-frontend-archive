@@ -133,7 +133,7 @@ import { createClient, createAdminClient } from "../../../supabase/server";
               query = query.eq(key, value as any)
             }
         }
-    }
+      }
 
       const { error } = await query
       if (error) throw error

@@ -44,6 +44,7 @@ export interface Conversation {
   handoff_at: Date;
   handoff_by: ConversationHandoverBy;
   customer: Customer; 
+  sentiment: string;
 }
 
 export interface CreateConversation {
@@ -100,6 +101,10 @@ export class ConversationManager extends BaseManager<Conversation> {
 
   async updateConversationSummary(conversationId: string, summary: string) {
     return this.update({ id: conversationId }, { summary })
+  }
+
+  async getConversationsByAgentId(agentId: string) {
+    return this.findMany({ agent_id: agentId }, ["id"])
   }
 }
 

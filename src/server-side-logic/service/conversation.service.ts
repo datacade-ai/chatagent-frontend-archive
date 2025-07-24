@@ -10,6 +10,7 @@ import { BaseConversation } from "./conversation-factory/base.conversation";
 import { ConversationChannelFactory } from "./conversation-factory/factory";
 import { WidgetMessage } from "../interface/widget.message.interface";
 import { instagramAccountManagerAdmin } from "../models/instagram-account.repository";
+import { conversationTagService } from "./conversation-tag.service";
 
 class ConversationService {
 
@@ -19,12 +20,42 @@ class ConversationService {
     }
 
     async summarizeConversation(conversationId: string) {
-        const { summary } = await fastApiRestApiService.summarizeConversation(conversationId)
-        return summary
+        const { summary,tags,sentiment } = await fastApiRestApiService.summarizeConversation(conversationId)
+        return { summary, tags, sentiment }
+    }
+
+    async summarizeAndUpdateConversation(conversationId: string) {
+        const { summary,tags,sentiment } = await this.summarizeConversation(conversationId)
+        await conversationTagService.untagAllConversation(conversationId);
+        await Promise.all(tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags)))
+        await conversationManagerAdmin.updateConversation(conversationId, { summary, sentiment });
+        
+        return conversationManagerAdmin.getConversationById(conversationId)
+    }
+
+    async summarizeAndUpdateBulkConversations(agentId: string) {
+        const conversations = await conversationManagerAdmin.getConversationsByAgentId(agentId)
+        let promises = []
+
+        for (const conversation of conversations) {
+            promises.push(this.summarizeAndUpdateConversation(conversation.id))
+
+            if (promises.length >= 10) {
+                await Promise.all(promises)
+                promises = []
+            }
+        }
+
+        await Promise.all(promises)
+
+        return {
+            success: true,
+            message: "All conversations have been summarized and updated"
+        }
     }
 
     async initiateConversation(agentId: string, organizationId: string, metadata:object,conversationAdapter: BaseConversation, customerId?: number ) {
-        let conversationStatus = ConversationStatus.AI            
+        let conversationStatus = ConversationStatus.AI
         const subscriptionOrganization = await subscriptionOrganizationManagerAdmin.getSubscriptionOrganizationByOrganizationId(organizationId)
 
         if ( ! subscriptionOrganization ) throw new Error("Subscription for organization not found")
@@ -186,8 +217,9 @@ class ConversationService {
         
         const summary = await this.summarizeConversation(conversationId)
         await Promise.all([
-            manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary, handoff_by: handedoffBy, handoff_at: new Date()  }),
-            this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId)
+            manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary: summary.summary, sentiment: summary.sentiment, handoff_by: handedoffBy, handoff_at: new Date()  }),
+            this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId),
+            ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags))
         ])
 
         return conversation
@@ -222,8 +254,9 @@ class ConversationService {
        
         const summary = await this.summarizeConversation(conversationId)
         await Promise.all([
-            manager.updateConversation(conversationId, { is_closed: isClosed, summary, closed_by: closedBy, closed_at: new Date() }),
-            this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open"}`, channel, conversationId )
+            manager.updateConversation(conversationId, { is_closed: isClosed, summary: summary.summary, sentiment: summary.sentiment, closed_by: closedBy, closed_at: new Date() }),
+            this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open"}`, channel, conversationId ),
+            ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags))
         ])
 
         if ( ! isClosed ) return conversation
