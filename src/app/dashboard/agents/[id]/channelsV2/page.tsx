@@ -288,6 +288,8 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
                 title: "Coming Soon",
                 description: "Facebook Messenger integration is coming soon!",
             });
+        } else if (channel.id === "chat-widget") {
+            router.push(`/dashboard/agents/${agentId}/widget`);
         } else {
             toast({
                 title: "Channel Configuration",
@@ -297,6 +299,18 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
     };
 
     const communicationChannels: CommunicationChannel[] = [
+        {
+            id: "chat-widget",
+            name: "Live Chat",
+            description: "Embed chat widget on your website",
+            icon: "/logos/live-chat.png",
+            color: "#6366F1",
+            enabled: true,
+            category: "messaging",
+            status: "connected",
+            features: ["Live chat", "Proactive messages", "File sharing"],
+            isAvailable: true
+        },
         {
             id: "whatsapp",
             name: "WhatsApp",
@@ -344,18 +358,7 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
             onDisconnect: () => handleDisconnect('facebook'),
             isAvailable: false // Coming soon
         },
-        {
-            id: "chat-widget",
-            name: "Live Chat",
-            description: "Embed chat widget on your website",
-            icon: "/logos/live-chat.png",
-            color: "#6366F1",
-            enabled: true,
-            category: "messaging",
-            status: "connected",
-            features: ["Live chat", "Proactive messages", "File sharing"],
-            isAvailable: true
-        },
+        
         {
             id: "email",
             name: "Email",
@@ -447,8 +450,7 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
                                     >
 
                                         <div
-                                            // className="w-6 h-6 rounded text-xs flex items-center justify-center text-white font-bold"
-                                            // style={{ backgroundColor: channel.color }}
+                                           
                                         >
                                             <Image src={channel.icon} alt={channel.name} width={16} height={16} />
 
