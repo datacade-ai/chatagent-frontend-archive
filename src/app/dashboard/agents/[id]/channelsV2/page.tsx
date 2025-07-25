@@ -2,6 +2,15 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import Image from "next/image"
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -38,14 +47,6 @@ interface ChannelCardProps {
 function ChannelCard({ channel, onClick, agentId }: ChannelCardProps) {
     const router = useRouter();
 
-    const handleCardClick = () => {
-        if (channel.id === "chat-widget") {
-            router.push(`/dashboard/agents/${agentId}/widget`);
-        } else {
-            onClick(channel);
-        }
-    };
-
     return (
         <Card 
         className={cn(
@@ -76,17 +77,14 @@ function ChannelCard({ channel, onClick, agentId }: ChannelCardProps) {
                   channel.icon
                 )}
               </div>
-              <div>
+              <div className="flex flex-col gap-1 w-full">
+                
+              
+              <div className="flex gap-1 w-full justify-between items-center">
                 <h3 className="font-semibold text-gray-900 group-hover:text-black transition-colors duration-300 text-sm">
                   {channel.name}
                 </h3>
-                <p className="text-xs text-gray-600 mt-1 leading-relaxed">
-                  {channel.description}
-                </p>
-              </div>
-            </div>
-            
-            <Badge 
+                <Badge 
               variant={channel.enabled ? "default" : "secondary"}
               className={cn(
                 "text-xs cursor-default",
@@ -97,16 +95,132 @@ function ChannelCard({ channel, onClick, agentId }: ChannelCardProps) {
             >
               {channel.enabled ? "Connected" : "Disconnected"}
             </Badge>
+              </div>
+                <p className="text-xs text-gray-600 mt-1 leading-relaxed">
+                  {channel.description}
+                </p>
+                </div>
+            </div>
+            
+            
           </div>
           
-          {/* <div className="flex items-center justify-end mt-4">
-            <span className="text-xs text-gray-400">
-              {channel.actions.filter(action => action.enabled).length} of {channel.actions.length} actions enabled
-            </span>
-          </div> */}
+         
         </CardContent>
       </Card>
     );
+}
+
+interface ChannelInfoModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  channel: CommunicationChannel | null;
+  onDisconnect: (channelId: string) => void;
+  isDisconnecting: boolean;
+}
+
+function ChannelInfoModal({ isOpen, onClose, channel, onDisconnect, isDisconnecting }: ChannelInfoModalProps) {
+  if (!channel) return null;
+
+  const getChannelInfo = () => {
+    if (channel.id === "whatsapp" && channel.whatsappData) {
+      return {
+        title: "WhatsApp Business Account",
+        details: [
+          { label: "Business Name", value: channel.whatsappData.business_name },
+          { label: "Phone Number", value: channel.whatsappData.display_phone_number },
+          { label: "Account ID", value: channel.whatsappData.wa_business_account_id }
+        ]
+      };
+    } else if (channel.id === "instagram" && channel.instagramData) {
+      return {
+        title: "Instagram Account",
+        details: [
+          { label: "Account ID", value: channel.instagramData.instagram_user_id }
+        ]
+      };
+    } else {
+      return {
+        title: `${channel.name} Connection`,
+        details: [
+          { label: "Status", value: "Connected" },
+          { label: "Category", value: channel.category },
+          { label: "Features", value: `${channel.features.length} available` }
+        ]
+      };
+    }
+  };
+
+  const info = getChannelInfo();
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <div className="flex items-center gap-3 mb-2">
+            <div 
+              className="w-10 h-10 rounded-lg flex items-center justify-center overflow-hidden"
+              style={{ backgroundColor: '#ffffff' }}
+            >
+              <Image
+                src={channel.icon}
+                alt={`${channel.name} logo`}
+                width={32}
+                height={32}
+                className="object-contain"
+              />
+            </div>
+            <div>
+              <DialogTitle>{info.title}</DialogTitle>
+              <DialogDescription>
+                View and manage your {channel.name} connection
+              </DialogDescription>
+            </div>
+          </div>
+        </DialogHeader>
+        
+        <div className="space-y-4">
+          {info.details.map((detail, index) => (
+            <div key={index} className="flex justify-between items-center py-2 border-b border-gray-100 last:border-b-0">
+              <span className="text-sm font-medium text-gray-700">{detail.label}:</span>
+              <span className="text-sm text-gray-900 font-semibold">{detail.value}</span>
+            </div>
+          ))}
+          
+          <div className="bg-gray-50 rounded-lg p-3">
+            <h4 className="text-sm font-medium text-gray-700 mb-2">Available Features:</h4>
+            <div className="flex flex-wrap gap-1">
+              {channel.features.map((feature, index) => (
+                <span key={index} className="text-xs bg-white px-2 py-1 rounded border text-gray-600">
+                  {feature}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter className="flex gap-2">
+          <Button variant="outline" onClick={onClose}>
+            Close
+          </Button>
+          <Button 
+            variant="destructive" 
+            onClick={() => onDisconnect(channel.id)}
+            disabled={isDisconnecting}
+          >
+            {isDisconnecting ? (
+              <div className="flex items-center gap-2">
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                <span>Disconnecting...</span>
+              </div>
+            ) : (
+              "Disconnect"
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 interface AgentChannelsProps {
@@ -136,6 +250,10 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
     const [connectedWhatsAppAccount, setConnectedWhatsAppAccount] = useState<any>(null);
     const [isInstagramModalOpen, setIsInstagramModalOpen] = useState(false);
     const [connectedInstagramAccount, setConnectedInstagramAccount] = useState<any>(null);
+    
+    // New state for channel info modal
+    const [isChannelInfoModalOpen, setIsChannelInfoModalOpen] = useState(false);
+    const [selectedChannelForInfo, setSelectedChannelForInfo] = useState<CommunicationChannel | null>(null);
 
     async function checkWhatsAppInstagramConnection() {
         const supabase = createClient();
@@ -236,6 +354,7 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
                     is_deleted: true
                 }).eq('id', whatsappBusinessAccount.data.id)
                 setConnectedChannels(prev => ({ ...prev, [channel]: false }));
+                setConnectedWhatsAppAccount(null);
                 toast({
                     title: "Channel Disconnected",
                     description: `${channel.charAt(0).toUpperCase() + channel.slice(1)} has been disconnected successfully.`,
@@ -244,11 +363,16 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
             if (channel === 'instagram') {
                 await supabase.from('instagram_accounts').delete().eq('agent_id', agentId)
                 setConnectedChannels(prev => ({ ...prev, [channel]: false }));
+                setConnectedInstagramAccount(null);
                 toast({
                     title: "Channel Disconnected",
                     description: `${channel.charAt(0).toUpperCase() + channel.slice(1)} has been disconnected successfully.`,
                 });
             }
+
+            // Close the info modal after disconnection
+            setIsChannelInfoModalOpen(false);
+            setSelectedChannelForInfo(null);
 
         } catch (error) {
             console.error(`Error disconnecting ${channel}:`, error);
@@ -271,30 +395,29 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
     };
 
     const handleCardClick = (channel: CommunicationChannel) => {
-        if (channel.id === "whatsapp") {
-            if (channel.status === 'connected') {
-                handleDisconnect('whatsapp');
-            } else {
-                handleWhatsAppConnect();
-            }
-        } else if (channel.id === "instagram") {
-            if (channel.status === 'connected') {
-                handleDisconnect('instagram');
-            } else {
-                handleInstagramConnect();
-            }
-        } else if (channel.id === "facebook") {
-            toast({
-                title: "Coming Soon",
-                description: "Facebook Messenger integration is coming soon!",
-            });
-        } else if (channel.id === "chat-widget") {
+        if (channel.id === "chat-widget") {
             router.push(`/dashboard/agents/${agentId}/widget`);
+        } else if (channel.status === 'connected') {
+            // Show info modal for connected channels
+            setSelectedChannelForInfo(channel);
+            setIsChannelInfoModalOpen(true);
         } else {
-            toast({
-                title: "Channel Configuration",
-                description: `${channel.name} configuration coming soon!`,
-            });
+            // Handle connection for disconnected channels
+            if (channel.id === "whatsapp") {
+                handleWhatsAppConnect();
+            } else if (channel.id === "instagram") {
+                handleInstagramConnect();
+            } else if (channel.id === "facebook") {
+                toast({
+                    title: "Coming Soon",
+                    description: "Facebook Messenger integration is coming soon!",
+                });
+            } else {
+                toast({
+                    title: "Channel Configuration",
+                    description: `${channel.name} configuration coming soon!`,
+                });
+            }
         }
     };
 
@@ -467,17 +590,18 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
                     )}
                 </div>
 
-                {/* Channels Grid - Sorted with connected first */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {[...communicationChannels]
-                        .sort((a, b) => {
-                            // First sort by connection status (connected first)
-                            if (a.status === 'connected' && b.status !== 'connected') return -1;
-                            if (a.status !== 'connected' && b.status === 'connected') return 1;
-                            // Then sort by name alphabetically
-                            return a.name.localeCompare(b.name);
-                        })
-                        .map((channel) => (
+                      {/* Channels Grid - Sorted with connected first */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {communicationChannels
+          .map((channel, index) => ({ ...channel, originalIndex: index }))
+          .sort((a, b) => {
+            // First sort by connection status (connected first)
+            if (a.status === 'connected' && b.status !== 'connected') return -1;
+            if (a.status !== 'connected' && b.status === 'connected') return 1;
+            // Then preserve original array order
+            return a.originalIndex - b.originalIndex;
+          })
+          .map((channel) => (
                             <ChannelCard
                                 key={channel.id}
                                 channel={channel}
@@ -500,6 +624,18 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
                 isOpen={isInstagramModalOpen}
                 onClose={() => setIsInstagramModalOpen(false)}
                 currentAgentId={agentId}
+            />
+
+            {/* Channel Info Modal */}
+            <ChannelInfoModal
+                isOpen={isChannelInfoModalOpen}
+                onClose={() => {
+                    setIsChannelInfoModalOpen(false);
+                    setSelectedChannelForInfo(null);
+                }}
+                channel={selectedChannelForInfo}
+                onDisconnect={handleDisconnect}
+                isDisconnecting={selectedChannelForInfo ? loadingStates[selectedChannelForInfo.id] || false : false}
             />
         </div>
     );
