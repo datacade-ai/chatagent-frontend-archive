@@ -93,7 +93,7 @@ function ChannelCard({ channel, onClick, agentId }: ChannelCardProps) {
                   : "bg-amber-50 text-amber-600 border-amber-200 hover:bg-amber-50 hover:text-amber-600"
               )}
             >
-              {channel.enabled ? "Connected" : "Disconnected"}
+              {channel.enabled ? "Connected" : "Not connected"}
             </Badge>
               </div>
                 <p className="text-xs text-gray-600 mt-1 leading-relaxed">
