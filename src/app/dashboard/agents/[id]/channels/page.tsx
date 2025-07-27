@@ -129,7 +129,7 @@ function ChannelInfoModal({ isOpen, onClose, channel, onDisconnect, isDisconnect
         details: [
           { label: "Business Name", value: channel.whatsappData.business_name },
           { label: "Phone Number", value: channel.whatsappData.display_phone_number },
-          { label: "Account ID", value: channel.whatsappData.wa_business_account_id }
+          // { label: "Account ID", value: channel.whatsappData.wa_business_account_id }
         ]
       };
     } else if (channel.id === "instagram" && channel.instagramData) {
@@ -187,7 +187,7 @@ function ChannelInfoModal({ isOpen, onClose, channel, onDisconnect, isDisconnect
             </div>
           ))}
           
-          <div className="bg-gray-50 rounded-lg p-3">
+          {/* <div className="bg-gray-50 rounded-lg p-3">
             <h4 className="text-sm font-medium text-gray-700 mb-2">Available Features:</h4>
             <div className="flex flex-wrap gap-1">
               {channel.features.map((feature, index) => (
@@ -196,7 +196,7 @@ function ChannelInfoModal({ isOpen, onClose, channel, onDisconnect, isDisconnect
                 </span>
               ))}
             </div>
-          </div>
+          </div> */}
         </div>
 
         <DialogFooter className="flex gap-2">
