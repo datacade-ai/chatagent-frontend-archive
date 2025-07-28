@@ -41,6 +41,7 @@ tone: {
     organization?: string;
     gender?: string;
     additionalIdentity?: string;
+    organizationObjective?: string;
    
   };
 }  
