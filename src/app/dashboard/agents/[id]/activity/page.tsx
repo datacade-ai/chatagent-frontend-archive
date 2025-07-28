@@ -15,6 +15,9 @@ import { CalendarIcon, FilterIcon, X, Filter } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+
+
 
 // Add animation styles
 const styles = `
@@ -51,6 +54,8 @@ type Conversation = {
     created_at: string;
   };
   latest_message_timestamp?: string;
+  sentiment: string | null;
+  conversation_tags: string[] | null;
 };
 
 interface AgentActivityProps {
@@ -131,6 +136,12 @@ export default function AgentActivity({ params }: AgentActivityProps) {
               message,
               sender_type,
               created_at
+            ),
+            sentiment,
+            conversation_tags:conversation_tags!conversation_id(
+              id,
+              tag_name,
+              subtags
             )
           `)
           .eq("organization_id", organizationId)
@@ -167,6 +178,8 @@ export default function AgentActivity({ params }: AgentActivityProps) {
         setLoading(false);
       }
     };
+
+   
 
     // Subscribe to changes in both conversations and conversation_details tables
     const setupSubscription = async () => {
@@ -336,6 +349,10 @@ export default function AgentActivity({ params }: AgentActivityProps) {
     };
   }, [organizationId, agentId]);
 
+  // useEffect(() => {
+  //   console.log("tickets", tickets);
+  // }, [tickets]);
+
   // Updated filter function
   const filteredTickets = tickets
     .filter((ticket) => {
@@ -389,6 +406,8 @@ export default function AgentActivity({ params }: AgentActivityProps) {
       const dateB = new Date(b.latest_message_timestamp || b.updated_at || b.created_at || 0);
       return dateB.getTime() - dateA.getTime();
     });
+
+    console.log("filteredTickets", filteredTickets);
 
   // Helper function to clear all filters
   const clearAllFilters = () => {
@@ -503,6 +522,25 @@ export default function AgentActivity({ params }: AgentActivityProps) {
 
   const handleToggleChatList = (show: boolean) => {
     setShowChatList(show);
+  };
+
+  // Handle tag updates from ChatView
+  const handleTagsUpdate = (updatedTags: any[]) => {
+    if (!selectedTicket) return;
+    
+    // Update the selected ticket
+    const updatedSelectedTicket = {
+      ...selectedTicket,
+      conversation_tags: updatedTags
+    };
+    setSelectedTicket(updatedSelectedTicket);
+    
+    // Update the ticket in the main tickets array
+    setTickets(prev => prev.map(ticket => 
+      ticket.id === selectedTicket.id 
+        ? { ...ticket, conversation_tags: updatedTags }
+        : ticket
+    ));
   };
 
   return (
@@ -712,6 +750,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                 ) : (
                   <div className="divide-y divide-gray-100">
                     {Object.entries(groupConversationsByDate(filteredTickets)).map(([date, conversations]) => (
+                      
                       <div key={date}>
                         <div className="sticky top-0 bg-white px-4 py-2 border-b border-gray-100">
                           <h3 className="text-xs font-medium text-gray-500">{date}</h3>
@@ -738,6 +777,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                 <div className="relative">
                                   <div className="relative w-12 h-12 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center flex-shrink-0 shadow-sm">
                                     <span className="text-gray-600 text-lg">👤</span>
+                                    
                                     {ticket.channel && ticket.channel !== 'playground' && (
                                       <span className="absolute top-8 left-9 w-5 h-5 rounded-full bg-white flex items-center justify-center shadow border border-gray-200">
                                         <Image
@@ -753,17 +793,87 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                 </div>
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center justify-between mb-1">
-                                    <h3 className="text-sm font-semibold text-gray-900 truncate">
+                                    {/* <h3 className="text-sm font-semibold text-gray-900 max-w-[127px] truncate block">
                                       {ticket.channel === 'whatsapp' && ticket.customer?.whatsapp_phone_number 
                                         ? ticket.customer.whatsapp_phone_number 
                                         : `REDACTED`}
-                                    </h3>
-                                    <span className="text-xs text-gray-500 flex items-center">
-                                      {formatRelativeTime(ticket.latest_message_timestamp || ticket.updated_at)}
-                                    </span>
+                                    </h3> */}
+                                    <div className="flex items-center justify-between gap-x-1 w-full">
+                                      <div>
+                                        {ticket.conversation_tags && ticket.conversation_tags.length > 0 && (
+                                          <div className="flex items-end gap-x-0.5">
+                                          <TooltipProvider>
+                                                <Tooltip>
+                                                  <TooltipTrigger>
+                                            <Badge 
+                                              variant="secondary" 
+                                              className="text-xs px-1 py-0.5 bg-blue-100 text-blue-800 hover:bg-blue-200 transition-colors"
+                                            >
+                                              {typeof ticket.conversation_tags[0] === 'string' 
+                                                ? ticket.conversation_tags[0] 
+                                                : (ticket.conversation_tags[0] as any)?.tag_name}
+                                            </Badge>
+                                            </TooltipTrigger>
+                                                  <TooltipContent>
+                                                    <div className="flex flex-col gap-1">
+                                                    {typeof ticket.conversation_tags[0] === 'string' 
+                                                ? ticket.conversation_tags[0] 
+                                                : (ticket.conversation_tags[0] as any)?.tag_name}
+                                                    </div>
+                                                  </TooltipContent>
+                                                </Tooltip>
+                                              </TooltipProvider>
+                                            {ticket.conversation_tags.length > 1 && (
+                                              <TooltipProvider>
+                                                <Tooltip>
+                                                  <TooltipTrigger>
+                                                    <Badge 
+                                                      variant="outline" 
+                                                      className="text-xs px-1 py-0.5 bg-gray-50 text-gray-600 hover:bg-gray-100 transition-colors cursor-help"
+                                                    >
+                                                      +{ticket.conversation_tags.length - 1}
+                                                    </Badge>
+                                                  </TooltipTrigger>
+                                                  <TooltipContent>
+                                                    <div className="flex flex-col gap-1">
+                                                      {ticket.conversation_tags.slice(1).map((tag: any, index: number) => (
+                                                        <span key={index} className="text-sm">
+                                                          {typeof tag === 'string' ? tag : tag?.tag_name}
+                                                        </span>
+                                                      ))}
+                                                    </div>
+                                                  </TooltipContent>
+                                                </Tooltip>
+                                              </TooltipProvider>
+                                            )}
+                                          </div>
+                                        )}
+                                      </div>
+                                      <span className="text-xs text-gray-500">
+                                        {formatRelativeTime(ticket.latest_message_timestamp || ticket.updated_at)}
+                                      </span>
+                                    </div>
+                                    
                                   </div>
                                   <p className="text-sm text-gray-600 flex items-center justify-between">
-                                    <span className="max-w-[230px] truncate block">{ticket.last_message}</span>
+                                    <span className="max-w-[200px] truncate block">{ticket.last_message}</span>
+                                    <div className="flex items-center gap-x-0.5">
+                                    { ticket.sentiment && (
+                                      <TooltipProvider>
+                                        <Tooltip>
+                                          <TooltipTrigger>
+                                          <Badge variant="secondary" className={`text-xs px-1 py-0.5 ${ticket.sentiment === 'positive' ? 'bg-green-100' : ticket.sentiment === 'negative' ? 'bg-red-100' : 'bg-gray-100'} hover:${ticket.sentiment === 'positive' ? 'bg-green-200' : ticket.sentiment === 'negative' ? 'bg-red-200' : 'bg-gray-200'} transition-colors`}>
+                                        {ticket.sentiment === 'positive' ? '👍' : ticket.sentiment === 'negative' ? '👎' : '😐'}
+                                      </Badge>
+                                          </TooltipTrigger>
+                                          <TooltipContent>
+                                            {ticket.sentiment === 'positive' ? 'Positive' : ticket.sentiment === 'negative' ? 'Negative' : 'Neutral'}
+                                          </TooltipContent>
+                                        </Tooltip>
+
+                                      </TooltipProvider>
+                                      
+                                    )}
                                     {ticket.channel === 'playground' ? (
                                       <span className="ml-2 inline-flex items-center px-2.5 py-1 text-xs rounded-full bg-purple-100 text-purple-800 flex-shrink-0">
                                         Playground
@@ -777,6 +887,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                         {ticket.is_closed ? 'Closed' : 'Open'}
                                       </span>
                                     )}
+                                    </div>
                                   </p>
                                   <div className="flex items-center mt-2 space-x-2">
                                     {ticket.channel !== 'playground' && !ticket.is_closed && (
@@ -827,6 +938,9 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                   conversationId={selectedTicket.id}
                   onBack={handleBackToList}
                   onToggleChatList={handleToggleChatList}
+                  tags={selectedTicket.conversation_tags || []}
+                  agentId={agentId}
+                  onTagsUpdate={handleTagsUpdate}
                 />
               ) : (
                 <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
