@@ -47,7 +47,6 @@ import { createClient, createAdminClient } from "../../../supabase/server";
 
           if (error) throw error
 
-          console.log("raw data---->",data)
 
           return data as T
     }
