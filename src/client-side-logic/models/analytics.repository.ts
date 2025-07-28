@@ -1,15 +1,50 @@
 import { ClientBaseManager } from "./baseManager";
 
-
-
 interface Analytics {
     agent_id: string;
     conversation_count: number;
 }
+
+// Interface for the agent summary data returned by get_agent_summary RPC
+interface AgentSummaryData {
+    id: string;
+    name: string;
+    created_at: string;
+    user_id: string;
+    conversation_count_total: number;
+    conversation_open_count: number;
+    human_resolved: number;
+    ai_resolved: number;
+    total_human_conversations: number;
+    conversation_human_handoff: number;
+    conversation_human_takeover: number;
+    total_duration: string;
+    has_whatsapp: boolean;
+    integrations: number;
+    description: string;
+    positive: number;
+    negative: number;
+    neutral: number;
+}
+
+// Interface for the conversation summary data returned by get_conversation_summary RPC
+interface ConversationSummaryData {
+    conversation_id: string;
+    resolved_at: string | null;
+    is_closed: boolean;
+    handoff: string;
+    messages_per_conversation: number;
+    avg_response_time_blended: string;
+    avg_human_response_time: string | null;
+    avg_ai_response_time: string;
+    total_resolution_time: string;
+    sentiment: string;
+}
+
 export class AnalyticsRepository extends ClientBaseManager<Analytics> {
     tablename = "conversations";
 
-    async getAgentSummary(agentId: string, fromDate: string, toDate: string) {
+    async getAgentSummary(agentId: string, fromDate: string, toDate: string): Promise<AgentSummaryData | null> {
         try {
             const { data, error } = await this.getClient().rpc('get_agent_summary', {
                 from_date: fromDate,
@@ -27,11 +62,12 @@ export class AnalyticsRepository extends ClientBaseManager<Analytics> {
             
             return result;
         } catch (error) {
-            console.error('Error in getConversationCountByAgentId:', error);
+            console.error('Error in getAgentSummary:', error);
             return null;
         }
-    } 
-    async getConversationSummary(agentId: string, fromDate: string, toDate: string) {
+    } // pie
+
+    async getConversationSummary(agentId: string, fromDate: string, toDate: string): Promise<ConversationSummaryData[] | null> {
         try {
             const { data, error } = await this.getClient().rpc('get_conversation_summary', {
                 from_date: fromDate,
@@ -49,6 +85,8 @@ export class AnalyticsRepository extends ClientBaseManager<Analytics> {
             console.error('Error in getConversationSummary:', error);
             return null;
         }
-    }
+    } // timeseries
 }
+
+export type { AgentSummaryData, ConversationSummaryData };
 
