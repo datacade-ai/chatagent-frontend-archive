@@ -47,7 +47,6 @@ import { createClient, createAdminClient } from "../../../supabase/server";
 
           if (error) throw error
 
-
           return data as T
     }
 
