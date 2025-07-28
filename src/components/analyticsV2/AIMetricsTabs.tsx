@@ -1,6 +1,8 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, ScatterChart, Scatter } from "recharts";
 import { Bot, Clock, MessageCircle, ArrowRight, TrendingUp, Users } from "lucide-react";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Pie, PieChart, Cell } from "recharts";
 
 interface DayData {
   date: string;
@@ -52,8 +54,24 @@ interface ProcessedAnalytics {
   responseTimeByHour: ResponseTimeData[];
   handoffData: HandoffData[];
   resolutionDistribution: ResolutionData[];
+  sentimentData: SentimentData[];
+  conversationTimeSeriesData: ConversationTimeSeriesData[];
   isLoading: boolean;
   error: string | null;
+}
+
+interface SentimentData {
+  name: string;
+  value: number;
+  color: string;
+}
+
+interface ConversationTimeSeriesData {
+  date: string;
+  total: number;
+  positive: number;
+  negative: number;
+  neutral: number;
 }
 
 interface AIMetricsTabProps {
@@ -161,48 +179,138 @@ export const AIMetricsTab = ({ analytics }: AIMetricsTabProps) => {
       </Card>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Response Time Analysis */}
-        <Card className="bg-gradient-to-r from-indigo-50 to-blue-50 border shadow-none">
+       
+          <Card className="bg-gradient-to-r from-emerald-50 to-teal-50 border shadow-none">
+        <CardHeader>
+          <CardTitle className="text-slate-900">Sentiment Analysis</CardTitle>
+          <CardDescription>Customer sentiment distribution across conversations</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {analytics.sentimentData.length > 0 ? (
+            <>
+              <ResponsiveContainer width="100%" height={250}>
+                <PieChart>
+                  <Pie
+                    data={analytics.sentimentData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={60}
+                    outerRadius={100}
+                    paddingAngle={5}
+                    dataKey="value"
+                  >
+                    {analytics.sentimentData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip 
+                    formatter={(value) => [`${value}%`, 'Percentage']}
+                    contentStyle={{ 
+                      backgroundColor: 'white', 
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
+                    }} 
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="mt-4 space-y-2">
+                {analytics.sentimentData.map((item) => (
+                  <div key={item.name} className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div 
+                        className="w-3 h-3 rounded-full" 
+                        style={{ backgroundColor: item.color }}
+                      />
+                      <span className="text-sm text-slate-600">{item.name}</span>
+                    </div>
+                    <span className="text-sm font-medium text-slate-900">{item.value}%</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="flex items-center justify-center h-64">
+              <div className="text-center text-slate-500">
+                <div className="text-lg font-medium mb-2">No sentiment data available</div>
+                <div className="text-sm">Sentiment analysis data will appear here when available</div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+          
+        
+        {/* Conversation Summary Time Series */}
+        <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border shadow-none">
           <CardHeader>
-            <CardTitle className="text-slate-900">Response Time Analysis</CardTitle>
-            <CardDescription>First message and average response times throughout the day</CardDescription>
+            <CardTitle className="text-slate-900">User Sentiment Trend</CardTitle>
+            <CardDescription>Daily conversation volume with sentiment breakdown</CardDescription>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <AreaChart data={analytics.responseTimeByHour}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="hour" stroke="#64748b" />
-                <YAxis stroke="#64748b" />
-                <Tooltip 
-                  formatter={(value) => [`${value}s`, '']}
-                  contentStyle={{ 
-                    backgroundColor: 'white', 
-                    border: '1px solid #e2e8f0',
-                    borderRadius: '8px',
-                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
-                  }} 
-                />
-                <Area 
-                  type="monotone" 
-                  dataKey="firstResponse" 
-                  stackId="1" 
-                  stroke="#6366f1" 
-                  fill="#6366f1" 
-                  fillOpacity={0.6}
-                  name="First Response Time"
-                />
-                <Area 
-                  type="monotone" 
-                  dataKey="avgResponse" 
-                  stackId="2" 
-                  stroke="#8b5cf6" 
-                  fill="#8b5cf6" 
-                  fillOpacity={0.4}
-                  name="Avg Response Time"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+            {analytics.conversationTimeSeriesData.length > 0 ? (
+              <ResponsiveContainer width="100%" height={350}>
+                <AreaChart data={analytics.conversationTimeSeriesData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="date" stroke="#64748b" />
+                  <YAxis stroke="#64748b" />
+                  <Tooltip 
+                    contentStyle={{ 
+                      backgroundColor: 'white', 
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
+                    }}
+                    formatter={(value, name) => {
+                      const displayName = name === 'positive' ? 'Positive' : 
+                                        name === 'negative' ? 'Negative' : 
+                                        name === 'neutral' ? 'Neutral' : 
+                                        name === 'total' ? 'Total' : name;
+                      return [value, displayName];
+                    }}
+                  />
+                  <Area 
+                    type="monotone" 
+                    dataKey="positive" 
+                    stackId="1" 
+                    stroke="#10b981" 
+                    fill="#10b981" 
+                    fillOpacity={0.8}
+                    name="positive"
+                  />
+                  <Area 
+                    type="monotone" 
+                    dataKey="neutral" 
+                    stackId="1" 
+                    stroke="#6b7280" 
+                    fill="#6b7280" 
+                    fillOpacity={0.6}
+                    name="neutral"
+                  />
+                  <Area 
+                    type="monotone" 
+                    dataKey="negative" 
+                    stackId="1" 
+                    stroke="#ef4444" 
+                    fill="#ef4444" 
+                    fillOpacity={0.8}
+                    name="negative"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex items-center justify-center h-80">
+                <div className="text-center text-slate-500">
+                  <div className="text-lg font-medium mb-2">No conversation data available</div>
+                  <div className="text-sm">Conversation timeline will appear here when data is available</div>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
+      </div>
+      
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Handoff & Takeover Trends */}
         <Card className="bg-gradient-to-r from-orange-50 to-red-50 border shadow-none">
           <CardHeader>
@@ -261,6 +369,48 @@ export const AIMetricsTab = ({ analytics }: AIMetricsTabProps) => {
                 <div className="text-xs text-red-700">This period</div>
               </div>
             </div>
+          </CardContent>
+        </Card>
+        <Card className="bg-gradient-to-r from-indigo-50 to-blue-50 border shadow-none">
+          <CardHeader>
+            <CardTitle className="text-slate-900">Response Time Analysis</CardTitle>
+            <CardDescription>First message and average response times throughout the day</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={300}>
+              <AreaChart data={analytics.responseTimeByHour}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="hour" stroke="#64748b" />
+                <YAxis stroke="#64748b" />
+                <Tooltip 
+                  formatter={(value) => [`${value}s`, '']}
+                  contentStyle={{ 
+                    backgroundColor: 'white', 
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
+                  }} 
+                />
+                <Area 
+                  type="monotone" 
+                  dataKey="firstResponse" 
+                  stackId="1" 
+                  stroke="#6366f1" 
+                  fill="#6366f1" 
+                  fillOpacity={0.6}
+                  name="First Response Time"
+                />
+                <Area 
+                  type="monotone" 
+                  dataKey="avgResponse" 
+                  stackId="2" 
+                  stroke="#8b5cf6" 
+                  fill="#8b5cf6" 
+                  fillOpacity={0.4}
+                  name="Avg Response Time"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
           </CardContent>
         </Card>
       </div>
