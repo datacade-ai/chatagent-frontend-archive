@@ -789,6 +789,11 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                         />
                                       </span>
                                     )}
+                                    {ticket.channel && ticket.channel === 'playground' && (
+                                      <span className="absolute top-10 left-5 rounded-full bg-black shadow text-white px-1" style={{fontSize: '10px'}}>
+                                        playground
+                                      </span>
+                                    )}
                                   </div>
                                 </div>
                                 <div className="flex-1 min-w-0">
