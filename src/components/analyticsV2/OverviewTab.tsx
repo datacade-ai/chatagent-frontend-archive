@@ -1,6 +1,20 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from "recharts";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
+import { useState } from "react";
+
+interface SubtagData {
+  name: string;
+  conversations: number;
+  percentage: number;
+}
+
+interface TagData {
+  tagName: string;
+  conversations: number;
+  percentage: number;
+  subtags: SubtagData[];
+}
 
 interface ProcessedAnalytics {
   totalConversations: number;
@@ -21,6 +35,7 @@ interface ProcessedAnalytics {
   responseTimeByHour: ResponseTimeData[];
   handoffData: HandoffData[];
   resolutionDistribution: ResolutionData[];
+  tagsData: TagData[];
   isLoading: boolean;
   error: string | null;
 }
@@ -61,6 +76,18 @@ interface ResolutionData {
 }
 
 export const OverviewTab = ({ analytics }: OverviewTabProps) => {
+  const [expandedTags, setExpandedTags] = useState<Set<string>>(new Set());
+
+  const toggleTag = (tagName: string) => {
+    const newExpandedTags = new Set(expandedTags);
+    if (newExpandedTags.has(tagName)) {
+      newExpandedTags.delete(tagName);
+    } else {
+      newExpandedTags.add(tagName);
+    }
+    setExpandedTags(newExpandedTags);
+  };
+
   if (analytics.isLoading) {
     return (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -114,7 +141,7 @@ export const OverviewTab = ({ analytics }: OverviewTabProps) => {
                 tickLine={false}
                 axisLine={false}
               />
-              <Tooltip 
+              <RechartsTooltip 
                 contentStyle={{ 
                   backgroundColor: 'white', 
                   border: '1px solid #e2e8f0',
@@ -195,7 +222,7 @@ export const OverviewTab = ({ analytics }: OverviewTabProps) => {
                   <Cell key={`cell-${index}`} fill={entry.color} />
                 ))}
               </Pie>
-              <Tooltip 
+              <RechartsTooltip 
                 formatter={(value) => [`${value}%`, 'Percentage']}
                 contentStyle={{ 
                   backgroundColor: 'white', 
@@ -262,25 +289,11 @@ export const OverviewTab = ({ analytics }: OverviewTabProps) => {
             <p className="text-xs text-slate-500 mt-1">Average response time across all conversations</p>
           </div>
           
-          {/* <div>
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-sm text-slate-600">Human Escalation Rate</span>
-              <span className="text-sm font-medium text-slate-900">
-                {totalMetrics.totalConversations > 0 
-                  ? Math.round(((totalMetrics.humanHandoff + totalMetrics.humanTakeover) / totalMetrics.totalConversations) * 100 * 10) / 10 
-                  : 0}%
-              </span>
-            </div>
-            <Progress 
-              value={totalMetrics.totalConversations > 0 
-                ? ((totalMetrics.humanHandoff + totalMetrics.humanTakeover) / totalMetrics.totalConversations) * 100 
-                : 0} 
-              className="h-2" 
-            />
-            <p className="text-xs text-slate-500 mt-1">Conversations requiring human assistance</p>
-          </div> */}
+          
         </CardContent>
       </Card>
+
+      
     </div>
   );
 };
