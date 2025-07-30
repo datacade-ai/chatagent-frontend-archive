@@ -8,10 +8,7 @@ class TagService {
     }
 
     async createOrUpdateTag(agentId: string, tagName: string, subTags: string[] = [],id?:number) {
-        console.log("agentId",agentId)
-        console.log("tagName",tagName)
-        console.log("subTags",subTags)
-        console.log("==============================")
+        
         if (id) {
             const tag = await tagsManagerAdmin.updateTag(id,subTags,tagName)
             return tag
