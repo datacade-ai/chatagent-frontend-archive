@@ -2,8 +2,8 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AIMetricsTab } from "@/components/analyticsV2/AIMetricsTabs";
-import { HumanMetricsTab } from "@/components/analyticsV2/HumanMetricsTab";
 import { OverviewTab } from "@/components/analyticsV2/OverviewTab";
+import { ConversationAnalysisTab } from "@/components/analyticsV2/ConversationAnalysisTab";
 import { DashboardHeader } from "@/components/analyticsV2/DashboardHeader";
 import { Bot, Users, TrendingUp, MessageSquare } from "lucide-react";
 import { useState } from "react";
@@ -35,17 +35,13 @@ const Index = () => {
   };
 
   return (
-    // <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
-    <div className="min-h-screen">
+  <div className="min-h-screen">
       <div className="container mx-auto px-6 py-8">
         <DashboardHeader dateRange={dateRange} onDateRangeChange={handleDateRangeChange} />
         
-        {/* Date Range Picker */}
-        {/* Removed: The date range picker is now in the header */}
-        
         {/* Key Metrics Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          {/* <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"> */}
+         
           <Card className="bg-white border shadow-none hover:shadow-md transition-all duration-300 hover:scale-105">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-slate-600">Total Conversations</CardTitle>
@@ -95,7 +91,7 @@ const Index = () => {
         <Card className="bg-white border-none shadow-none">
           <CardContent className="p-6">
             <Tabs defaultValue="overview" className="w-full">
-              <TabsList className="grid w-full grid-cols-2 bg-slate-100 rounded-lg p-1">
+              <TabsList className="grid w-full grid-cols-3 bg-slate-100 rounded-lg p-1">
                 <TabsTrigger 
                   value="overview" 
                   className="w-full data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all"
@@ -108,12 +104,12 @@ const Index = () => {
                 >
                   AI Metrics
                 </TabsTrigger>
-                {/* <TabsTrigger 
-                  value="human-metrics" 
-                  className="data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all"
+                <TabsTrigger 
+                  value="conversation-analysis" 
+                  className="w-full data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all"
                 >
-                  Human Metrics
-                </TabsTrigger> */}
+                  Conversation Analysis
+                </TabsTrigger>
               </TabsList>
               
               <TabsContent value="overview" className="mt-6">
@@ -128,9 +124,12 @@ const Index = () => {
                 />
               </TabsContent>
               
-              {/* <TabsContent value="human-metrics" className="mt-6">
-                <HumanMetricsTab />
-              </TabsContent> */}
+              <TabsContent value="conversation-analysis" className="mt-6">
+                <ConversationAnalysisTab 
+                  analytics={analytics}
+                />
+              </TabsContent>
+              
             </Tabs>
           </CardContent>
         </Card>

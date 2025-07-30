@@ -41,6 +41,12 @@ interface ConversationSummaryData {
     sentiment: string;
 }
 
+interface TagsSummaryData {
+    tag_name: string;
+    subtags: string;
+    conversations: number;
+}
+
 export class AnalyticsRepository extends ClientBaseManager<Analytics> {
     tablename = "conversations";
 
@@ -86,6 +92,26 @@ export class AnalyticsRepository extends ClientBaseManager<Analytics> {
             return null;
         }
     } // timeseries
+
+    async getTagsSummary(agentId: string, fromDate: string, toDate: string): Promise<TagsSummaryData[] | null> {
+        try {
+            const { data, error } = await this.getClient().rpc('get_conversation_tags_summary', {
+                from_date: fromDate,
+                input_agent_id: agentId,
+                to_date: toDate
+            });
+
+            if (error) {
+                console.error('Database error:', error);
+                return null;
+            }
+            
+            return data;
+        } catch (error) {
+            console.error('Error in getTagsSummary:', error);
+            return null;
+        }
+    }
 }
 
 export type { AgentSummaryData, ConversationSummaryData };
