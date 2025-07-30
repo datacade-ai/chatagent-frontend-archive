@@ -27,7 +27,8 @@ class ConversationService {
     async summarizeAndUpdateConversation(conversationId: string) {
         const { summary,tags,sentiment } = await this.summarizeConversation(conversationId)
         await conversationTagService.untagAllConversation(conversationId);
-        await Promise.all(tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags)))
+        const {organization_id} = await conversationManagerAdmin.getConversationById(conversationId)
+        await Promise.all(tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, organization_id)))
         await conversationManagerAdmin.updateConversation(conversationId, { summary, sentiment });
         
         return conversationManagerAdmin.getConversationById(conversationId)
@@ -219,7 +220,7 @@ class ConversationService {
         await Promise.all([
             manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary: summary.summary, sentiment: summary.sentiment, handoff_by: handedoffBy, handoff_at: new Date()  }),
             this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId),
-            ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags))
+            ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, conversation.organization_id))
         ])
 
         return conversation
@@ -256,7 +257,7 @@ class ConversationService {
         await Promise.all([
             manager.updateConversation(conversationId, { is_closed: isClosed, summary: summary.summary, sentiment: summary.sentiment, closed_by: closedBy, closed_at: new Date() }),
             this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open"}`, channel, conversationId ),
-            ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags))
+            ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, conversation.organization_id))
         ])
 
         if ( ! isClosed ) return conversation
