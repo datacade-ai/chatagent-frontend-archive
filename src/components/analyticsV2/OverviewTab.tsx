@@ -1,9 +1,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from "recharts";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { useState } from "react";
-import { ChevronDown, ChevronRight, InfoIcon } from "lucide-react";
-import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 
 interface SubtagData {
   name: string;
@@ -291,97 +289,11 @@ export const OverviewTab = ({ analytics }: OverviewTabProps) => {
             <p className="text-xs text-slate-500 mt-1">Average response time across all conversations</p>
           </div>
           
-          {/* <div>
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-sm text-slate-600">Human Escalation Rate</span>
-              <span className="text-sm font-medium text-slate-900">
-                {totalMetrics.totalConversations > 0 
-                  ? Math.round(((totalMetrics.humanHandoff + totalMetrics.humanTakeover) / totalMetrics.totalConversations) * 100 * 10) / 10 
-                  : 0}%
-              </span>
-            </div>
-            <Progress 
-              value={totalMetrics.totalConversations > 0 
-                ? ((totalMetrics.humanHandoff + totalMetrics.humanTakeover) / totalMetrics.totalConversations) * 100 
-                : 0} 
-              className="h-2" 
-            />
-            <p className="text-xs text-slate-500 mt-1">Conversations requiring human assistance</p>
-          </div> */}
+          
         </CardContent>
       </Card>
 
-      {/* Conversation Tags */}
-      <Card className="lg:col-span-2 bg-gradient-to-r from-orange-50 to-amber-50 border shadow-none">
-        <CardHeader>
-          <CardTitle className="flex items-center">
-            <span className="text-slate-900">
-            Conversation Tags
-            </span>
-            <span className="ml-2">
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger>
-                    <InfoIcon className="w-4 h-4 text-slate-500" />
-                  </TooltipTrigger>
-              <TooltipContent>
-                <p>
-                  Percentage of conversations tagged as
-                </p>
-              </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            </span>
-          </CardTitle>
-          <CardDescription>Tag distribution across all conversations</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {analytics.tagsData && analytics.tagsData.length > 0 ? (
-            <div className="space-y-3">
-              {analytics.tagsData.map((tag) => (
-                <div key={tag.tagName} className="border border-slate-200 rounded-lg bg-white">
-                  <button
-                    onClick={() => toggleTag(tag.tagName)}
-                    className="w-full flex items-center justify-between p-4 hover:bg-slate-50 transition-colors duration-200 rounded-lg"
-                  >
-                    <div className="flex items-center gap-3">
-                      {expandedTags.has(tag.tagName) ? (
-                        <ChevronDown className="w-4 h-4 text-slate-500" />
-                      ) : (
-                        <ChevronRight className="w-4 h-4 text-slate-500" />
-                      )}
-                      <span className="font-medium text-slate-900">{tag.tagName}</span>
-                      <span className="text-sm text-slate-500">({tag.conversations} conversations)</span>
-                    </div>
-                    <span className="text-sm font-semibold text-slate-900">{tag.percentage}%</span>
-                  </button>
-                  
-                  {expandedTags.has(tag.tagName) && (
-                    <div className="px-4 pb-4">
-                      <div className="pl-7 space-y-2 border-l-2 border-slate-200 ml-2">
-                        {tag.subtags.map((subtag, index) => (
-                          <div key={index} className="flex items-center justify-between py-2 px-3 bg-slate-50 rounded-md">
-                            <div className="flex items-center gap-2">
-                              <div className="w-2 h-2 rounded-full bg-slate-400"></div>
-                              <span className="text-sm text-slate-700">{subtag.name}</span>
-                              <span className="text-xs text-slate-500">({subtag.conversations})</span>
-                            </div>
-                            <span className="text-sm font-medium text-slate-900">{subtag.percentage}%</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-8">
-              <div className="text-slate-500">No tag data available</div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      
     </div>
   );
 };
