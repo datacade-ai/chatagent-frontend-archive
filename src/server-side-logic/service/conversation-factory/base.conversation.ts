@@ -23,6 +23,8 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
       if (  detail.sender_type === SenderDetailType.AI && tools_used?.length ) {
         await this.createConversationDetailToolCalls( conversationDetail.id as number, tools_used, sources );
       }
+
+      return conversationDetail
     }
   
     private async createConversationDetailToolCalls( conversationDetailId: number,tools: ToolUsed[], sources: string[] = [] ) {
@@ -43,11 +45,12 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
 
     async processMessages( conversation: Conversation, agentId: string, metadata:object = {} ): Promise<ConversationDetail> {
       let detail:ConversationDetail | null = null
+
       const conversationId = conversation.id;  
 
       for (const m of this.messages) {
 
-        detail = {
+       const savedDetail = {
           conversation_id: conversationId,
           message: m.text,
           sender_type: SenderDetailType.USER,
@@ -56,7 +59,7 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
           file_url: m.metadata?.fileUrl,
         };
 
-        await this.saveAndBroadcast(detail);
+        detail = await this.saveAndBroadcast(savedDetail);
 
       }
   
@@ -75,8 +78,8 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
         no_of_requests: ai.usage.requests
       };
   
-      await this.saveAndBroadcast(aiDetail, ai.tools_used, ai.sources);
+      const savedDetail = await this.saveAndBroadcast(aiDetail, ai.tools_used, ai.sources);
 
-      return aiDetail;
+      return savedDetail;
     }
   }
