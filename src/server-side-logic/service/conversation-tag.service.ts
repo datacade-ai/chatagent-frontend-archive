@@ -7,8 +7,8 @@ export class ConversationTagService {
         return conversationTagsManager.getConversationTags(conversationId);
     }
 
-    async tagConversation(conversationId: string, tagName: string, subTags: string[] | string) {
-        return conversationTagsManager.tagConversation(conversationId, tagName, subTags);
+    async tagConversation(conversationId: string, tagName: string, subTags: string[] | string, organizationId: string) {
+        return conversationTagsManager.tagConversation(conversationId, tagName, subTags, organizationId);
     }
 
     async untagConversation(conversationId: string, tagName: string) {

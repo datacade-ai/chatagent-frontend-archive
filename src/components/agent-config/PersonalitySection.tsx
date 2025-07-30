@@ -178,7 +178,6 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
     const genderText = gend === 'male' ? 'His' : gend === 'female' ? 'Her' : 'Their';
     const structuredSentence = `You are ${name}, working for the organization ${org}. Your gender is ${gend}.`;
     const fullIdentity = additional ? `${structuredSentence} ${additional}` : structuredSentence;
-    // console.log('Generated identity:', fullIdentity); // Debug log
     setIdentity(fullIdentity);
     onModify();
   }, [onModify]);
@@ -295,9 +294,6 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
 
   useEffect(() => {
     if (currentData && !isInitialized) {
-      console.log('Initializing with currentData:', currentData); // Debug log
-      console.log('Metadata from currentData:', currentData.metadata); // Debug log
-      
       setIdentity(currentData.identity || `You are Alex, a professional customer support assistant working for TechCorp Solutions.`);
       setObjective(currentData.objective || `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
       setTone(currentData.tone || defaultTone);
@@ -316,13 +312,11 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
       
       // Use metadata directly - no parsing needed!
       if (currentData.metadata) {
-        console.log('Using metadata values:', currentData.metadata); // Debug log
         setAgentName(currentData.metadata.agentName || 'Alex');
         setOrganization(currentData.metadata.organization || 'TechCorp Solutions');
         setGender(currentData.metadata.gender || 'male');
         setAdditionalIdentity(currentData.metadata.additionalIdentity || 'You have 5+ years of experience in technical support and customer service.');
       } else {
-        console.log('No metadata found, using defaults'); // Debug log
         setAgentName('Alex');
         setOrganization('TechCorp Solutions');
         setGender('male');
@@ -365,7 +359,6 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   }, [isInitialized, identity, objective, tone, emojiInstructions, understandsLanguages, respondsLanguages, responseGuidelines, complexIssues, resolutionSteps, agentName, organization, gender, additionalIdentity, emojiUsage, customEmojiPrompt, customLanguagePrompt, organizationObjective]);
 
   const url = window.location.href;
-  console.log('url', url);
   return (
     <div className="space-y-6">
       {!url.includes('chatbot-builder') && (
@@ -457,6 +450,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                     id="organization-objective"
                     value={organizationObjective}
                     onChange={(e) => handleOrganizationObjectiveChange(e.target.value)}
+                    
                     placeholder="Add any additional background, experience, role details, or goals..."
                     className="mt-2 min-h-[80px] text-sm"
                     rows={3}

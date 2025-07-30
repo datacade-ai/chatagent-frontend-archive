@@ -1,7 +1,7 @@
 import { conversationService } from "./conversation.service"
-import { Conversation } from "../models/conversation.repository"
-import { APISource } from "@/enum/api.channel.enum"
 import { agentManagerAdmin } from "../models/agent.repository"
+import { inngest } from '@/inngest/client';
+import { SendEventOutput } from "inngest/types";
 
 class AgentService {
 
@@ -12,17 +12,22 @@ class AgentService {
 
         if( agent.is_active === is_active ) throw new Error("Agent is already in the same state")
 
-        const promises: Promise<Conversation>[] = []
+        const promises: Promise<SendEventOutput<{ id: string; }>>[] = []
 
         if( ! is_active ) {
 
             const conversations = await conversationService.getAiConversationsByAgentId(agentId)
-
             conversations.forEach(conversation => {
-                promises.push(conversationService.changeStatusToHuman(conversation.id, APISource.INTERNAL))
+                promises.push(inngest.send({
+                    id: `conversation/handover/${conversation.id}`,
+                    name: 'conversation/handover',
+                    data: {
+                        conversationId: conversation.id
+                    }
+                }))
             })
 
-            await Promise.all(promises)
+            await Promise.allSettled(promises)
         }
 
         await agentManagerAdmin.updateActiveStatus(agentId, is_active)
