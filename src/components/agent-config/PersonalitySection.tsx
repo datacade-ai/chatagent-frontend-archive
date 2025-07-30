@@ -456,7 +456,8 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                   <Textarea
                     id="organization-objective"
                     value={organizationObjective}
-                    onChange={(e) => handleAdditionalIdentityChange(e.target.value)}
+                    onChange={(e) => handleOrganizationObjectiveChange(e.target.value)}
+                    
                     placeholder="Add any additional background, experience, role details, or goals..."
                     className="mt-2 min-h-[80px] text-sm"
                     rows={3}

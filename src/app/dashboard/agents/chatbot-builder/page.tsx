@@ -413,17 +413,17 @@ export default function ChatbotBuilder() {
     }
   };
 
-  const handleNext = () => {
-    if (currentStep === "agent") {
-      if (!selectedAgentId) {
-        setShowCreateAgentNotification(true);
-        return;
-      }
-      setCurrentStep("knowledge");
-    } else if (currentStep === "knowledge") {
-      setCurrentStep("playground");
-    }
-  };
+  // const handleNext = () => {
+  //   if (currentStep === "agent") {
+  //     if (!selectedAgentId) {
+  //       setShowCreateAgentNotification(true);
+  //       return;
+  //     }
+  //     setCurrentStep("knowledge");
+  //   } else if (currentStep === "knowledge") {
+  //     setCurrentStep("playground");
+  //   }
+  // };
 
   const handleStepChange = (step: BuilderStep) => {
     // Only allow navigation to other steps if we have an agent or if going to the agent step
