@@ -1,8 +1,8 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, ScatterChart, Scatter } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, } from "recharts";
 import { Bot, Clock, MessageCircle, ArrowRight, TrendingUp, Users } from "lucide-react";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Pie, PieChart, Cell } from "recharts";
+// import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Pie, PieChart, Cell, LineChart, Line } from "recharts";
 
 interface DayData {
   date: string;
@@ -79,6 +79,164 @@ interface AIMetricsTabProps {
 }
 
 export const AIMetricsTab = ({ analytics }: AIMetricsTabProps) => {
+
+  let dummy= [
+    {
+      "date": "Jul 01",
+      "total": 2,
+      "positive": 0,
+      "negative": 0,
+      "neutral": 7,
+      "sortDate": "2025-06-30T19:00:00.000Z"
+    },
+    {
+      "date": "Jul 02",
+      "total": 2,
+      "positive": 10,
+      "negative": 0,
+      "neutral": 2,
+      "sortDate": "2025-07-01T19:00:00.000Z"
+    },
+    {
+      "date": "Jul 03",
+      "total": 15,
+      "positive": 50,
+      "negative": 31,
+      "neutral": 14,
+      "sortDate": "2025-07-02T19:00:00.000Z"
+    },
+    {
+      "date": "Jul 04",
+      "total": 12,
+      "positive": 20,
+      "negative": 10,
+      "neutral": 12,
+      "sortDate": "2025-07-03T19:00:00.000Z"
+    },
+    {
+      "date": "Jul 07",
+      "total": 2,
+      "positive": 44,
+      "negative": 10,
+      "neutral": 2,
+      "sortDate": "2025-07-06T19:00:00.000Z"
+    },
+    {
+      "date": "Jul 09",
+      "total": 16,
+      "positive": 20,
+      "negative": 0,
+      "neutral": 16,
+      "sortDate": "2025-07-08T19:00:00.000Z"
+    },
+    {
+      "date": "Jul 10",
+      "total": 1,
+      "positive": 0,
+      "negative": 20,
+      "neutral": 1,
+      "sortDate": "2025-07-09T19:00:00.000Z"
+    },
+    {
+      "date": "Jul 11",
+      "total": 14,
+      "positive": 0,
+      "negative": 40,
+      "neutral": 14,
+      "sortDate": "2025-07-10T19:00:00.000Z"
+    },
+    {
+      "date": "Jul 12",
+      "total": 4,
+      "positive": 111,
+      "negative": 1,
+      "neutral": 3,
+      "sortDate": "2025-07-11T19:00:00.000Z"
+    },
+    {
+      "date": "Jul 14",
+      "total": 45,
+      "positive": 20,
+      "negative": 1,
+      "neutral": 44,
+      "sortDate": "2025-07-13T19:00:00.000Z"
+    },
+    {
+      "date": "Jul 15",
+      "total": 8,
+      "positive": 20,
+      "negative": 0,
+      "neutral": 8,
+      "sortDate": "2025-07-14T19:00:00.000Z"
+    },
+    {
+      "date": "Jul 16",
+      "total": 6,
+      "positive": 0,
+      "negative": 30,
+      "neutral": 6,
+      "sortDate": "2025-07-15T19:00:00.000Z"
+    },
+    {
+      "date": "Jul 17",
+      "total": 31,
+      "positive": 20,
+      "negative": 30,
+      "neutral": 31,
+      "sortDate": "2025-07-16T19:00:00.000Z"
+    },
+    {
+      "date": "Jul 18",
+      "total": 19,
+      "positive": 89,
+      "negative": 20,
+      "neutral": 19,
+      "sortDate": "2025-07-17T19:00:00.000Z"
+    },
+    {
+      "date": "Jul 22",
+      "total": 1,
+      "positive": 20,
+      "negative": 0,
+      "neutral": 1,
+      "sortDate": "2025-07-21T19:00:00.000Z"
+    },
+    {
+      "date": "Jul 23",
+      "total": 5,
+      "positive": 1,
+      "negative": 2,
+      "neutral": 2,
+      "sortDate": "2025-07-22T19:00:00.000Z"
+    },
+    {
+      "date": "Jul 24",
+      "total": 1,
+      "positive": 0,
+      "negative": 1,
+      "neutral": 0,
+      "sortDate": "2025-07-23T19:00:00.000Z"
+    },
+    {
+      "date": "Jul 29",
+      "total": 2,
+      "positive": 0,
+      "negative": 0,
+      "neutral": 2,
+      "sortDate": "2025-07-28T19:00:00.000Z"
+    },
+    {
+      "date": "Jul 30",
+      "total": 191,
+      "positive": 0,
+      "negative": 3,
+      "neutral": 188,
+      "sortDate": "2025-07-29T19:00:00.000Z"
+    }
+  ]
+
+  console.log('analytics', analytics);
+  console.log('analytics.conversationTimeSeriesData', analytics.conversationTimeSeriesData);
   if (analytics.isLoading) {
     return (
       <div className="space-y-6">
@@ -250,7 +408,7 @@ export const AIMetricsTab = ({ analytics }: AIMetricsTabProps) => {
           <CardContent>
             {analytics.conversationTimeSeriesData.length > 0 ? (
               <ResponsiveContainer width="100%" height={350}>
-                <AreaChart data={analytics.conversationTimeSeriesData}>
+                <LineChart data={analytics.conversationTimeSeriesData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                   <XAxis dataKey="date" stroke="#64748b" />
                   <YAxis stroke="#64748b" />
@@ -264,39 +422,56 @@ export const AIMetricsTab = ({ analytics }: AIMetricsTabProps) => {
                     formatter={(value, name) => {
                       const displayName = name === 'positive' ? 'Positive' : 
                                         name === 'negative' ? 'Negative' : 
-                                        name === 'neutral' ? 'Neutral' : 
-                                        name === 'total' ? 'Total' : name;
+                                        name === 'neutral' ? 'Neutral' : name;
                       return [value, displayName];
                     }}
                   />
-                  <Area 
+                  <Line 
                     type="monotone" 
                     dataKey="positive" 
-                    stackId="1" 
                     stroke="#10b981" 
-                    fill="#10b981" 
-                    fillOpacity={0.8}
+                    strokeWidth={2}
+                    dot={{ fill: '#ffffff', stroke: '#10b981', strokeWidth: 2, r: 4 }}
+                    activeDot={{ 
+                      r: 6, 
+                      fill: '#10b981', 
+                      stroke: '#ffffff', 
+                      strokeWidth: 3,
+                      filter: 'drop-shadow(0 2px 4px rgba(16, 185, 129, 0.3))'
+                    }}
                     name="positive"
                   />
-                  <Area 
+                  <Line 
                     type="monotone" 
                     dataKey="neutral" 
-                    stackId="1" 
-                    stroke="#6b7280" 
-                    fill="#6b7280" 
-                    fillOpacity={0.6}
+                    stroke="#f59e0b" 
+                strokeWidth={2}
+                dot={{ fill: '#ffffff', stroke: '#f59e0b', strokeWidth: 2, r: 4 }}
+                activeDot={{ 
+                  r: 6, 
+                  fill: '#f59e0b', 
+                  stroke: '#ffffff', 
+                  strokeWidth: 3,
+                  filter: 'drop-shadow(0 2px 4px rgba(245, 158, 11, 0.3))'
+                }}
                     name="neutral"
                   />
-                  <Area 
+                  <Line 
                     type="monotone" 
                     dataKey="negative" 
-                    stackId="1" 
                     stroke="#ef4444" 
-                    fill="#ef4444" 
-                    fillOpacity={0.8}
+                strokeWidth={2}
+                dot={{ fill: '#ffffff', stroke: '#ef4444', strokeWidth: 2, r: 4 }}
+                activeDot={{ 
+                  r: 6, 
+                  fill: '#ef4444', 
+                  stroke: '#ffffff', 
+                  strokeWidth: 3,
+                  filter: 'drop-shadow(0 2px 4px rgba(239, 68, 68, 0.3))'
+                }}
                     name="negative"
                   />
-                </AreaChart>
+                </LineChart>
               </ResponsiveContainer>
             ) : (
               <div className="flex items-center justify-center h-80">
@@ -307,6 +482,7 @@ export const AIMetricsTab = ({ analytics }: AIMetricsTabProps) => {
               </div>
             )}
           </CardContent>
+          
         </Card>
       </div>
       

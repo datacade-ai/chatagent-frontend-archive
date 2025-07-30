@@ -2,7 +2,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AIMetricsTab } from "@/components/analyticsV2/AIMetricsTabs";
-import { HumanMetricsTab } from "@/components/analyticsV2/HumanMetricsTab";
 import { OverviewTab } from "@/components/analyticsV2/OverviewTab";
 import { DashboardHeader } from "@/components/analyticsV2/DashboardHeader";
 import { Bot, Users, TrendingUp, MessageSquare } from "lucide-react";
