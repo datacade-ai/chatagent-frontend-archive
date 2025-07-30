@@ -305,7 +305,6 @@ export default function ChatbotBuilder() {
           .eq("agent_id", selectedAgentId);
 
         if (kbError) throw kbError;
-        console.log('agentId -->', selectedAgentId);
         
         setKnowledgeBasesData(knowledgeBasesData);
 
@@ -315,9 +314,6 @@ export default function ChatbotBuilder() {
     fetchAgentKnowledgeBases();
   }, [currentStep, refetchSourcesCreateAgent, refetchSourcesFromPage]);
 
-  useEffect(() => {
-    console.log('knowledgeBasesData -->', knowledgeBasesData);
-  }, [knowledgeBasesData]);
 
   const handleRemoveKnowledgeBase = async (knowledgeBaseId: string) => {
     try {
@@ -325,7 +321,7 @@ export default function ChatbotBuilder() {
       setDeletingKnowledgeBaseId(knowledgeBaseId);
       
       const supabase = createClient();
-      console.log('knowledgeBaseId for remove', knowledgeBaseId);
+      
   
       // First remove the relationship from knowledge_bases table
       const { error: relationError } = await supabase
@@ -375,7 +371,6 @@ export default function ChatbotBuilder() {
       // After everything is done, reset the deleting state
       setDeletingKnowledgeBaseId(null);
       setRefetchSources(!refetchSources);
-      // setDataDeleted(!dataDeleted);
   
     } catch (err) {
       console.error("Error removing knowledge base:", err);
@@ -392,9 +387,6 @@ export default function ChatbotBuilder() {
 
   // Handler for knowledge base selection/upload
   const handleKnowledgeBaseSelected = (knowledgeBaseId: string) => {
-    // setSelectedKnowledgeBaseId(knowledgeBaseId);
-    // setCurrentStep("playground");
-    console.log('knowledgeBaseId -->', knowledgeBaseId);
   };
 
   const handleKnowledgeBaseStateChange = (newState: typeof knowledgeBaseState) => {
@@ -412,18 +404,6 @@ export default function ChatbotBuilder() {
       setCurrentStep("knowledge");
     }
   };
-
-  // const handleNext = () => {
-  //   if (currentStep === "agent") {
-  //     if (!selectedAgentId) {
-  //       setShowCreateAgentNotification(true);
-  //       return;
-  //     }
-  //     setCurrentStep("knowledge");
-  //   } else if (currentStep === "knowledge") {
-  //     setCurrentStep("playground");
-  //   }
-  // };
 
   const handleStepChange = (step: BuilderStep) => {
     // Only allow navigation to other steps if we have an agent or if going to the agent step
@@ -575,17 +555,6 @@ export default function ChatbotBuilder() {
               
               
             </div>
-
-            {/* <Button
-                  variant="outline"
-                  onClick={handleNext}
-                  className={`flex items-center gap-1 rounded-full ${
-                    currentStep === "playground" || currentStep === "agent" ? "hidden" : ""
-                  }`}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                  
-            </Button> */}
             {currentStep === "playground" && (
               <Button variant="outline" onClick={() => handleNavigation("/dashboard/agents")} className="flex items-center gap-1 rounded-full">
                 Done
