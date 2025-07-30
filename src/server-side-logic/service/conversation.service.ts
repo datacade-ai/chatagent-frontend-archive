@@ -11,6 +11,7 @@ import { ConversationChannelFactory } from "./conversation-factory/factory";
 import { WidgetMessage } from "../interface/widget.message.interface";
 import { instagramAccountManagerAdmin } from "../models/instagram-account.repository";
 import { conversationTagService } from "./conversation-tag.service";
+import { agentService } from "./agent.service";
 
 class ConversationService {
 
@@ -60,9 +61,11 @@ class ConversationService {
 
         if ( ! subscriptionOrganization ) throw new Error("Subscription for organization not found")
 
+        const agent = await agentService.getAgentDetailsById(agentId)
+
         const { feature_consumption, feature_capacity } = subscriptionOrganization
 
-        if ( feature_consumption.conversations >= feature_capacity.conversations ) conversationStatus = ConversationStatus.HUMAN
+        if ( feature_consumption.conversations >= feature_capacity.conversations || ! agent.is_active ) conversationStatus = ConversationStatus.HUMAN
 
         const createConversation: CreateConversation = {
             agent_id: agentId,
@@ -93,14 +96,14 @@ class ConversationService {
         return conversationDetail;
     }
 
-    async handleWidgetMessage(agentId: string, organizationId: string, message: WidgetMessage, conversationId?: string) {
+    async handleWidgetMessage(agentId: string, organizationId: string, message: WidgetMessage, conversationChannel: ConversationChannel, conversationId?: string) {
         try {
-            const widgetConversationAdapter = ConversationChannelFactory.create(ConversationChannel.WIDGET)
+            const widgetConversationAdapter = ConversationChannelFactory.create( conversationChannel )
             const widgetMessage: WidgetMessage = { ...message , organizationId }
             await widgetConversationAdapter.mapIncomingPayload(widgetMessage)
 
             if (!conversationId) {
-                const response = await this.initiateConversation(agentId, organizationId,{}, widgetConversationAdapter);
+                const response = await this.initiateConversation(agentId, organizationId, {} , widgetConversationAdapter);
                 return response;
             } else {
                 const response = await this.sendMessageToConversation(conversationId, widgetConversationAdapter,{});
@@ -141,7 +144,7 @@ class ConversationService {
         await this.sendMessageToConversation(conversation.id, whatsappConversationAdapter,{phone_number:customerPhone})
     }
 
-    async handleInstagramMessage( instagramAccountId: string, senderId: string ) {  
+    async handleInstagramMessage( instagramAccountId: string, senderId: string ) {
         let newCustomer: Customer | null = null
         const instagramAccount = await instagramAccountManagerAdmin.getInstagramAccountByAccountId( instagramAccountId )  
         const customer = await customerManager.getCustomerByInstagramAccountId(senderId)
@@ -162,12 +165,12 @@ class ConversationService {
         const conversation = await conversationManagerAdmin.getConversationByCustomerId(customerId)
         const instagramConversationAdapter = ConversationChannelFactory.create(ConversationChannel.INSTAGRAM, { instagramAccountId, senderId })
         await instagramConversationAdapter.mapIncomingPayload()
-
+        
         if ( ! conversation ) {
             await this.initiateConversation(agent_id, organization_id, {instagram_account_id:senderId}, instagramConversationAdapter,customerId )
             return
         }
-        
+
         await this.sendMessageToConversation(conversation.id, instagramConversationAdapter,{instagram_account_id:senderId})
     }
         
@@ -304,6 +307,11 @@ class ConversationService {
         const { channel } = conversation
 
         await this.sendNotificationToChannel(message, channel, conversationId)
+    }
+
+
+    async getAiConversationsByAgentId(agentId: string) {
+        return conversationManagerAdmin.getOpenAiConversationsByAgentId(agentId)
     }
 }
 

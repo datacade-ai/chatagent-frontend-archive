@@ -8,10 +8,8 @@ import DashboardLayout from "@/components/dashboard-layout";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import Image from 'next/image';
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
 import { format } from "date-fns";
-import { CalendarIcon, FilterIcon, X, Filter } from "lucide-react";
+import { X, Filter } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -787,6 +785,11 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                           height={20}
                                           className="object-contain"
                                         />
+                                      </span>
+                                    )}
+                                    {ticket.channel && ticket.channel === 'playground' && (
+                                      <span className="absolute top-10 left-5 rounded-full bg-black shadow text-white px-1" style={{fontSize: '10px'}}>
+                                        playground
                                       </span>
                                     )}
                                   </div>
