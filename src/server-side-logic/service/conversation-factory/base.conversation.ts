@@ -16,10 +16,9 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
     abstract sendNotificationToChannel(text: string, conversationId: string): Promise<void>;
   
     protected async saveAndBroadcast(detail: ConversationDetail, tools_used?: ToolUsed[], sources?: string[] ) {
-      const [conversationDetail] = await Promise.all([
-        conversationDetailManagerAdmin.createConversationDetail(detail),
-        supabaseChannels.sendMessageToChannels( detail.conversation_id, detail, SupabaseEvent.NEW_MESSAGE),
-      ]);
+      const conversationDetail = await conversationDetailManagerAdmin.createConversationDetail(detail)
+      await supabaseChannels.sendMessageToChannels( detail.conversation_id, conversationDetail, SupabaseEvent.NEW_MESSAGE)
+
   
       if (  detail.sender_type === SenderDetailType.AI && tools_used?.length ) {
         await this.createConversationDetailToolCalls( conversationDetail.id as number, tools_used, sources );
