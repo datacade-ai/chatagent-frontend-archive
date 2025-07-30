@@ -145,11 +145,6 @@ class ConversationService {
     }
 
     async handleInstagramMessage( instagramAccountId: string, senderId: string ) {
-        console.log("==============================")
-        console.log("instagramAccountId",instagramAccountId)
-        console.log("senderId",senderId)
-        console.log("==============================")
-
         let newCustomer: Customer | null = null
         const instagramAccount = await instagramAccountManagerAdmin.getInstagramAccountByAccountId( instagramAccountId )  
         const customer = await customerManager.getCustomerByInstagramAccountId(senderId)
@@ -170,16 +165,12 @@ class ConversationService {
         const conversation = await conversationManagerAdmin.getConversationByCustomerId(customerId)
         const instagramConversationAdapter = ConversationChannelFactory.create(ConversationChannel.INSTAGRAM, { instagramAccountId, senderId })
         await instagramConversationAdapter.mapIncomingPayload()
-        console.log("==============================")
-        console.log("conversation",conversation)
-        console.log("==============================")
+        
         if ( ! conversation ) {
             await this.initiateConversation(agent_id, organization_id, {instagram_account_id:senderId}, instagramConversationAdapter,customerId )
             return
         }
-        console.log("==============================")
-        console.log("SENDING MESSAGE TO CONVERSATION")
-        console.log("==============================")
+
         await this.sendMessageToConversation(conversation.id, instagramConversationAdapter,{instagram_account_id:senderId})
     }
         
