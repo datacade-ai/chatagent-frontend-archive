@@ -106,6 +106,10 @@ export class ConversationManager extends BaseManager<Conversation> {
   async getConversationsByAgentId(agentId: string) {
     return this.findMany({ agent_id: agentId }, ["id"])
   }
+
+  async getOpenAiConversationsByAgentId(agentId: string) {
+    return this.findMany({ agent_id: agentId, status: ConversationStatus.AI, is_closed: false }, ["id"], undefined, undefined, undefined, { channel: ConversationChannel.PLAYGROUND })
+  }
 }
 
 export const conversationManager = new ConversationManager();

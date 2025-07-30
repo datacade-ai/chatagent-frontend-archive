@@ -19,7 +19,8 @@ export class ConversationChannelFactory {
         
         return new WhatsappConversation( necsessaryData as { phoneNumberId: string, customerPhone: string } );
 
-      case ConversationChannel.WIDGET || ConversationChannel.PLAYGROUND:
+      case ConversationChannel.WIDGET:
+      case ConversationChannel.PLAYGROUND:
         return new WidgetConversation(channel);
 
       case ConversationChannel.INSTAGRAM:
