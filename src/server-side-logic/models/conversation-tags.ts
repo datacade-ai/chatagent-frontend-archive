@@ -5,6 +5,7 @@ export interface ConversationTags {
     conversation_id: string;
     tag_name: string;
     subtags: string[];
+    organization_id: string;
 }
 
 class ConversationTagsManager extends BaseManager<ConversationTags> {
@@ -18,13 +19,13 @@ class ConversationTagsManager extends BaseManager<ConversationTags> {
         return this.findMany({ conversation_id: conversationId }, ["tag_name", "subtags"]);
     }
 
-    async tagConversation(conversationId: string, tagName: string, subTags: string[] | string) {
+    async tagConversation(conversationId: string, tagName: string, subTags: string[] | string, organizationId: string) {
         const tag = await this.findOne({ conversation_id: conversationId, tag_name: tagName });
         if (tag) {
             const uniqueSubtags = Array.from(new Set([...tag.subtags, ...(Array.isArray(subTags) ? subTags : [subTags])]));
             await this.update({ id: tag.id }, { subtags: uniqueSubtags });
         } else {
-            await this.createOne({ conversation_id: conversationId, tag_name: tagName, subtags: Array.isArray(subTags) ? subTags : [subTags] });
+            await this.createOne({ conversation_id: conversationId, tag_name: tagName, subtags: Array.isArray(subTags) ? subTags : [subTags], organization_id: organizationId });
         }
     }
 
