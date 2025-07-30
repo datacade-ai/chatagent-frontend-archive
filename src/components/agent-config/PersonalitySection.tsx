@@ -23,7 +23,6 @@ interface PersonalitySectionProps {
 }
 
 export function PersonalitySection({ onModify, onDataChange, currentData }: PersonalitySectionProps) {
-  console.log('currentData --->', currentData);
 
   // Function to determine emojiUsage from emoji text
   const getEmojiUsageFromText = (emojiText: string) => {
@@ -41,6 +40,7 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   const [organization, setOrganization] = useState(currentData?.metadata?.organization || 'TechCorp Solutions');
   const [gender, setGender] = useState(currentData?.metadata?.gender || 'male');
   const [additionalIdentity, setAdditionalIdentity] = useState(currentData?.metadata?.additionalIdentity || 'You have 5+ years of experience in technical support and customer service.');
+  const [organizationObjective, setOrganizationObjective] = useState(currentData?.metadata?.organizationObjective || 'You are a professional customer support assistant working for TechCorp Solutions. You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.');
 
   // Combined identity and objectives
   const [identity, setIdentity] = useState(currentData?.identity || `You are Alex, a professional customer support assistant working for TechCorp Solutions.`);
@@ -169,11 +169,15 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
     updateIdentity(agentName, organization, gender, value);
   }, [agentName, organization, gender]);
 
+  const handleOrganizationObjectiveChange = useCallback((value: string) => {
+    setOrganizationObjective(value);
+    updateIdentity(agentName, organization, gender, additionalIdentity);
+  }, [agentName, organization, gender, additionalIdentity]);
+
   const updateIdentity = useCallback((name: string, org: string, gend: string, additional: string) => {
     const genderText = gend === 'male' ? 'His' : gend === 'female' ? 'Her' : 'Their';
     const structuredSentence = `You are ${name}, working for the organization ${org}. Your gender is ${gend}.`;
     const fullIdentity = additional ? `${structuredSentence} ${additional}` : structuredSentence;
-    // console.log('Generated identity:', fullIdentity); // Debug log
     setIdentity(fullIdentity);
     onModify();
   }, [onModify]);
@@ -290,9 +294,6 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
 
   useEffect(() => {
     if (currentData && !isInitialized) {
-      console.log('Initializing with currentData:', currentData); // Debug log
-      console.log('Metadata from currentData:', currentData.metadata); // Debug log
-      
       setIdentity(currentData.identity || `You are Alex, a professional customer support assistant working for TechCorp Solutions.`);
       setObjective(currentData.objective || `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
       setTone(currentData.tone || defaultTone);
@@ -311,13 +312,11 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
       
       // Use metadata directly - no parsing needed!
       if (currentData.metadata) {
-        console.log('Using metadata values:', currentData.metadata); // Debug log
         setAgentName(currentData.metadata.agentName || 'Alex');
         setOrganization(currentData.metadata.organization || 'TechCorp Solutions');
         setGender(currentData.metadata.gender || 'male');
         setAdditionalIdentity(currentData.metadata.additionalIdentity || 'You have 5+ years of experience in technical support and customer service.');
       } else {
-        console.log('No metadata found, using defaults'); // Debug log
         setAgentName('Alex');
         setOrganization('TechCorp Solutions');
         setGender('male');
@@ -348,7 +347,8 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
           agentName,
           organization,
           gender,
-          additionalIdentity
+          additionalIdentity,
+          organizationObjective
         },
         // Keep some legacy fields for compatibility
         emojiUsage,
@@ -356,66 +356,9 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
         customLanguagePrompt
       });
     }
-  }, [isInitialized, identity, objective, tone, emojiInstructions, understandsLanguages, respondsLanguages, responseGuidelines, complexIssues, resolutionSteps, agentName, organization, gender, additionalIdentity, emojiUsage, customEmojiPrompt, customLanguagePrompt]);
+  }, [isInitialized, identity, objective, tone, emojiInstructions, understandsLanguages, respondsLanguages, responseGuidelines, complexIssues, resolutionSteps, agentName, organization, gender, additionalIdentity, emojiUsage, customEmojiPrompt, customLanguagePrompt, organizationObjective]);
 
-  // Generate dynamic preview message based on all settings
-  // const generatePreviewMessage = () => {
-  //   // Extract name from bot identity (first name after "You are")
-  //   const nameMatch = identity.match(/You are (\w+)/i);
-  //   const botName = nameMatch ? nameMatch[1] : 'Assistant';
-
-  //   let baseMessage = '';
-  //   let emoji = '';
-
-  //   // Determine emoji based on usage setting and tone
-  //   if (emojiUsage === 'allowed') {
-  //     emoji = ' 😊';
-  //   }
-
-  //   // Base greeting based on tone
-  //   baseMessage = `Hey there! I'm ${botName}, and I'd be happy to help you with that${emoji}`;
-
-  //   // Add response length context
-  //   let additionalContext = '';
-  //   additionalContext = ' I can provide detailed explanations and walk you through step-by-step solutions to make sure everything is clear and comprehensive.';
-
-  //   // Add language context based on understands and responds languages
-  //   let languageNote = '';
-  //   if (understandsLanguages.length > 1 || respondsLanguages.length > 1 || !understandsLanguages.includes('english') || !respondsLanguages.includes('english')) {
-  //     const languageNames = {
-  //       english: 'English',
-  //       spanish: 'Spanish',
-  //       french: 'French',
-  //       german: 'German',
-  //       italian: 'Italian',
-  //       portuguese: 'Portuguese',
-  //       chinese: 'Chinese',
-  //       japanese: 'Japanese'
-  //     };
-
-  //     const getLanguageDisplayName = (lang: string) => {
-  //       return languageNames[lang as keyof typeof languageNames] ||
-  //         // Format custom language: "hindi-urdu" -> "Hindi Urdu"
-  //         lang.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-  //     };
-
-  //     const understandsLanguageNames = understandsLanguages.map(getLanguageDisplayName).join(', ');
-  //     const respondsLanguageNames = respondsLanguages.map(getLanguageDisplayName).join(', ');
-
-  //     if (understandsLanguages.length === respondsLanguages.length && understandsLanguages.every((lang: string) => respondsLanguages.includes(lang))) {
-  //       languageNote = ` I can communicate in ${respondsLanguageNames}.`;
-  //     } else {
-  //       languageNote = ` I understand ${understandsLanguageNames} and can respond in ${respondsLanguageNames}.`;
-  //     }
-  //   }
-
-  //   // Add custom language handling instructions if provided
-  //   const languageHandlingInstructions = customLanguagePrompt ? ` ${customLanguagePrompt}` : '';
-
-  //   return baseMessage + additionalContext + languageNote + languageHandlingInstructions;
-  // };
   const url = window.location.href;
-  console.log('url', url);
   return (
     <div className="space-y-6">
       {!url.includes('chatbot-builder') && (
@@ -496,12 +439,29 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
                     rows={3}
                   />
                 </div>
+                <div>
+                <div className="flex items-center gap-2 text-sm">
+                  <span>What does</span>
+                  <span className="font-bold">{organization ? organization : 'your organization'}</span>
+                  <span>do?</span>
+                </div>
+                <div>
+                  <Textarea
+                    id="organization-objective"
+                    value={organizationObjective}
+                    onChange={(e) => handleOrganizationObjectiveChange(e.target.value)}
+                    
+                    placeholder="Add any additional background, experience, role details, or goals..."
+                    className="mt-2 min-h-[80px] text-sm"
+                    rows={3}
+                  />
+                </div>
+                </div>
               </div>
 
             </div>
             <div>
               <div className="flex items-center gap-2">
-
                 <Label htmlFor="agent-objective" className="text-base font-medium">Objective</Label>
                 <TooltipProvider>
                   <Tooltip>
@@ -528,73 +488,16 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
             </div>
           </CardContent>
         </Card>
-
-
-
         {/* Communication Tone */}
         <Card className="border-sm hover:border-purple-200 transition-colors">
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
               <MessageCircle className="h-5 w-5 text-purple-500" />
               Communication Tone
-              {/* <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowCustomTone(!showCustomTone)}
-                className="ml-auto h-6 w-6 p-0"
-              >
-                <Plus className="h-3 w-3" />
-              </Button> */}
             </CardTitle>
             <CardDescription>How formal or casual should responses be?</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {/* <RadioGroup value={toneStyle} onValueChange={handleToneStyleChange} className="space-y-3">
-              <div className="flex items-start space-x-3 p-3 rounded-lg border hover:bg-gray-50 transition-colors">
-                <RadioGroupItem value="professional" id="professional" className="mt-1" />
-                <div>
-                  <Label htmlFor="professional" className="font-medium cursor-pointer text-base">
-                    Professional and Polite
-                  </Label>
-                  <p className="text-sm text-gray-600 mt-1">
-                    "Good day! I'll be pleased to assist you with your inquiry."
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start space-x-3 p-3 rounded-lg border hover:bg-gray-50 transition-colors">
-                <RadioGroupItem value="friendly" id="friendly" className="mt-1" />
-                <div>
-                  <Label htmlFor="friendly" className="font-medium cursor-pointer text-base">
-                    Friendly and Casual
-                  </Label>
-                  <p className="text-sm text-gray-600 mt-1">
-                    "Hey there! I'd be happy to help you with that 😊"
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start space-x-3 p-3 rounded-lg border hover:bg-gray-50 transition-colors">
-                <RadioGroupItem value="casual" id="casual" className="mt-1" />
-                <div>
-                  <Label htmlFor="casual" className="font-medium cursor-pointer text-base">
-                    Casual and Relaxed
-                  </Label>
-                  <p className="text-sm text-gray-600 mt-1">
-                    "Hi! I'm here to help you out with whatever you need."
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start space-x-3 p-3 rounded-lg border hover:bg-gray-50 transition-colors">
-                <RadioGroupItem value="empathetic" id="empathetic" className="mt-1" />
-                <div>
-                  <Label htmlFor="empathetic" className="font-medium cursor-pointer text-base">
-                    Empathetic and Caring
-                  </Label>
-                  <p className="text-sm text-gray-600 mt-1">
-                    "I understand this might be frustrating. Let me help you through this."
-                  </p>
-                </div>
-              </div>
-            </RadioGroup> */}
             {/* Tone Display and Editing */}
             <div className="space-y-3">
               <div className="flex items-center gap-2 mb-3">
@@ -962,47 +865,6 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
 
 
             </div>
-
-            {/* Custom Language Prompt Section */}
-            {/* <div className="border-t pt-4">
-              <div className="flex items-center justify-between mb-3">
-                <Label className="text-base font-medium">Language Handling</Label>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowCustomLanguage(!showCustomLanguage)}
-                  className="h-6 w-6 p-0"
-                >
-                  <Plus className="h-3 w-3" />
-                </Button>
-              </div>
-
-              {showCustomLanguage && (
-                <div className="mt-4 p-4 bg-gray-50 rounded-lg border">
-                  <div className="flex items-center justify-between mb-2">
-                    <Label className="text-sm font-medium">Custom Language Instructions</Label>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowCustomLanguage(false)}
-                      className="h-6 w-6 p-0"
-                    >
-                      <X className="h-3 w-3" />
-                    </Button>
-                  </div>
-                  <Textarea
-                    value={customLanguagePrompt}
-                    onChange={(e) => handleCustomPromptChange('language', e.target.value)}
-                    placeholder="Enter custom instructions for language handling..."
-                    className="text-sm"
-                    rows={3}
-                  />
-                  <p className="text-xs text-gray-500 mt-1">
-                    This will provide additional context for how the AI should handle different languages and cultural nuances
-                  </p>
-                </div>
-              )}
-            </div> */}
           </CardContent>
         </Card>
 
@@ -1017,130 +879,6 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
             />
           </CardContent>
         </Card>
-
-
-
-        {/* Emoji Usage & Response Length */}
-        {/* <Card className="border-sm hover:border-orange-200 transition-colors">
-          <CardHeader>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Smile className="h-5 w-5 text-orange-500" />
-              Emoji & Response Length
-            </CardTitle>
-            <CardDescription>Emoji usage and response length preferences</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <Label className="text-base font-medium">Emoji Usage</Label>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowCustomEmoji(!showCustomEmoji)}
-                  className="h-6 w-6 p-0"
-                >
-                  <Plus className="h-3 w-3" />
-                </Button>
-              </div>
-              <RadioGroup value={emojiUsage} onValueChange={handleEmojiUsageChange} className="space-y-3">
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="avoid" id="avoid" />
-                  <Label htmlFor="avoid">Avoid unless customer uses them first</Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="allowed" id="allowed" />
-                  <Label htmlFor="allowed">Use emojis when appropriate</Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="never" id="never" />
-                  <Label htmlFor="never">Never use emojis</Label>
-                </div>
-              </RadioGroup>
-
-              {showCustomEmoji && (
-                <div className="mt-4 p-4 bg-gray-50 rounded-lg border">
-                  <div className="flex items-center justify-between mb-2">
-                    <Label className="text-sm font-medium">Custom Emoji Prompt</Label>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowCustomEmoji(false)}
-                      className="h-6 w-6 p-0"
-                    >
-                      <X className="h-3 w-3" />
-                    </Button>
-                  </div>
-                  <Textarea
-                    value={customEmojiPrompt}
-                    onChange={(e) => handleCustomPromptChange('emoji', e.target.value)}
-                    placeholder="Enter custom instructions for emoji usage..."
-                    className="text-sm"
-                    rows={3}
-                  />
-                  <p className="text-xs text-gray-500 mt-1">
-                    This will override the selected emoji policy in the generated prompt
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div className="pt-4 border-t">
-              <div className="flex items-center justify-between mb-2">
-                <Label className="text-base font-medium">Response Length</Label>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowCustomLength(!showCustomLength)}
-                  className="h-6 w-6 p-0"
-                >
-                  <Plus className="h-3 w-3" />
-                </Button>
-              </div>
-              <Select value={responseLength} onValueChange={handleResponseLengthChange}>
-                <SelectTrigger className="mt-2">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="short">Short (1-2 sentences)</SelectItem>
-                  <SelectItem value="medium">Medium (2-5 sentences)</SelectItem>
-                  <SelectItem value="long">Long (detailed explanations)</SelectItem>
-                </SelectContent>
-              </Select>
-              <p className="text-sm text-gray-500 mt-2">
-                How detailed should the assistant's responses be?
-              </p>
-
-              {showCustomLength && (
-                <div className="mt-4 p-4 bg-gray-50 rounded-lg border">
-                  <div className="flex items-center justify-between mb-2">
-                    <Label className="text-sm font-medium">Custom Length Prompt</Label>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowCustomLength(false)}
-                      className="h-6 w-6 p-0"
-                    >
-                      <X className="h-3 w-3" />
-                    </Button>
-                  </div>
-                  <Textarea
-                    value={customLengthPrompt}
-                    onChange={(e) => handleCustomPromptChange('length', e.target.value)}
-                    placeholder="Enter custom instructions for response length..."
-                    className="text-sm"
-                    rows={3}
-                  />
-                  <p className="text-xs text-gray-500 mt-1">
-                    This will override the selected response length in the generated prompt
-                  </p>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card> */}
-
-
-
         {/* Complex Issues */}
         <Card className="border-sm hover:border-gray-200 transition-colors col-span-full">
           <CardContent className="p-0 m-0">

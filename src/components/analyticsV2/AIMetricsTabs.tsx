@@ -1,6 +1,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, ScatterChart, Scatter } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, } from "recharts";
 import { Bot, Clock, MessageCircle, ArrowRight, TrendingUp, Users } from "lucide-react";
+
 
 interface DayData {
   date: string;
@@ -52,8 +53,24 @@ interface ProcessedAnalytics {
   responseTimeByHour: ResponseTimeData[];
   handoffData: HandoffData[];
   resolutionDistribution: ResolutionData[];
+  sentimentData: SentimentData[];
+  conversationTimeSeriesData: ConversationTimeSeriesData[];
   isLoading: boolean;
   error: string | null;
+}
+
+interface SentimentData {
+  name: string;
+  value: number;
+  color: string;
+}
+
+interface ConversationTimeSeriesData {
+  date: string;
+  total: number;
+  positive: number;
+  negative: number;
+  neutral: number;
 }
 
 interface AIMetricsTabProps {
@@ -61,6 +78,7 @@ interface AIMetricsTabProps {
 }
 
 export const AIMetricsTab = ({ analytics }: AIMetricsTabProps) => {
+
   if (analytics.isLoading) {
     return (
       <div className="space-y-6">
@@ -159,50 +177,8 @@ export const AIMetricsTab = ({ analytics }: AIMetricsTabProps) => {
           </ResponsiveContainer>
         </CardContent>
       </Card>
+      
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Response Time Analysis */}
-        <Card className="bg-gradient-to-r from-indigo-50 to-blue-50 border shadow-none">
-          <CardHeader>
-            <CardTitle className="text-slate-900">Response Time Analysis</CardTitle>
-            <CardDescription>First message and average response times throughout the day</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <AreaChart data={analytics.responseTimeByHour}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="hour" stroke="#64748b" />
-                <YAxis stroke="#64748b" />
-                <Tooltip 
-                  formatter={(value) => [`${value}s`, '']}
-                  contentStyle={{ 
-                    backgroundColor: 'white', 
-                    border: '1px solid #e2e8f0',
-                    borderRadius: '8px',
-                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
-                  }} 
-                />
-                <Area 
-                  type="monotone" 
-                  dataKey="firstResponse" 
-                  stackId="1" 
-                  stroke="#6366f1" 
-                  fill="#6366f1" 
-                  fillOpacity={0.6}
-                  name="First Response Time"
-                />
-                <Area 
-                  type="monotone" 
-                  dataKey="avgResponse" 
-                  stackId="2" 
-                  stroke="#8b5cf6" 
-                  fill="#8b5cf6" 
-                  fillOpacity={0.4}
-                  name="Avg Response Time"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
         {/* Handoff & Takeover Trends */}
         <Card className="bg-gradient-to-r from-orange-50 to-red-50 border shadow-none">
           <CardHeader>
@@ -261,6 +237,54 @@ export const AIMetricsTab = ({ analytics }: AIMetricsTabProps) => {
                 <div className="text-xs text-red-700">This period</div>
               </div>
             </div>
+          </CardContent>
+        </Card>
+        <Card className="bg-gradient-to-r from-indigo-50 to-blue-50 border shadow-none">
+          <CardHeader>
+            <CardTitle className="text-slate-900">Response Time Analysis</CardTitle>
+            <CardDescription>First message response times throughout the day</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={300}>
+              <AreaChart data={analytics.responseTimeByHour}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="hour" stroke="#64748b" />
+                <YAxis stroke="#64748b" />
+                <Tooltip 
+                  formatter={(value, name) => {
+                    // Only show the first response time value
+                    if (name === 'First Response Time') {
+                      return [`${value}s`, name];
+                    }
+                    return [null, null]; // Hide other values
+                  }}
+                  contentStyle={{ 
+                    backgroundColor: 'white', 
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
+                  }} 
+                />
+                <Area 
+                  type="monotone" 
+                  dataKey="firstResponse" 
+                  stackId="1" 
+                  stroke="#6366f1" 
+                  fill="#6366f1" 
+                  fillOpacity={0.6}
+                  name="First Response Time"
+                />
+                <Area 
+                  type="monotone" 
+                  dataKey="avgResponse" 
+                  stackId="2" 
+                  stroke="#8b5cf6" 
+                  fill="#8b5cf6" 
+                  fillOpacity={0.4}
+                  name="Avg Response Time"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
           </CardContent>
         </Card>
       </div>

@@ -1,6 +1,7 @@
 import { BaseManager } from './baseManager';
 import { ConversationDetail } from './conversation-detail.repository';
 import { Agent } from './agent.repository';
+import { Customer } from './customer.repository';
 
 export enum ConversationStatus {
   AI = "AI",
@@ -10,7 +11,8 @@ export enum ConversationStatus {
 export enum ConversationChannel {
   WIDGET = "widget",
   WHATSAPP = "whatsapp",
-  PLAYGROUND = "playground"
+  PLAYGROUND = "playground",
+  INSTAGRAM = "instagram"
 }
 
 export enum ConversationCloser {
@@ -41,6 +43,8 @@ export interface Conversation {
   closed_by: ConversationCloser;
   handoff_at: Date;
   handoff_by: ConversationHandoverBy;
+  customer: Customer; 
+  sentiment: string;
 }
 
 export interface CreateConversation {
@@ -62,8 +66,8 @@ export class ConversationManager extends BaseManager<Conversation> {
     return this.createOne(conversation)
   }
 
-  async getConversationById(conversationId: string){
-    return this.findOne({ id: conversationId, is_closed: false })
+  async getConversationById(conversationId: string, checkIsClosed: boolean = true ){
+    return this.findOne({ id: conversationId, ...( checkIsClosed && { is_closed: false } ) })
   }
 
   async updateConversation(conversationId: string, conversation: Partial<Conversation>){
@@ -77,6 +81,15 @@ export class ConversationManager extends BaseManager<Conversation> {
     )
   }
 
+  async getConversationWithCustomerDetails(conversationId: string) {
+    try {
+      return this.findOne( { id: conversationId }, ["id", "customer_id", "customer!customer_id(id, whatsapp_phone_number, whatsapp_phone_number_id, instagram_account_id)"])
+    } catch (error) {
+      console.error("Error getting conversation with customer details", error)
+      throw error
+    }
+  }
+
   async getConversationByCustomerId(customerId: number) {
     return this.findOne(
       { 
@@ -88,6 +101,14 @@ export class ConversationManager extends BaseManager<Conversation> {
 
   async updateConversationSummary(conversationId: string, summary: string) {
     return this.update({ id: conversationId }, { summary })
+  }
+
+  async getConversationsByAgentId(agentId: string) {
+    return this.findMany({ agent_id: agentId }, ["id"])
+  }
+
+  async getOpenAiConversationsByAgentId(agentId: string) {
+    return this.findMany({ agent_id: agentId, status: ConversationStatus.AI, is_closed: false }, ["id"], undefined, undefined, undefined, { channel: ConversationChannel.PLAYGROUND })
   }
 }
 

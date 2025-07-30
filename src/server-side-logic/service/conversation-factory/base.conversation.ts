@@ -1,0 +1,85 @@
+import { Conversation, ConversationChannel, ConversationStatus } from "../../models/conversation.repository";
+import { ConversationDetail, SenderDetailType, conversationDetailManagerAdmin } from "../../models/conversation-detail.repository";
+import { SupabaseEvent, supabaseChannels } from "../../models/supabase.channels";
+import { fastApiRestApiService, Message, ToolUsed } from "../fast-api.rest-api.service";
+import { conversationDetailToolCallManagerAdmin } from "../../models/conversation_detail_tool_call.repository";
+import { ConversationDetailToolCall } from "../../models/conversation_detail_tool_call.repository";
+  
+  export abstract class BaseConversation {
+    constructor(public readonly channel: ConversationChannel) {}
+
+    abstract messages: Message[];
+
+    abstract mapIncomingPayload(raw?: unknown): Promise<void>;
+    abstract processIcomingMessages(conversation:Conversation,metadata:object): Promise<ConversationDetail>;
+    abstract sendMessageToChannel(detail: ConversationDetail): Promise<void>;
+    abstract sendNotificationToChannel(text: string, conversationId: string): Promise<void>;
+  
+    protected async saveAndBroadcast(detail: ConversationDetail, tools_used?: ToolUsed[], sources?: string[] ) {
+      const conversationDetail = await conversationDetailManagerAdmin.createConversationDetail(detail)
+      await supabaseChannels.sendMessageToChannels( detail.conversation_id, conversationDetail, SupabaseEvent.NEW_MESSAGE)
+
+  
+      if (  detail.sender_type === SenderDetailType.AI && tools_used?.length ) {
+        await this.createConversationDetailToolCalls( conversationDetail.id as number, tools_used, sources );
+      }
+
+      return conversationDetail
+    }
+  
+    private async createConversationDetailToolCalls( conversationDetailId: number,tools: ToolUsed[], sources: string[] = [] ) {
+      const rows: ConversationDetailToolCall[] = tools.map((t) => ({
+        conversation_detail_id: conversationDetailId,
+        tool_name: t.name || "Tool",
+        request: t.request,
+        response: t.response,
+        sources: sources
+      }));
+
+      await conversationDetailToolCallManagerAdmin.createConversationDetailToolCalls( rows );
+    }
+  
+    protected async forwardMessagesToAI(agentId: string,messages: Message[],metadata:object, conversationId: string ) {
+      return fastApiRestApiService.forwardMessageToAI(agentId,messages,metadata,conversationId);
+    }
+
+    async processMessages( conversation: Conversation, agentId: string, metadata:object = {} ): Promise<ConversationDetail> {
+      let detail:ConversationDetail | null = null
+
+      const conversationId = conversation.id;  
+
+      for (const m of this.messages) {
+
+       const savedDetail = {
+          conversation_id: conversationId,
+          message: m.text,
+          sender_type: SenderDetailType.USER,
+          organization_id: conversation.organization_id,
+          message_type: m.messageType,
+          file_url: m.metadata?.fileUrl,
+        };
+
+        detail = await this.saveAndBroadcast(savedDetail);
+
+      }
+  
+      if (conversation.status !== ConversationStatus.AI) return detail as ConversationDetail;
+  
+      const ai = await this.forwardMessagesToAI( agentId,this.messages, metadata, conversationId);
+  
+      const aiDetail: ConversationDetail = {
+        conversation_id: conversationId,
+        message: ai.message,
+        sender_type: SenderDetailType.AI,
+        organization_id: conversation.organization_id,
+        request_tokens: ai.usage.request_tokens,
+        response_tokens: ai.usage.response_tokens,
+        cached_tokens: ai.usage?.details?.cached_tokens || 0,
+        no_of_requests: ai.usage.requests
+      };
+  
+      const savedDetail = await this.saveAndBroadcast(aiDetail, ai.tools_used, ai.sources);
+
+      return savedDetail;
+    }
+  }
