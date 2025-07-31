@@ -1,4 +1,4 @@
-import { SenderDetailType } from "../models/conversation-detail.repository";
+import { conversationDetailManager, SenderDetailType } from "../models/conversation-detail.repository";
 import { ConversationDetail } from "../models/conversation-detail.repository";
 import { ConversationStatus, conversationManager, CreateConversation, ConversationChannel,conversationManagerAdmin, ConversationManager, ConversationCloser, ConversationHandoverBy } from "../models/conversation.repository";
 import { fastApiRestApiService} from "./fast-api.rest-api.service";
@@ -180,6 +180,9 @@ class ConversationService {
         console.log("conversationId", conversationId)
 
         const conversation = await conversationManager.getConversationById(conversationId)
+
+        const conversationDetails = await conversationDetailManager.getConversationDetailByConversationId(conversationId)
+        console.log("conversationDetails", conversationDetails)
 
         if( ! conversation ) throw new Error("Conversation not found")
         
