@@ -59,6 +59,7 @@ export class ConversationManager extends BaseManager<Conversation> {
   tablename = 'conversations';
 
   constructor(isAdmin: boolean = false) {
+    console.log("conversation manager constructor", isAdmin)
     super(isAdmin);
   }
 
