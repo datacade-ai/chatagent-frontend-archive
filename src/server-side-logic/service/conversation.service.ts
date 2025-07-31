@@ -176,6 +176,9 @@ class ConversationService {
     }
         
     async sendHumanMessageToConversation(conversationId: string, message: string) {
+        
+        console.log("conversationId", conversationId)
+
         const conversation = await conversationManager.getConversationById(conversationId)
 
         if( ! conversation ) throw new Error("Conversation not found")

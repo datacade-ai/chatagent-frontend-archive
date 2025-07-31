@@ -67,7 +67,9 @@ export class ConversationManager extends BaseManager<Conversation> {
   }
 
   async getConversationById(conversationId: string, checkIsClosed: boolean = true ){
-    return this.findOne({ id: conversationId, ...( checkIsClosed && { is_closed: false } ) })
+    const conversation = await this.findOne({ id: conversationId, ...( checkIsClosed && { is_closed: false } ) })
+    console.log("conversation result", conversation)
+    return conversation
   }
 
   async updateConversation(conversationId: string, conversation: Partial<Conversation>){
