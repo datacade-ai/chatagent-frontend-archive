@@ -49,7 +49,6 @@ const Index = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-slate-900">{analytics.totalConversations}</div>
-              <p className="text-xs text-green-600 font-medium">↑ 12.3% from last month</p>
             </CardContent>
           </Card>
           
@@ -60,7 +59,6 @@ const Index = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-slate-900">{analytics.aiResolutionRate}%</div>
-              <p className="text-xs text-green-600 font-medium">↑ 5.2% from last month</p>
             </CardContent>
           </Card>
           
@@ -71,7 +69,6 @@ const Index = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-slate-900">{analytics.avgResponseTime}</div>
-              <p className="text-xs text-green-600 font-medium">↓ 0.3s from last month</p>
             </CardContent>
           </Card>
           
@@ -82,7 +79,6 @@ const Index = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-slate-900">{analytics.humanHandoff}</div>
-              <p className="text-xs text-orange-600 font-medium">↓ 8.1% from last month</p>
             </CardContent>
           </Card>
         </div>
