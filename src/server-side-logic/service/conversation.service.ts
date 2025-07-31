@@ -182,6 +182,7 @@ class ConversationService {
         const conversation = await conversationManager.getConversationById(conversationId)
 
         const conversationDetails = await conversationDetailManager.getConversationDetailByConversationId(conversationId)
+        
         console.log("conversationDetails", conversationDetails)
 
         if( ! conversation ) throw new Error("Conversation not found")
