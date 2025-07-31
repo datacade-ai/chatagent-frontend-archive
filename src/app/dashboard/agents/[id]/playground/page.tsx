@@ -43,8 +43,8 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
     secondaryColor: "#000000",
     borderRadius: "0.5rem",
     fontFamily: "Inter, sans-serif",
-    chatWidth: "380px",
-    chatHeight: "500px",
+    chatWidth: "450px",
+    chatHeight: "650px",
     headerText: "Chat Support",
     bubbleStyle: "modern",
     avatarEnabled: true,
@@ -52,76 +52,98 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
     logoOption: "message-square" as "message-square" | "message-circle" | "messages-square" | "headset"
   });
 
-  const fetchWidgetDetails = async () => {
-    const widgetDetailsRepository = new WidgetDetailsRepository();
-    const widgetDetails = await widgetDetailsRepository.getWidgetDetailsByAgentId(params.id as string);
-    setWidgetStyle(widgetDetails[0].ui_config as any);
-    console.log('widgetStyle fetched:::', widgetStyle);
+  const fetchWidgetDetails = async (showToast = false) => {
+    try {
+      const widgetDetailsRepository = new WidgetDetailsRepository();
+      const widgetDetails = await widgetDetailsRepository.getWidgetDetailsByAgentId(params.id as string);
+      
+      if (widgetDetails && widgetDetails.length > 0) {
+        const uiConfig = widgetDetails[0].ui_config as any;
+        setWidgetStyle(uiConfig);
+        console.log('widgetStyle fetched:::', uiConfig);
+        if (showToast) {
+          toast.success('Widget settings refreshed!');
+        }
+      } else {
+        console.log('No widget details found, using default styles');
+        if (showToast) {
+          toast.info('No custom widget settings found');
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching widget details:', error);
+      if (showToast) {
+        toast.error('Failed to refresh widget settings');
+      }
+    }
+  };
+
+  const fetchData = async () => {
+    try {
+      const supabase = createClient();
+
+      // Get current user
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        setIsLoading(false);
+        return;
+      }
+
+      // Get user's organization ID
+      const { data: userData, error: userError } = await supabase
+        .from("users")
+        .select("organization_id")
+        .eq("id", user.id)
+        .single();
+
+      if (userError) throw userError;
+      setUserData(userData);
+
+      // Fetch agent details
+      const { data: agentData, error: agentError } = await supabase
+        .from("agents")
+        .select("*")
+        .eq("id", params.id)
+        .eq("user_id", user.id)
+        .single();
+
+      if (agentError) throw agentError;
+
+      // Fetch associated knowledge bases
+      const { data: kbData, error: kbError } = await supabase
+        .from("knowledge_bases")
+        .select(`
+          id,
+          name
+        `)
+        .eq("agent_id", params.id);
+
+      if (kbError) throw kbError;
+
+      setAgent(agentData);
+      // Extract and flatten knowledge bases from the nested structure
+      const formattedKBs = kbData
+        .filter(kb => kb !== null)
+        .flat();
+      setKnowledgeBases(formattedKBs);
+
+    } catch (error) {
+      console.error("Error fetching data:", error);
+      toast.error("Failed to load playground data");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   useEffect(() => {
-    fetchWidgetDetails();
-    const fetchData = async () => {
-      try {
-        const supabase = createClient();
-
-        // Get current user
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-
-        if (!user) {
-          setIsLoading(false);
-          return;
-        }
-
-        // Get user's organization ID
-        const { data: userData, error: userError } = await supabase
-          .from("users")
-          .select("organization_id")
-          .eq("id", user.id)
-          .single();
-
-        if (userError) throw userError;
-        setUserData(userData);
-
-        // Fetch agent details
-        const { data: agentData, error: agentError } = await supabase
-          .from("agents")
-          .select("*")
-          .eq("id", params.id)
-          .eq("user_id", user.id)
-          .single();
-
-        if (agentError) throw agentError;
-
-        // Fetch associated knowledge bases
-        const { data: kbData, error: kbError } = await supabase
-          .from("knowledge_bases")
-          .select(`
-            id,
-            name
-          `)
-          .eq("agent_id", params.id);
-
-        if (kbError) throw kbError;
-
-        setAgent(agentData);
-        // Extract and flatten knowledge bases from the nested structure
-        const formattedKBs = kbData
-          .filter(kb => kb !== null)
-          .flat();
-        setKnowledgeBases(formattedKBs);
-
-      } catch (error) {
-        console.error("Error fetching data:", error);
-        toast.error("Failed to load playground data");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
+    // Fetch initial data
     fetchData();
+    
+    // Fetch widget details once
+    fetchWidgetDetails(false);
   }, [params.id]);
 
   if (isLoading) {
@@ -173,6 +195,7 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
               </p>
             </div>
           </div>
+
         </div>
 
             {/* <AgentTalkPlayground
