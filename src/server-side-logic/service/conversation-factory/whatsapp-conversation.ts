@@ -1,4 +1,4 @@
-import { Conversation, ConversationChannel, conversationManager } from "../../models/conversation.repository";
+import { Conversation, ConversationChannel, getConversationManager } from "../../models/conversation.repository";
 import { BaseConversation } from "./base.conversation";
 import { WhatsappAccount, whatsappAccountManagerAdmin } from "../../models/whatsapp_account.repository";
 import { WhatsAppService, SendMessageParams } from "../whatsapp-rest.service";
@@ -81,6 +81,7 @@ export class WhatsappConversation extends BaseConversation {
     }
   
     async sendMessageToChannel(detail: ConversationDetail) {
+      const conversationManager = await getConversationManager();
       if (! this.whatsappAccount){
         const conversation = await conversationManager.getConversationWithCustomerDetails(detail.conversation_id)
         this.whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( conversation.customer.whatsapp_phone_number_id )
@@ -127,6 +128,7 @@ export class WhatsappConversation extends BaseConversation {
     }
   
     async sendNotificationToChannel( text: string, conversationId: string ) {
+        const conversationManager = await getConversationManager();
         const conversation = await conversationManager.getConversationWithCustomerDetails(conversationId)
         this.whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( conversation.customer.whatsapp_phone_number_id )
         this.customerPhone = conversation.customer.whatsapp_phone_number

@@ -1,4 +1,4 @@
-import { Conversation, ConversationChannel, conversationManagerAdmin } from "../../models/conversation.repository";
+import { Conversation, ConversationChannel, getConversationManager } from "../../models/conversation.repository";
 import { BaseConversation } from "./base.conversation";
 import { ConversationDetail } from "../../models/conversation-detail.repository";
 import { InstagramMediaMetadata, Message, MessageType } from "../fast-api.rest-api.service";
@@ -77,7 +77,8 @@ export class InstagramConversation extends BaseConversation {
   
     async sendMessageToChannel(detail: ConversationDetail) {
       if (! this.instagramAccount){
-        const conversation = await conversationManagerAdmin.getConversationWithCustomerDetails( detail.conversation_id )
+        const conversationManager = await getConversationManager(true);
+        const conversation = await conversationManager.getConversationWithCustomerDetails( detail.conversation_id )
         this.instagramAccount = await instagramAccountManagerAdmin.getInstagramAccountByAgentId( conversation.agent_id )
         this.senderId = conversation.customer.instagram_account_id
       }
@@ -112,7 +113,8 @@ export class InstagramConversation extends BaseConversation {
     }
   
     async sendNotificationToChannel( text: string, conversationId: string ) {
-        const conversation = await conversationManagerAdmin.getConversationWithCustomerDetails( conversationId )
+        const conversationManager = await getConversationManager(true);
+        const conversation = await conversationManager.getConversationWithCustomerDetails( conversationId )
         this.instagramAccount = await instagramAccountManagerAdmin.getInstagramAccountByAgentId( conversation.agent_id )
         this.senderId = conversation.customer.instagram_account_id
 

@@ -115,5 +115,7 @@ export class ConversationManager extends BaseManager<Conversation> {
   }
 }
 
-export const conversationManager = new ConversationManager();
-export const conversationManagerAdmin = new ConversationManager(true);
+export async function getConversationManager(isAdmin: boolean = false) {
+  const conversationManager = new ConversationManager(isAdmin);
+  return conversationManager;
+}
