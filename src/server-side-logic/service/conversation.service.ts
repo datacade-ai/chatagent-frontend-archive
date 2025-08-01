@@ -232,7 +232,7 @@ class ConversationService {
         } 
 
         else if ( apiChannel === APISource.USER ) {
-            manager = await getConversationManager();
+            manager = getConversationManager();
             handedoffBy = ConversationHandoverBy.HUMAN
         }
 
@@ -259,17 +259,17 @@ class ConversationService {
         let closedBy:ConversationCloser = ConversationCloser.AI
 
         if ( apiChannel === APISource.INTERNAL ) {
-            manager = await getConversationManager(true);
+            manager = getConversationManager(true);
             closedBy = ConversationCloser.AI
         } 
 
         else if ( apiChannel === APISource.USER ) {
-            manager = await getConversationManager();
+            manager = getConversationManager();
             closedBy = ConversationCloser.HUMAN
         }
 
         else if ( apiChannel === APISource.CRON ) {
-            manager = await getConversationManager(true);
+            manager = getConversationManager(true);
             closedBy = ConversationCloser.MAX_TIME_REACHED
         }
 
