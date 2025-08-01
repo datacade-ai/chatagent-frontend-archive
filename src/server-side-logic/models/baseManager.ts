@@ -20,15 +20,12 @@ import { createClient, createAdminClient } from "../../../supabase/server";
 
     async initializeClient() {
       if ( this.supabase ) {
-        console.log("supabase already initialized")
         return
       }
 
       if ( this.isAdmin ) {
-        console.log("creating admin client")
         await this.createAdminClient()
       } else {
-        console.log("creating user client")
         await this.createUserClient()
       }
     }
