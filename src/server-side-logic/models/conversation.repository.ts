@@ -67,7 +67,7 @@ export class ConversationManager extends BaseManager<Conversation> {
   }
 
   async getConversationById(conversationId: string, checkIsClosed: boolean = true ){
-    return this.findOne({ id: conversationId, ...( checkIsClosed && { is_closed: false } ) })
+    return this.findOne({ id: conversationId, ...( checkIsClosed && { is_closed: false } ) }) 
   }
 
   async updateConversation(conversationId: string, conversation: Partial<Conversation>){
@@ -112,5 +112,7 @@ export class ConversationManager extends BaseManager<Conversation> {
   }
 }
 
-export const conversationManager = new ConversationManager();
-export const conversationManagerAdmin = new ConversationManager(true);
+export function getConversationManager(isAdmin: boolean = false) {
+  const conversationManager = new ConversationManager(isAdmin);
+  return conversationManager;
+}

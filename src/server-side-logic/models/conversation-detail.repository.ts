@@ -35,9 +35,11 @@ class ConversationDetailManager extends BaseManager<ConversationDetail> {
   }
 
   async getConversationDetailByConversationId(conversationId: string){
-    return this.findOne({conversation_id: conversationId})
+    return this.findMany({conversation_id: conversationId})
   }
 }
 
-export const conversationDetailManager = new ConversationDetailManager();
-export const conversationDetailManagerAdmin = new ConversationDetailManager(true);
+export function getConversationDetailManager(isAdmin: boolean = false) {
+  const conversationDetailManager = new ConversationDetailManager(isAdmin);
+  return conversationDetailManager;
+}

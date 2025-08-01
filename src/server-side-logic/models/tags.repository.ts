@@ -24,5 +24,6 @@ class TagsManager extends BaseManager<Tags> {
   
 } 
 
-export const tagsManager = new TagsManager();
-export const tagsManagerAdmin = new TagsManager(true);
+export function getTagsManager(isAdmin: boolean = false) {
+  return new TagsManager(isAdmin);
+}

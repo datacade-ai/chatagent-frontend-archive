@@ -20,5 +20,7 @@ class ConversationDetailToolCallManager extends BaseManager<ConversationDetailTo
 
 }
 
-export const conversationDetailToolCallManager = new ConversationDetailToolCallManager();
-export const conversationDetailToolCallManagerAdmin = new ConversationDetailToolCallManager(true);
+export function getConversationDetailToolCallManager(isAdmin: boolean = false) {
+  const conversationDetailToolCallManager = new ConversationDetailToolCallManager(isAdmin);
+  return conversationDetailToolCallManager;
+}

@@ -21,4 +21,8 @@ class ExternalActionManager extends BaseManager<ExternalAction> {
 
 }
 
-export const externalActionManager = new ExternalActionManager(true);
+
+export function getExternalActionManager(isAdmin: boolean = false) {
+  const externalActionManager = new ExternalActionManager(isAdmin);
+  return externalActionManager;
+}
