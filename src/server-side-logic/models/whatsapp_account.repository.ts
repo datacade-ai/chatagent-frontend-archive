@@ -24,5 +24,6 @@ class WhatsappAccountManager extends BaseManager<WhatsappAccount> {
   }
 }
 
-export const whatsappAccountManager = new WhatsappAccountManager();
-export const whatsappAccountManagerAdmin = new WhatsappAccountManager(true);
+export function getWhatsappAccountManager(isAdmin: boolean = false) {
+  return new WhatsappAccountManager(isAdmin);
+}

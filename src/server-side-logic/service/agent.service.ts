@@ -1,11 +1,12 @@
 import { conversationService } from "./conversation.service"
-import { agentManagerAdmin } from "../models/agent.repository"
+import { getAgentManager } from "../models/agent.repository"
 import { inngest } from '@/inngest/client';
 import { SendEventOutput } from "inngest/types";
 
 class AgentService {
 
     async updateActiveStatus(agentId: string, is_active: boolean) {
+        const agentManagerAdmin = getAgentManager()
         const agent = await agentManagerAdmin.getById(agentId)
 
         if( ! agent ) throw new Error("Agent not found")
@@ -34,6 +35,7 @@ class AgentService {
     }
 
     async getAgentDetailsById(agentId: string) {
+        const agentManagerAdmin = getAgentManager(true)
         return agentManagerAdmin.getById(agentId)
     }
 }

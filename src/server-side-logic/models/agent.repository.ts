@@ -23,4 +23,7 @@ class AgentManager extends BaseManager<Agent> {
   
   }
   
-  export const agentManagerAdmin = new AgentManager(true);
+  export function getAgentManager(isAdmin: boolean = false) {
+    const agentManager = new AgentManager(isAdmin);
+    return agentManager;
+  }

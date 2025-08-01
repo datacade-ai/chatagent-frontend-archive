@@ -59,7 +59,6 @@ export class ConversationManager extends BaseManager<Conversation> {
   tablename = 'conversations';
 
   constructor(isAdmin: boolean = false) {
-    console.log("conversation manager constructor", isAdmin)
     super(isAdmin);
   }
 
@@ -68,9 +67,7 @@ export class ConversationManager extends BaseManager<Conversation> {
   }
 
   async getConversationById(conversationId: string, checkIsClosed: boolean = true ){
-    const conversation = await this.findOne({ id: conversationId, ...( checkIsClosed && { is_closed: false } ) })
-    console.log("conversation result", conversation)
-    return conversation
+    return this.findOne({ id: conversationId, ...( checkIsClosed && { is_closed: false } ) }) 
   }
 
   async updateConversation(conversationId: string, conversation: Partial<Conversation>){
@@ -115,7 +112,7 @@ export class ConversationManager extends BaseManager<Conversation> {
   }
 }
 
-export async function getConversationManager(isAdmin: boolean = false) {
+export function getConversationManager(isAdmin: boolean = false) {
   const conversationManager = new ConversationManager(isAdmin);
   return conversationManager;
 }
