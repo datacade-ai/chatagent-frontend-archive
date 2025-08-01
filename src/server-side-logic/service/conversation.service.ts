@@ -7,7 +7,8 @@ import {
     ConversationManager, 
     ConversationCloser, 
     ConversationHandoverBy,
-    getConversationManager
+    getConversationManager,
+    Conversation
 } from "../models/conversation.repository";
 import { fastApiRestApiService} from "./fast-api.rest-api.service";
 import { getWhatsappAccountManager } from "../models/whatsapp_account.repository";
@@ -20,6 +21,8 @@ import { WidgetMessage } from "../interface/widget.message.interface";
 import { getInstagramAccountManager } from "../models/instagram-account.repository";
 import { conversationTagService } from "./conversation-tag.service";
 import { agentService } from "./agent.service";
+import { inngest } from "@/inngest/client";
+import { SendEventOutput } from "inngest/types";
 
 class ConversationService {
 
@@ -297,8 +300,13 @@ class ConversationService {
         const conversationManager = getConversationManager(true);
         const openConversations = await conversationManager.getOpenConversations()
         const now = new Date()
+        const promises:Promise<SendEventOutput<{id:string}>>[] = []
+
+        console.log("openConversations-->",openConversations.length)
         
         for (const conversation of openConversations) {
+
+
             try {
                 if (!conversation.conversation_details || conversation.conversation_details.length === 0 ) continue
 
@@ -312,13 +320,24 @@ class ConversationService {
                     timeSinceLastMessage > timeWindowMs &&
                     (lastMessage.sender_type === SenderDetailType.AI || lastMessage.sender_type === SenderDetailType.HUMAN)
                 ) {
-                    await this.changeConversationResolution(conversation.id, true, APISource.CRON)
+        
+                    console.log("closing conversation-->",conversation.id)
+
+                    promises.push( inngest.send({
+                        name: 'conversation/close',
+                        data: {
+                            conversationId: conversation.id
+                        }
+                    }) )
                 }
+
             } catch (error) {
                 console.error(`Failed to process conversation ${conversation.id}:`, error)
                 continue
             }
         }
+
+        await Promise.all(promises)
 
         return {
             success: true,
