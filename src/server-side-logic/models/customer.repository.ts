@@ -36,5 +36,7 @@ class CustomerManager extends BaseManager<Customer> {
   }
 }
 
-export const customerManager = new CustomerManager();
-export const customerManagerAdmin = new CustomerManager(true);
+export function getCustomerManager(isAdmin: boolean = false) {
+  const customerManager = new CustomerManager(isAdmin);
+  return customerManager;
+}

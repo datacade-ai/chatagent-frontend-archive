@@ -45,5 +45,7 @@ class ConversationTagsManager extends BaseManager<ConversationTags> {
 }
 
 
-export const conversationTagsManager = new ConversationTagsManager();
-export const conversationTagsManagerAdmin = new ConversationTagsManager(true);
+export function getConversationTagsManager(isAdmin: boolean = false) {
+    const conversationTagsManager = new ConversationTagsManager(isAdmin);
+    return conversationTagsManager;
+}

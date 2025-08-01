@@ -1,6 +1,6 @@
-import { Conversation, ConversationChannel, conversationManager } from "../../models/conversation.repository";
+import { Conversation, ConversationChannel, getConversationManager } from "../../models/conversation.repository";
 import { BaseConversation } from "./base.conversation";
-import { WhatsappAccount, whatsappAccountManagerAdmin } from "../../models/whatsapp_account.repository";
+import { WhatsappAccount, getWhatsappAccountManager } from "../../models/whatsapp_account.repository";
 import { WhatsAppService, SendMessageParams } from "../whatsapp-rest.service";
 import { ConversationDetail } from "../../models/conversation-detail.repository";
 import { Message, MessageType } from "../fast-api.rest-api.service";
@@ -8,7 +8,6 @@ import { WhatsappWebhookMessage } from "../../interface/whatsapp.message.interfa
 import { getRedisClient } from "@/utils/redis.client";
 import { ConversationStatus } from "../../models/conversation.repository";
 import { WhatsappMediaMetadata } from "../fast-api.rest-api.service";
-import { customerManager } from "../../models/customer.repository";
 
 export class WhatsappConversation extends BaseConversation {
     private phoneNumberId: string;
@@ -39,6 +38,8 @@ export class WhatsappConversation extends BaseConversation {
 
 
     async mapIncomingPayload(): Promise<void> {
+        const whatsappAccountManagerAdmin = getWhatsappAccountManager(true);
+        
         const account = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( this.phoneNumberId );
 
         if (!account) throw new Error("Whatsapp account not found");
@@ -81,6 +82,9 @@ export class WhatsappConversation extends BaseConversation {
     }
   
     async sendMessageToChannel(detail: ConversationDetail) {
+      const conversationManager = getConversationManager(true);
+      const whatsappAccountManagerAdmin = getWhatsappAccountManager(true);
+      
       if (! this.whatsappAccount){
         const conversation = await conversationManager.getConversationWithCustomerDetails(detail.conversation_id)
         this.whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( conversation.customer.whatsapp_phone_number_id )
@@ -127,6 +131,9 @@ export class WhatsappConversation extends BaseConversation {
     }
   
     async sendNotificationToChannel( text: string, conversationId: string ) {
+        const conversationManager = getConversationManager(true);
+        const whatsappAccountManagerAdmin = getWhatsappAccountManager(true);
+
         const conversation = await conversationManager.getConversationWithCustomerDetails(conversationId)
         this.whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( conversation.customer.whatsapp_phone_number_id )
         this.customerPhone = conversation.customer.whatsapp_phone_number

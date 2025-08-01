@@ -54,4 +54,6 @@ class IntegrationManager extends BaseManager<Integration> {
 
 }
 
-export const integrationManager = new IntegrationManager(true);
+export function getIntegrationManager(isAdmin: boolean = false) {
+  return new IntegrationManager(isAdmin);
+}
