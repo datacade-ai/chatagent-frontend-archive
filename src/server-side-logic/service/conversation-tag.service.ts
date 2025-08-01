@@ -10,7 +10,7 @@ export class ConversationTagService {
     }
 
     async tagConversation(conversationId: string, tagName: string, subTags: string[] | string, organizationId: string) {
-        const conversationTagsManager = getConversationTagsManager()
+        const conversationTagsManager = getConversationTagsManager(true)
 
         return conversationTagsManager.tagConversation(conversationId, tagName, subTags, organizationId);
     }
