@@ -242,7 +242,7 @@ export const AIMetricsTab = ({ analytics }: AIMetricsTabProps) => {
         <Card className="bg-gradient-to-r from-indigo-50 to-blue-50 border shadow-none">
           <CardHeader>
             <CardTitle className="text-slate-900">Response Time Analysis</CardTitle>
-            <CardDescription>First message and average response times throughout the day</CardDescription>
+            <CardDescription>First message response times throughout the day</CardDescription>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={300}>
@@ -251,7 +251,13 @@ export const AIMetricsTab = ({ analytics }: AIMetricsTabProps) => {
                 <XAxis dataKey="hour" stroke="#64748b" />
                 <YAxis stroke="#64748b" />
                 <Tooltip 
-                  formatter={(value) => [`${value}s`, '']}
+                  formatter={(value, name) => {
+                    // Only show the first response time value
+                    if (name === 'First Response Time') {
+                      return [`${value}s`, name];
+                    }
+                    return [null, null]; // Hide other values
+                  }}
                   contentStyle={{ 
                     backgroundColor: 'white', 
                     border: '1px solid #e2e8f0',

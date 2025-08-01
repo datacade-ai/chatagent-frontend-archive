@@ -753,11 +753,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                         <div className="sticky top-0 bg-white px-4 py-2 border-b border-gray-100">
                           <h3 className="text-xs font-medium text-gray-500">{date}</h3>
                         </div>
-                        {/* <Button onClick={() => {
-                          console.log("conversations", conversations);
-                        }}>
-                          Open AI
-                        </Button> */}
+                       
                         {conversations.map((ticket) => (
                           <div
                             key={ticket.id}
@@ -779,28 +775,20 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                     {ticket.channel && ticket.channel !== 'playground' && (
                                       <span className="absolute top-8 left-9 w-5 h-5 rounded-full bg-white flex items-center justify-center shadow border border-gray-200">
                                         <Image
-                                          src={ticket.channel === 'widget' ? '/inbox/live-chat.png' :'/inbox/whatsapp.png' }
-                                          alt={ticket.channel === 'widget' ? 'Live Chat' : ticket.channel === 'whatsapp' ? 'WhatsApp' : ''}
+                                          src={ticket.channel === 'widget' ? '/inbox/live-chat.png' :ticket.channel === 'whatsapp' ? '/inbox/whatsapp.png' : '/logos/instagram.png'}
+                                          alt={ticket.channel === 'widget' ? 'Live Chat' : ticket.channel === 'whatsapp' ? 'WhatsApp' : 'Instagram'}
                                           width={20}
                                           height={20}
                                           className="object-contain"
                                         />
                                       </span>
                                     )}
-                                    {ticket.channel && ticket.channel === 'playground' && (
-                                      <span className="absolute top-10 left-5 rounded-full bg-black shadow text-white px-1" style={{fontSize: '10px'}}>
-                                        playground
-                                      </span>
-                                    )}
+                                    
                                   </div>
                                 </div>
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center justify-between mb-1">
-                                    {/* <h3 className="text-sm font-semibold text-gray-900 max-w-[127px] truncate block">
-                                      {ticket.channel === 'whatsapp' && ticket.customer?.whatsapp_phone_number 
-                                        ? ticket.customer.whatsapp_phone_number 
-                                        : `REDACTED`}
-                                    </h3> */}
+                                    
                                     <div className="flex items-center justify-between gap-x-1 w-full">
                                       <div>
                                         {ticket.conversation_tags && ticket.conversation_tags.length > 0 && (
@@ -861,6 +849,20 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                   <p className="text-sm text-gray-600 flex items-center justify-between">
                                     <span className="max-w-[200px] truncate block">{ticket.last_message}</span>
                                     <div className="flex items-center gap-x-0.5">
+                                    
+                                    {ticket.channel === 'playground' ? (
+                                      <span className="ml-2 inline-flex items-center px-2.5 py-1 text-xs rounded-full bg-purple-100 text-purple-800 flex-shrink-0">
+                                        Playground
+                                      </span>
+                                    ) : (
+                                      <span className={`ml-2 inline-flex items-center px-2.5 py-1 text-xs rounded-full flex-shrink-0 ${
+                                        ticket.is_closed
+                                          ? 'bg-gray-100 text-gray-800'
+                                          : 'bg-green-100 text-green-800'
+                                      }`}>
+                                        {ticket.is_closed ? 'Closed' : 'Open'}
+                                      </span>
+                                    )}
                                     { ticket.sentiment && (
                                       <TooltipProvider>
                                         <Tooltip>
@@ -876,19 +878,6 @@ export default function AgentActivity({ params }: AgentActivityProps) {
 
                                       </TooltipProvider>
                                       
-                                    )}
-                                    {ticket.channel === 'playground' ? (
-                                      <span className="ml-2 inline-flex items-center px-2.5 py-1 text-xs rounded-full bg-purple-100 text-purple-800 flex-shrink-0">
-                                        Playground
-                                      </span>
-                                    ) : (
-                                      <span className={`ml-2 inline-flex items-center px-2.5 py-1 text-xs rounded-full flex-shrink-0 ${
-                                        ticket.is_closed
-                                          ? 'bg-gray-100 text-gray-800'
-                                          : 'bg-green-100 text-green-800'
-                                      }`}>
-                                        {ticket.is_closed ? 'Closed' : 'Open'}
-                                      </span>
                                     )}
                                     </div>
                                   </p>
