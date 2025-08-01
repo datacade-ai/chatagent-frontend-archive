@@ -21,6 +21,7 @@ class IntegrationManager extends BaseManager<Integration> {
   tablename = 'integration';
 
   constructor(isAdmin: boolean = false) {
+    console.log("integration manager constructor", isAdmin)
     super(isAdmin);
   }
 
@@ -29,7 +30,7 @@ class IntegrationManager extends BaseManager<Integration> {
   }
 
   async getExternalSavedActions(agentId: string, appName: string){
-
+    console.log("getExternalSavedActions", agentId, appName)
     return this.findOne({ agent_id: agentId,type: IntegrationType.EXTERNAL, apps: appName }, 
       ["id", "created_at", "agent_id","external_integration_tool(id,action_id,external_action!action_id(id,action_name))"]
     )
