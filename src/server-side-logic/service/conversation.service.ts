@@ -297,6 +297,7 @@ class ConversationService {
     }
 
     async closeOpenConversation() {
+        console.log("closing open conversation service")
         const conversationManager = getConversationManager(true);
         const openConversations = await conversationManager.getOpenConversations()
         const now = new Date()
