@@ -3,7 +3,7 @@ import { getTagsManager } from "../models/tags.repository";
 class TagService {
 
     async getConversationTags(agentId: string) {
-        const tagsManagerAdmin = getTagsManager();
+        const tagsManagerAdmin = getTagsManager(true);
 
         const tags = await tagsManagerAdmin.getTagsByAgentId(agentId)
         return tags
