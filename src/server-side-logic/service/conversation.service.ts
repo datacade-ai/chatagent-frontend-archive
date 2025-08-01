@@ -302,7 +302,7 @@ class ConversationService {
         const openConversations = await conversationManager.getOpenConversations()
         const now = new Date()
         const promises:Promise<SendEventOutput<{id:string}>>[] = []
-
+        
         console.log("openConversations-->",openConversations.length)
         
         for (const conversation of openConversations) {
