@@ -1,13 +1,16 @@
-import { tagsManagerAdmin } from "../models/tags.repository";
+import { getTagsManager } from "../models/tags.repository";
 
 class TagService {
 
     async getConversationTags(agentId: string) {
+        const tagsManagerAdmin = getTagsManager();
+
         const tags = await tagsManagerAdmin.getTagsByAgentId(agentId)
         return tags
     }
 
     async createOrUpdateTag(agentId: string, tagName: string, subTags: string[] = [],id?:number) {
+        const tagsManagerAdmin = getTagsManager();
         
         if (id) {
             const tag = await tagsManagerAdmin.updateTag(id,subTags,tagName)
@@ -23,6 +26,8 @@ class TagService {
     }
 
     async deleteConversationTag(id:number) {
+        const tagsManagerAdmin = getTagsManager();
+        
         await tagsManagerAdmin.deleteById(id)
     }
 }

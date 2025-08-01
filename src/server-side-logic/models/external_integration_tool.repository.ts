@@ -39,4 +39,8 @@ class ExternalIntegrationToolManager extends BaseManager<ExternalIntegrationTool
   }
   
 }
-export const externalIntegrationToolManager = new ExternalIntegrationToolManager(true);
+
+export function getExternalIntegrationToolManager(isAdmin: boolean = false) {
+  const externalIntegrationToolManager = new ExternalIntegrationToolManager(isAdmin);
+  return externalIntegrationToolManager;
+}

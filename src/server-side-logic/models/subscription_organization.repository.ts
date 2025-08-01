@@ -25,4 +25,6 @@ class SubscriptionOrganizationManager extends BaseManager<SubscriptionOrganizati
 
 }
 
-export const subscriptionOrganizationManagerAdmin = new SubscriptionOrganizationManager(true);
+export const getSubscriptionOrganizationManager = (isAdmin: boolean = false) => {
+  return new SubscriptionOrganizationManager(isAdmin);
+}

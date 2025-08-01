@@ -1,10 +1,10 @@
-import { Conversation, ConversationChannel, conversationManagerAdmin } from "../../models/conversation.repository";
+import { Conversation, ConversationChannel, getConversationManager } from "../../models/conversation.repository";
 import { BaseConversation } from "./base.conversation";
 import { ConversationDetail } from "../../models/conversation-detail.repository";
 import { InstagramMediaMetadata, Message, MessageType } from "../fast-api.rest-api.service";
 import { getRedisClient } from "@/utils/redis.client";
 import { ConversationStatus } from "../../models/conversation.repository";
-import { InstagramAccount, instagramAccountManagerAdmin } from "@/server-side-logic/models/instagram-account.repository";
+import { InstagramAccount, getInstagramAccountManager } from "@/server-side-logic/models/instagram-account.repository";
 import { InstagramWebhookMessage } from "@/server-side-logic/interface/intsagram.message.interface";
 import { InstagramService } from "../instagram-rest.service";
 
@@ -36,6 +36,7 @@ export class InstagramConversation extends BaseConversation {
     }
   
     async mapIncomingPayload(): Promise<void> {
+        const instagramAccountManagerAdmin = getInstagramAccountManager(true);
         const account = await instagramAccountManagerAdmin.getInstagramAccountByAccountId( this.instagramAccountId );
         if (!account) throw new Error("Instagram account not found");
 
@@ -76,8 +77,11 @@ export class InstagramConversation extends BaseConversation {
     }
   
     async sendMessageToChannel(detail: ConversationDetail) {
+      const instagramAccountManagerAdmin = getInstagramAccountManager(true)
+
       if (! this.instagramAccount){
-        const conversation = await conversationManagerAdmin.getConversationWithCustomerDetails( detail.conversation_id )
+        const conversationManager = getConversationManager(true);
+        const conversation = await conversationManager.getConversationWithCustomerDetails( detail.conversation_id )
         this.instagramAccount = await instagramAccountManagerAdmin.getInstagramAccountByAgentId( conversation.agent_id )
         this.senderId = conversation.customer.instagram_account_id
       }
@@ -112,7 +116,10 @@ export class InstagramConversation extends BaseConversation {
     }
   
     async sendNotificationToChannel( text: string, conversationId: string ) {
-        const conversation = await conversationManagerAdmin.getConversationWithCustomerDetails( conversationId )
+        const instagramAccountManagerAdmin = getInstagramAccountManager(true)
+
+        const conversationManager = getConversationManager(true);
+        const conversation = await conversationManager.getConversationWithCustomerDetails( conversationId )
         this.instagramAccount = await instagramAccountManagerAdmin.getInstagramAccountByAgentId( conversation.agent_id )
         this.senderId = conversation.customer.instagram_account_id
 

@@ -1,8 +1,8 @@
 import { Conversation, ConversationChannel, ConversationStatus } from "../../models/conversation.repository";
-import { ConversationDetail, SenderDetailType, conversationDetailManagerAdmin } from "../../models/conversation-detail.repository";
+import { ConversationDetail, SenderDetailType, getConversationDetailManager } from "../../models/conversation-detail.repository";
 import { SupabaseEvent, supabaseChannels } from "../../models/supabase.channels";
 import { fastApiRestApiService, Message, ToolUsed } from "../fast-api.rest-api.service";
-import { conversationDetailToolCallManagerAdmin } from "../../models/conversation_detail_tool_call.repository";
+import { getConversationDetailToolCallManager } from "../../models/conversation_detail_tool_call.repository";
 import { ConversationDetailToolCall } from "../../models/conversation_detail_tool_call.repository";
   
   export abstract class BaseConversation {
@@ -16,6 +16,7 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
     abstract sendNotificationToChannel(text: string, conversationId: string): Promise<void>;
   
     protected async saveAndBroadcast(detail: ConversationDetail, tools_used?: ToolUsed[], sources?: string[] ) {
+      const conversationDetailManagerAdmin = getConversationDetailManager(true)
       const conversationDetail = await conversationDetailManagerAdmin.createConversationDetail(detail)
       await supabaseChannels.sendMessageToChannels( detail.conversation_id, conversationDetail, SupabaseEvent.NEW_MESSAGE)
 
@@ -28,6 +29,8 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
     }
   
     private async createConversationDetailToolCalls( conversationDetailId: number,tools: ToolUsed[], sources: string[] = [] ) {
+      const conversationDetailToolCallManagerAdmin = getConversationDetailToolCallManager(true)
+    
       const rows: ConversationDetailToolCall[] = tools.map((t) => ({
         conversation_detail_id: conversationDetailId,
         tool_name: t.name || "Tool",
