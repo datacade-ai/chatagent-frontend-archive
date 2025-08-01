@@ -39,5 +39,7 @@ class ConversationDetailManager extends BaseManager<ConversationDetail> {
   }
 }
 
-export const conversationDetailManager = new ConversationDetailManager();
-export const conversationDetailManagerAdmin = new ConversationDetailManager(true);
+export function getConversationDetailManager(isAdmin: boolean = false) {
+  const conversationDetailManager = new ConversationDetailManager(isAdmin);
+  return conversationDetailManager;
+}

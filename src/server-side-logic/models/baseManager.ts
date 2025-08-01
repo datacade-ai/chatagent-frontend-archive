@@ -7,12 +7,10 @@ import { createClient, createAdminClient } from "../../../supabase/server";
     abstract tablename: string;
 
     constructor(isAdmin: boolean = false) {
-      console.log("base manager constructor", isAdmin)
       this.isAdmin = isAdmin
     }
 
     async createUserClient() {
-      console.log("creating user client 2")
       this.supabase = await createClient()
     }
 
@@ -22,14 +20,12 @@ import { createClient, createAdminClient } from "../../../supabase/server";
 
     async initializeClient() {
       if ( this.supabase ) {
-        console.log("supabase already initialized")
         return
       }
 
       if ( this.isAdmin ) {
         await this.createAdminClient()
       } else {
-        console.log("creating user client")
         await this.createUserClient()
       }
     }
@@ -48,8 +44,6 @@ import { createClient, createAdminClient } from "../../../supabase/server";
               }
           }
           const { data, error } = await query.order(orderBy,{ascending: ascending}).maybeSingle()
-
-          console.log("data", data)
           
           if (error) throw error
 

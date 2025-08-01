@@ -28,5 +28,7 @@ export class InstagramAccountManager extends BaseManager<InstagramAccount> {
   
 }
 
-export const instagramAccountManager = new InstagramAccountManager();
-export const instagramAccountManagerAdmin = new InstagramAccountManager(true); 
+export function getInstagramAccountManager(isAdmin: boolean = false) {
+  const instagramAccountManager = new InstagramAccountManager(isAdmin);
+  return instagramAccountManager;
+}
