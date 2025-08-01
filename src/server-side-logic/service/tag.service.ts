@@ -10,7 +10,7 @@ class TagService {
     }
 
     async createOrUpdateTag(agentId: string, tagName: string, subTags: string[] = [],id?:number) {
-        const tagsManagerAdmin = getTagsManager();
+        const tagsManagerAdmin = getTagsManager(true);
         
         if (id) {
             const tag = await tagsManagerAdmin.updateTag(id,subTags,tagName)
@@ -26,7 +26,7 @@ class TagService {
     }
 
     async deleteConversationTag(id:number) {
-        const tagsManagerAdmin = getTagsManager();
+        const tagsManagerAdmin = getTagsManager(true);
         
         await tagsManagerAdmin.deleteById(id)
     }
