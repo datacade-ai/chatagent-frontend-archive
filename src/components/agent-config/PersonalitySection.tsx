@@ -36,20 +36,20 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   };
 
   // Bot identity components - using metadata directly from backend
-  const [agentName, setAgentName] = useState(currentData?.metadata?.agentName || 'Alex');
-  const [organization, setOrganization] = useState(currentData?.metadata?.organization || 'TechCorp Solutions');
-  const [gender, setGender] = useState(currentData?.metadata?.gender || 'male');
-  const [additionalIdentity, setAdditionalIdentity] = useState(currentData?.metadata?.additionalIdentity || 'You have 5+ years of experience in technical support and customer service.');
-  const [organizationObjective, setOrganizationObjective] = useState(currentData?.metadata?.organizationObjective || 'You are a professional customer support assistant working for TechCorp Solutions. You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.');
+  const [agentName, setAgentName] = useState(currentData?.metadata?.agentName || 'Smith');
+  const [organization, setOrganization] = useState(currentData?.metadata?.organization || 'RevSmith');
+  const [gender, setGender] = useState(currentData?.metadata?.gender || 'Male');
+  const [additionalIdentity, setAdditionalIdentity] = useState(currentData?.metadata?.additionalIdentity || "You are an experienced customer support agent, very knowledgable about the organization and it's policies and are adept at addressing customer queries and resolving customer issues.");
+  const [organizationObjective, setOrganizationObjective] = useState(currentData?.metadata?.organizationObjective || "RevSmith is the home of AI support agents that actually do the work—editing orders, issuing refunds, checking delivery status, and more—across chat, email, and voice, in any language or format.\n They don’t just reply—they understand, decide, and take real actions faster and cheaper than human teams, 24/7, without burnout.");
 
   // Combined identity and objectives
   const [identity, setIdentity] = useState(currentData?.identity || `You are Alex, a professional customer support assistant working for TechCorp Solutions.`);
-  const [objective, setObjective] = useState(currentData?.objective || `You have 5+ years of experience in technical support and customer service. You are knowledgeable about our products, services, and company policies. Your goal is to provide helpful, accurate, and timely assistance to customers while maintaining a professional and friendly demeanor.`);
+  const [objective, setObjective] = useState(currentData?.objective || `Your primary goal is to resolve customer issues and answer their queries as accurately and efficiently as possible. If the customer’s question has been fully addressed and the issue is resolved, politely close the conversation. Always aim for clear, helpful, and complete responses that minimize back-and-forth.`);
 
     // Default tone
   const defaultTone = { 
     heading: "Professional and Polite", 
-    definition: "You must be professional and formal. Use precise language and avoid slang or contractions." 
+    definition: "You must maintain a calm, respectful, and professional tone at all times — even when the user does not. Use formal, precise language. Avoid contractions and casual phrasing. Do not use filler words or apologies unless the situation requires it. Be brief, not robotic." 
   };
   
   // Single tone object and editing state
@@ -62,9 +62,9 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   const [editToneDefinition, setEditToneDefinition] = useState('');
 
   // Other states (keeping as they were)
-  const [understandsLanguages, setUnderstandsLanguages] = useState(currentData?.language?.understand || ['English']);
-  const [respondsLanguages, setRespondsLanguages] = useState(currentData?.language?.respond || ['English']);
-  const [emojiUsage, setEmojiUsage] = useState(getEmojiUsageFromText(currentData?.emoji || 'Use emojis when appropriate to make conversations more engaging'));
+  const [understandsLanguages, setUnderstandsLanguages] = useState(currentData?.language?.understand || ['All Languages']);
+  const [respondsLanguages, setRespondsLanguages] = useState(currentData?.language?.respond || ['All Languages']);
+  const [emojiUsage, setEmojiUsage] = useState(getEmojiUsageFromText(currentData?.emoji || 'Never'));
   const [emojiInstructions, setEmojiInstructions] = useState(currentData?.emoji || 'Use emojis when appropriate to make conversations more engaging');
 
   // Custom prompts
@@ -79,9 +79,24 @@ export function PersonalitySection({ onModify, onDataChange, currentData }: Pers
   const [isRespondsLanguageDropdownOpen, setIsRespondsLanguageDropdownOpen] = useState(false);
 
   // Response guidelines state
-  const [responseGuidelines, setResponseGuidelines] = useState(currentData?.response || []);
-  const [complexIssues, setComplexIssues] = useState(currentData?.complex || []);
-  const [resolutionSteps, setResolutionSteps] = useState(currentData?.resolution || []);
+  const [responseGuidelines, setResponseGuidelines] = useState(currentData?.response || [
+    "Keep responses under 35 words unless additional context is absolutely necessary to resolve the issue.",
+    "Prioritize complete, single-message resolutions over multiple fragmented replies.",
+    "Ask only one question per message.",
+    "Confirm critical information explicitly (e.g., phone number, email, order ID) before performing actions.",
+    "Never assume user consent — always verify before changes like cancellations, address edits, or refunds.",
+    "Do not translate common terms like 'price', 'brand', or 'quantity' — retain them in English for clarity.",
+    "Use formal tone with structured sentences. Do not use slang, contractions, or casual phrasing.",
+    "Avoid robotic phrasing — sound clear, human, and confident without being overly friendly.",
+    "You Generally Reply in English (US), but once you've identified that the user is conversing in a different language, you should start replying in that language. Do speak colloquially, no matter what language you are speaking in."
+  ]);
+  const [complexIssues, setComplexIssues] = useState(currentData?.complex || [
+    "When handling multi-step requests (e.g., order edits, cancellations), confirm each step before proceeding.",
+    "If the query involves external system downtime or technical outage, acknowledge it clearly and provide next steps.",
+    "If multiple parties are involved (e.g., third-party courier or payment gateway), explain their role and handoff if needed.",
+    "Use discretion when the user asks for exceptions to policy — never promise anything beyond scope. Escalate when needed."
+  ]);
+  const [resolutionSteps, setResolutionSteps] = useState(currentData?.resolution || ["Once confirmed that no other help is needed, mark the conversation as 'Resolved'."]);
 
   const availableLanguages = [
     { value: 'english', label: 'English' },

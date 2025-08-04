@@ -261,13 +261,13 @@ const Index = () => {
       }
       
       const supabase = createClient();
-      console.log('mainJson', mainJson);
 
       // Update the agent with new data
       const { error: updateError } = await supabase
         .from('agents')
         .update({
           // json_data: mainJson,
+          name: mainJson.metadata?.agentName,
           json_data: mainJson,
           main_prompt: mainPrompt
         })
