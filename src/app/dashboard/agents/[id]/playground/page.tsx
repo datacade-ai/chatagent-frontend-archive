@@ -1,12 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
 import { createClient } from "../../../../../../supabase/client";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import AgentTalkPlayground from "../../chatbot-builder/agent-talk-playground";
 import ChatWidgetPreview from "@/components/widget-page/ChatWidgetPreview";
 import { WidgetDetailsRepository } from "@/client-side-logic/models/widgetDetails.repository";
 
@@ -34,7 +32,6 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
   const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [userData, setUserData] = useState<UserData | null>(null);
-  const router = useRouter();
 
   // for the widget preview
   const [widgetStyle, setWidgetStyle] = useState({
@@ -176,33 +173,6 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
   return (
     <div className="flex-1 overflow-auto">
       <div className="max-w-5xl mx-auto space-y-6 p-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            {/* <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => router.back()}
-              className="rounded-full hover:bg-gray-100"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </Button> */}
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">
-                {agent.name} - Playground
-              </h1>
-              <p className="text-muted-foreground">
-                Test your agent's responses in real-time
-              </p>
-            </div>
-          </div>
-
-        </div>
-
-            {/* <AgentTalkPlayground
-              agentId={agent.id}
-              knowledgeBaseId={knowledgeBases[0]?.id}
-              organizationId={userData?.organization_id}
-            /> */}
         <div className="h-fit">
             <ChatWidgetPreview
               widgetStyle={widgetStyle}
