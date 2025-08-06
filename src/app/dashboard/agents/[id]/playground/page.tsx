@@ -104,7 +104,8 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
         .from("agents")
         .select("*")
         .eq("id", params.id)
-        .eq("user_id", user.id)
+        // .eq("user_id", user.id)
+        .eq("organization_id", user.user_metadata.organization_id)
         .single();
 
       if (agentError) throw agentError;
