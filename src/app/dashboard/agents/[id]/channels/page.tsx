@@ -566,11 +566,17 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
                     key={channel.id}
                     className="flex items-center gap-2 bg-background rounded-md px-3 py-2 border text-sm"
                   >
-                    <div>
+
+                    <div
+
+                    >
                       <Image src={channel.icon} alt={channel.name} width={16} height={16} />
+
                     </div>
                     <span className="text-foreground font-medium">{channel.name}
                     </span>
+
+
                   </div>
 
                 ))}
