@@ -335,6 +335,7 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
 
         await Promise.all([
           supabase.from('whatsapp_business_accounts').delete().eq('agent_id', agentId),
+
           fetch('/api/whatsapp/protected/delete', {
             method: 'DELETE',
             body: JSON.stringify({
@@ -344,19 +345,34 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
           })
 
         ])
-        // await WhatsAppService.disconnectWhatsapp(whatsappBusinessAccount.data.access_token)
+        
         await supabase.from('whatsapp_business_accounts').update({
           is_deleted: true
         }).eq('id', whatsappBusinessAccount.data.id)
+
         setConnectedChannels(prev => ({ ...prev, [channel]: false }));
+
         setConnectedWhatsAppAccount(null);
+
         toast({
           title: "Channel Disconnected",
           description: `${channel.charAt(0).toUpperCase() + channel.slice(1)} has been disconnected successfully.`,
         });
+
       }
       if (channel === 'instagram') {
+        const instagramAccount = await supabase.from('instagram_accounts').select('*').eq('agent_id', agentId).eq('is_deleted', false).single();
+
+        fetch('/api/instagram/protected/delete', {
+          method: 'DELETE',
+          body: JSON.stringify({
+            accessToken: instagramAccount.data.access_token,
+            instagramAccountId: instagramAccount.data.instagram_user_id
+          })
+        })
+
         await supabase.from('instagram_accounts').delete().eq('agent_id', agentId)
+
         setConnectedChannels(prev => ({ ...prev, [channel]: false }));
         setConnectedInstagramAccount(null);
         toast({
@@ -365,7 +381,6 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
         });
       }
 
-      // Close the info modal after disconnection
       setIsChannelInfoModalOpen(false);
       setSelectedChannelForInfo(null);
 
