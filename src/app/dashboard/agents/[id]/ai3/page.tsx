@@ -95,13 +95,13 @@ const Index = () => {
       if (!user) {
         throw new Error('User not authenticated');
       }
-
       // Fetch agent data
       const { data: agentData, error: agentError } = await supabase
         .from('agents')
         .select('*')
         .eq('id', agentId)
-        .eq('user_id', user.id)
+        // .eq('user_id', user.id)
+        .eq('organization_id', user.user_metadata.organization_id)
         .single();
 
       if (agentError) throw agentError;
