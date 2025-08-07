@@ -4,7 +4,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Bot, Loader2, MessageSquare, Tag} from 'lucide-react';
+import { Bot, Loader2, Tag} from 'lucide-react';
 import { PersonalitySection } from '@/components/agent-config/PersonalitySection';
 import { ContactReasons } from '@/components/agent-config/ContactReason';
 import { ScenarioHandlingSection } from '@/components/agent-config/ScenarioControlSection';
@@ -14,6 +14,8 @@ import { createClient } from '../../../../../../supabase/client';
 import { useParams } from 'next/navigation';
 import {  Scenario, PersonalityData } from '@/types/agent-config';
 import { Tag as TagType } from '@/app/api/tags/protected/route';
+import Loader from '@/components/styling/Loader';
+import { motion } from 'framer-motion';
 
 
 const Index = () => {
@@ -95,13 +97,13 @@ const Index = () => {
       if (!user) {
         throw new Error('User not authenticated');
       }
-
       // Fetch agent data
       const { data: agentData, error: agentError } = await supabase
         .from('agents')
         .select('*')
         .eq('id', agentId)
-        .eq('user_id', user.id)
+        // .eq('user_id', user.id)
+        .eq('organization_id', user.user_metadata.organization_id)
         .single();
 
       if (agentError) throw agentError;
@@ -340,20 +342,13 @@ const Index = () => {
     // { id: 'scenarios', label: 'Smart Scenarios', icon: GitBranch, color: 'text-green-600' },
   ];
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
-        <div className="max-w-6xl mx-auto h-screen">
-          <div className="flex items-center justify-center py-12">
-            <div className="text-center space-y-4">
-              <Loader2 className="h-8 w-8 animate-spin text-black mx-auto" />
-              <p className="text-gray-600">Loading agent configuration...</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+ 
+    if (isLoading) {
+      return (
+        <Loader title="Loading Configurations" subtitle="Please wait while we fetch your data..." />
+      );
+    }
+  
 
   if (error) {
     return (
@@ -379,9 +374,7 @@ const Index = () => {
         <div>
           <div className="flex items-center justify-between w-full">
             <div className="flex items-center space-x-4">
-              {/* <div className="bg-blue-100 p-3 rounded-lg">
-                <Bot className="h-8 w-8 text-blue-600" />
-              </div> */}
+              
               <div>
                 <h1 className="text-3xl font-bold text-gray-900">
                   {agent?.name ? `${agent.name} - AI Configuration` : 'AI Assistant Setup'}
@@ -393,7 +386,7 @@ const Index = () => {
               
             
             <div className="flex items-center space-x-3 min-w-0 flex-shrink-0">
-              {/* Auto-save status with fixed width container */}
+              
               <div className="w-32 flex justify-end">
                 {isAutoSaving && (
                   
@@ -402,42 +395,12 @@ const Index = () => {
                     <Loader2 className="h-3 w-3 animate-spin ml-2" />
                   </Badge>
                 )}
-                {lastAutoSaved && !isModified && !isAutoSaving && (
-                  // <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 whitespace-nowrap absolute right-10 bottom-10 z-20">
-                  //   Saved
-                  // </Badge>
-                  <></>
-                )}
                 {isModified && !isAutoSaving && (
                   <Badge variant="outline" className="bg-yellow-50 py-2 px-5 text-lg text-yellow-700 border-yellow-200 whitespace-nowrap absolute right-10 bottom-10 z-20 opacity-80">
                     auto-saving...
                   </Badge>
                 )}
               </div>
-              
-              {/* <Button 
-                variant="outline" 
-                onClick={() => setShowPromptPreview(true)}
-                className="flex items-center gap-2 h-10 px-4 whitespace-nowrap"
-              >
-                <Eye className="h-4 w-4" />
-                Preview Prompt
-              </Button> */}
-              
-              {/* <Button 
-                onClick={() => handleSave(false)} 
-                disabled={isSaving || isAutoSaving} 
-                className="bg-blue-600 hover:bg-blue-700 h-10 px-4 whitespace-nowrap min-w-[100px]"
-              >
-                {isSaving ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                    Saving...
-                  </>
-                ) : (
-                  'Save Now'
-                )}
-              </Button> */}
             </div>
           </div>
         </div>
@@ -463,50 +426,40 @@ const Index = () => {
                   ))}
                 </TabsList>
               </div>
-              {/* <div className="border-b bg-gray-50/50 ">
-                <TabsList className="grid w-full grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 h-auto p-1 bg-transparent">
-                  {tabData.map((tab) => (
-                    <TabsTrigger
-                      key={tab.id}
-                      value={tab.id}
-                      className="flex flex-col items-center space-y-2 py-4 px-4 bg-transparent data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:border rounded-lg transition-all"
-                    >
-                      <tab.icon className={`h-6 w-6 ${tab.color}`} />
-                      <span className="text-sm font-medium text-center">{tab.label}</span>
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </div> */}
+              
 
               <div className="p-8">
+
                 <TabsContent value="personality" className="mt-0">
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5 }}
+                >
                   <PersonalitySection 
                     onModify={handleModify} 
                     onDataChange={handlePersonalityDataChange}
                     currentData={personalityData}
-                  />
+                    />
+                    </motion.div>
                 </TabsContent>
 
-                {/* <TabsContent value="response" className="mt-0">
-                  <ResponseControlSection 
-                    onModify={() => setIsModified(true)}
-                  />
-                </TabsContent> */}
+                
 
                 <TabsContent value="tags" className="mt-0">
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5 }}
+                  >
+
                   <ContactReasons 
                     agentId={agentId}
                     description={personalityData.metadata?.organizationObjective || ''}
                   />
+                  </motion.div>
                 </TabsContent>
 
-{/* <TabsContent value="scenario" className="mt-0">
-                  <ScenarioHandlingSection 
-                    onModify={() => setIsModified(true)}
-                    onScenariosChange={setScenarios}
-                    currentScenarios={scenarios}
-                  />
-                </TabsContent> */}
               </div>
             </Tabs>
           </CardContent>
