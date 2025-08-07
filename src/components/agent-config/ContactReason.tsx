@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Sparkles, Edit, Trash2, ChevronDown, ChevronRight, Check, X, Bot } from "lucide-react";
 import { toast } from "sonner";
+import Loader from "../styling/Loader";
 
 interface SubReason {
   id: string;
@@ -25,7 +26,6 @@ interface ContactReasonsProps {
 
 export const ContactReasons = ({ agentId, description }: ContactReasonsProps) => {
 
-  console.log('description', description);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -60,7 +60,6 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
       }
       
       const tagsData = await response.json();
-      console.log('Fetched tags:', tagsData);
       
       // Transform API data to component format
       const transformedData = tagsData.map((tag: any) => ({
@@ -99,7 +98,6 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
       id: isNewTag ? null : parseInt(reason.id)
     };
 
-    console.log(isNewTag ? 'CREATING new tag:' : 'UPDATING existing tag:', payload);
 
     try {
       const response = await fetch('/api/tags/protected/update-create', {
@@ -115,7 +113,6 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
       }
       
       const result = await response.json();
-      console.log(isNewTag ? 'CREATE API response:' : 'UPDATE API response:', result);
       return result;
     } catch (error) {
       console.error('Error saving tag:', error);
@@ -127,7 +124,6 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
     if (!aiPrompt.trim()) return;
     
     setIsGenerating(true);
-    console.log('🤖 AI GENERATE - Starting with:', { tag: aiPrompt, description });
     
     try {
       const response = await fetch('/api/tags/protected/new', {
@@ -146,11 +142,9 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
       }
       
       const result = await response.json();
-      console.log('🤖 AI GENERATE - API Success:', result);
       
       // Extract subtags from the API response
       const suggestions = result.tags || result.enrichedTag || result.subtags || result.suggestions || [];
-      console.log('🤖 AI GENERATE - Extracted suggestions:', suggestions);
       
       setAiSuggestions(suggestions);
       setShowAiSuggestions(true);
@@ -305,10 +299,8 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
 
   const addSubReason = async (reasonId: string) => {
     const inputValue = subReasonInputs[reasonId] || "";
-    console.log('🔍 ADD SUBTAG - Function called with:', { reasonId, inputValue, agentId });
     
     if (!inputValue.trim()) {
-      console.log('❌ ADD SUBTAG - Stopped: Empty input');
       return;
     }
     
@@ -320,7 +312,7 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
     // Find the current reason and create updated version
     const currentReason = contactReasons.find(reason => reason.id === reasonId);
     if (!currentReason) {
-      console.error('❌ ADD SUBTAG - Reason not found:', reasonId);
+      toast.error("Contact reason not found.");
       return;
     }
     
@@ -329,7 +321,6 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
       subReasons: [...currentReason.subReasons, newSubReason]
     };
     
-    console.log('🔍 ADD SUBTAG - Created updated reason:', updatedReason);
     
     // Update state
     setContactReasons(prev => 
@@ -342,16 +333,13 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
     setSubReasonInputs(prev => ({ ...prev, [reasonId]: "" }));
     
     // Save to API
-    console.log('🚀 ADD SUBTAG - Calling saveTag API with:', updatedReason);
     setIsSaving(true);
     
     try {
       const result = await saveTag(updatedReason);
-      console.log('✅ ADD SUBTAG - API Success:', result);
       
       // Update with the actual ID from the API if it's a new tag
       if (result && result.id && updatedReason.id === 'new') {
-        console.log('🔄 ADD SUBTAG - Updating new tag ID:', result.id);
         setContactReasons(prev => 
           prev.map(reason => 
             reason.id === reasonId 
@@ -361,12 +349,10 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
         );
       }
       
-      console.log('🔔 Showing success toast: Subtag added');
       toast.success("Subtag added successfully.");
     } catch (error) {
       console.error('❌ ADD SUBTAG - API Error:', error);
-      console.log('🔔 Showing error toast');
-      // toast.error("Failed to save subtag. Please try again.");
+      toast.error("Failed to save subtag. Please try again.");
       // If API fails, we could optionally restore the input, but for now keep it cleared
       return;
     } finally {
@@ -375,12 +361,12 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
   };
 
   const deleteSubReason = async (reasonId: string, subReasonId: string) => {
-    console.log('🔍 DELETE SUBTAG - Deleting:', { reasonId, subReasonId });
     
     // Find the current reason and create updated version
     const currentReason = contactReasons.find(reason => reason.id === reasonId);
     if (!currentReason) {
       console.error('❌ DELETE SUBTAG - Reason not found:', reasonId);
+      toast.error("Contact reason not found.");
       return;
     }
     
@@ -388,9 +374,7 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
       ...currentReason,
       subReasons: currentReason.subReasons.filter(sub => sub.id !== subReasonId)
     };
-    
-    console.log('🔍 DELETE SUBTAG - Created updated reason:', updatedReason);
-    
+        
     // Update state
     setContactReasons(prev => 
       prev.map(reason => 
@@ -399,17 +383,14 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
     );
     
     // Save to API
-    console.log('🚀 DELETE SUBTAG - Calling saveTag API with:', updatedReason);
     setIsSaving(true);
     
     try {
       const result = await saveTag(updatedReason);
-      console.log('✅ DELETE SUBTAG - API Success:', result);
       
       toast.success("Subtag deleted successfully.");
     } catch (error) {
-      console.error('❌ DELETE SUBTAG - API Error:', error);
-      // toast.error("Failed to delete subtag. Please try again.");
+      toast.error("Failed to delete subtag. Please try again.");
       return;
     } finally {
       setIsSaving(false);
@@ -417,16 +398,15 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
   };
 
   const deleteReason = async (reasonId: string) => {
-    console.log('🔍 DELETE TAG - Starting deletion for reasonId:', reasonId);
     
     // Find the reason to delete
     const reasonToDelete = contactReasons.find(reason => reason.id === reasonId);
     if (!reasonToDelete) {
       console.error('❌ DELETE TAG - Reason not found:', reasonId);
+      toast.error("Contact reason not found.");
       return;
     }
     
-    console.log('🔍 DELETE TAG - Found reason to delete:', reasonToDelete);
     
     // Remove from UI first
     setContactReasons(prev => prev.filter(reason => reason.id !== reasonId));
@@ -435,7 +415,6 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
     setIsDeleting(reasonId);
     
     try {
-      console.log('🚀 DELETE TAG - Calling DELETE API with id:', reasonToDelete.id);
       
       const response = await fetch(`/api/tags/protected?id=${reasonToDelete.id}`, {
         method: 'DELETE',
@@ -449,32 +428,27 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
       }
       
       const result = await response.json();
-      console.log('✅ DELETE TAG - API Success:', result);
       
       toast.success("Contact reason deleted successfully.");
     } catch (error) {
-      console.error('❌ DELETE TAG - API Error:', error);
       
       // Restore the tag on error
       setContactReasons(prev => [...prev, reasonToDelete]);
       
-      // toast.error("Failed to delete contact reason. Please try again.");
+      toast.error("Failed to delete contact reason. Please try again.");
     } finally {
       setIsDeleting(null);
     }
   };
 
   const updateReason = async (reasonId: string, newName: string) => {
-    console.log('🔍 UPDATE MAIN TAG - Starting update:', { reasonId, newName });
     if (!newName.trim()) {
-      console.log('❌ UPDATE MAIN TAG - Stopped: Empty name');
       return;
     }
     
     // Find the current reason first
     const currentReason = contactReasons.find(reason => reason.id === reasonId);
     if (!currentReason) {
-      console.error('❌ UPDATE MAIN TAG - Reason not found:', reasonId);
       return;
     }
     
@@ -484,7 +458,6 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
       name: newName
     };
     
-    console.log('🔍 UPDATE MAIN TAG - Created updated reason:', updatedReason);
     
     // Update state
     setContactReasons(prev => 
@@ -494,12 +467,10 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
     );
     
     // Save to API
-    console.log('🚀 UPDATE MAIN TAG - Calling saveTag API with:', updatedReason);
     setIsSaving(true);
     
     try {
       const result = await saveTag(updatedReason);
-      console.log('✅ UPDATE MAIN TAG - API Success:', result);
       toast.success("Contact reason updated successfully.");
     } catch (error) {
       console.error('❌ UPDATE MAIN TAG - API Error:', error);
@@ -514,7 +485,6 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
   };
 
   const updateSubReason = async (subReasonId: string, newName: string) => {
-    console.log('🔍 UPDATE SUBTAG - Starting update:', { subReasonId, newName });
     if (!newName.trim()) return;
     
     // Find the current reason that contains this subreason
@@ -540,7 +510,6 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
       )
     };
     
-    console.log('🔍 UPDATE SUBTAG - Created updated reason:', updatedReason);
     
     // Update state
     setContactReasons(prev => 
@@ -550,12 +519,10 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
     );
     
     // Save to API
-    console.log('🚀 UPDATE SUBTAG - Calling saveTag API with:', updatedReason);
     setIsSaving(true);
     
     try {
       const result = await saveTag(updatedReason);
-      console.log('✅ UPDATE SUBTAG - API Success:', result);
       toast.success("Subtag updated successfully.");
     } catch (error) {
       console.error('❌ UPDATE SUBTAG - API Error:', error);
@@ -570,7 +537,6 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
   };
 
   const startEditingReason = (reason: ContactReason) => {
-    console.log('🔍 STARTING EDIT MAIN TAG:', { reasonId: reason.id, reasonName: reason.name });
     setEditingReason(reason.id);
     setEditReasonName(reason.name);
   };
@@ -606,10 +572,7 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
         </CardHeader>
         <CardContent className="space-y-6">
           {isLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent mr-2" />
-              <span>Loading tags...</span>
-            </div>
+            <Loader title="Loading Contact Reasons" subtitle="Please wait while we fetch your data..." />
           ) : (
             <>
           {/* Generate with AI */}
@@ -903,14 +866,12 @@ export const ContactReasons = ({ agentId, description }: ContactReasonsProps) =>
                           className="bg-background/50 border-border/50 text-sm"
                           onKeyPress={(e) => {
                             if (e.key === 'Enter') {
-                              console.log('🎯 ENTER pressed for subtag add, reasonId:', reason.id);
                               addSubReason(reason.id);
                             }
                           }}
                         />
                         <Button 
                           onClick={() => {
-                            console.log('🎯 BUTTON clicked for subtag add, reasonId:', reason.id);
                             addSubReason(reason.id);
                           }} 
                           variant="outline" 
