@@ -32,7 +32,7 @@ export const DashboardHeader = ({ dateRange, onDateRangeChange }: DashboardHeade
               variant="outline"
               className="bg-white/80 backdrop-blur-sm border-slate-200 hover:bg-white flex items-center"
             >
-              <Calendar className="h-4 w-4 mr-2 text-blue-600" />
+              <Calendar className="h-4 w-4 mr-2 text-black" />
               <span>{formattedRange}</span>
             </Button>
           </PopoverTrigger>
@@ -43,7 +43,7 @@ export const DashboardHeader = ({ dateRange, onDateRangeChange }: DashboardHeade
             />
           </PopoverContent>
         </Popover>
-        <Button className="bg-blue-600 hover:bg-blue-700">
+        <Button className="bg-black hover:scale-105 duration-300">
           <Download className="h-4 w-4 mr-2" />
           Export
         </Button>

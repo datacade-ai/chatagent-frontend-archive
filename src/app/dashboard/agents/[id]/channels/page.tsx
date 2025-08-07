@@ -84,18 +84,18 @@ function ChannelCard({ channel, onClick, agentId }: ChannelCardProps) {
                 <h3 className="font-semibold text-gray-900 group-hover:text-black transition-colors duration-300 text-sm">
                   {channel.name}
                 </h3>
-                { channel.name !== "Live Chat" &&
-                <Badge
-                  variant={channel.enabled ? "default" : "secondary"}
-                  className={cn(
-                    "text-xs cursor-default",
-                    channel.enabled
-                      ? "bg-green-50 text-green-600 border-green-200 hover:bg-green-50 hover:text-green-600"
-                      : "bg-amber-50 text-amber-600 border-amber-200 hover:bg-amber-50 hover:text-amber-600"
-                  )}
-                >
-                  {(channel.name === "Messenger" || channel.name === "Email") ? 'coming soon' : channel.enabled ? "Connected" : "Not connected"}
-                </Badge>
+                {channel.name !== "Live Chat" &&
+                  <Badge
+                    variant={channel.enabled ? "default" : "secondary"}
+                    className={cn(
+                      "text-xs cursor-default",
+                      channel.enabled
+                        ? "bg-green-50 text-green-600 border-green-200 hover:bg-green-50 hover:text-green-600"
+                        : "bg-amber-50 text-amber-600 border-amber-200 hover:bg-amber-50 hover:text-amber-600"
+                    )}
+                  >
+                    {(channel.name === "Messenger" || channel.name === "Email") ? 'coming soon' : channel.enabled ? "Connected" : "Not connected"}
+                  </Badge>
                 }
               </div>
               <p className="text-xs text-gray-600 mt-1 leading-relaxed">
@@ -335,6 +335,7 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
 
         await Promise.all([
           supabase.from('whatsapp_business_accounts').delete().eq('agent_id', agentId),
+
           fetch('/api/whatsapp/protected/delete', {
             method: 'DELETE',
             body: JSON.stringify({
@@ -344,19 +345,34 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
           })
 
         ])
-        // await WhatsAppService.disconnectWhatsapp(whatsappBusinessAccount.data.access_token)
+
         await supabase.from('whatsapp_business_accounts').update({
           is_deleted: true
         }).eq('id', whatsappBusinessAccount.data.id)
+
         setConnectedChannels(prev => ({ ...prev, [channel]: false }));
+
         setConnectedWhatsAppAccount(null);
+
         toast({
           title: "Channel Disconnected",
           description: `${channel.charAt(0).toUpperCase() + channel.slice(1)} has been disconnected successfully.`,
         });
+
       }
       if (channel === 'instagram') {
+        const instagramAccount = await supabase.from('instagram_accounts').select('*').eq('agent_id', agentId).eq('is_deleted', false).single();
+
+        fetch('/api/instagram/protected/delete', {
+          method: 'DELETE',
+          body: JSON.stringify({
+            accessToken: instagramAccount.data.access_token,
+            instagramAccountId: instagramAccount.data.instagram_user_id
+          })
+        })
+
         await supabase.from('instagram_accounts').delete().eq('agent_id', agentId)
+
         setConnectedChannels(prev => ({ ...prev, [channel]: false }));
         setConnectedInstagramAccount(null);
         toast({
@@ -365,7 +381,6 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
         });
       }
 
-      // Close the info modal after disconnection
       setIsChannelInfoModalOpen(false);
       setSelectedChannelForInfo(null);
 
@@ -529,17 +544,19 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
     .reduce((sum, c) => sum + c.features.length, 0);
 
   return (
-    <div className="w-full">
+    <div className="container mt-6 mx-auto space-y-6">
       {/* Header */}
-      <div className="container mx-auto px-4 py-8 flex flex-col gap-4">
+      <div className="mx-auto flex flex-col gap-4">
         <header className="flex flex-col gap-4">
 
-          <h1 className="text-3xl font-bold">
-            Communication Channels
-          </h1>
-          <p className="text-muted-foreground">
-            Connect your AI agent with messaging platforms and communication channels to provide seamless customer support.
-          </p>
+          <div className="mb-4 md:mb-0">
+            <h1 className="text-4xl font-bold text-slate-900 mb-2">
+              Communication Channels
+            </h1>
+            <p className="text-slate-600 text-lg">
+              Connect your AI agent with messaging platforms and communication channels.
+            </p>
+          </div>
         </header>
 
         {/* Connected Channels Summary */}

@@ -11,6 +11,7 @@ import KnowledgeBaseForm from "../../chatbot-builder/knowledge-base-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { FileIcon, defaultStyles } from 'react-file-icon';
+import Loader from "@/components/styling/Loader";
 
 
 interface KnowledgeBase {
@@ -455,9 +456,7 @@ export default function SourcesPage() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-[calc(100vh-4rem)]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <Loader title="Loading Knowledge Base" subtitle="Please wait while we fetch your data..." />
     );
   }
 
@@ -473,8 +472,13 @@ export default function SourcesPage() {
 
   return (
     <div className="container mx-auto py-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Knowledge Bases </h1>
+      <div className="mb-4 md:mb-0">
+        <h1 className="text-4xl font-bold text-slate-900 mb-2">
+          Knowledge Base
+        </h1>
+        <p className="text-slate-600 text-lg">
+          Add and manage your knowledge base for your AI agent
+        </p>
       </div>
 
       {/* Update the grid to use 2 columns and fix col spans */}
@@ -513,15 +517,23 @@ export default function SourcesPage() {
         </div>
         
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <AnimatePresence>
-            {agent?.knowledge_bases.map((kb) => (
+          <AnimatePresence >
+            {agent?.knowledge_bases.map((kb, index) => (
+            <motion.div 
+              key={index}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.5 }}
+            >
               <KnowledgeBaseCard 
                 key={kb.id} 
                 kb={kb} 
                 onRemove={handleRemoveKnowledgeBase}
                 deletingId={deletingKnowledgeBaseId}
-              />
-            ))}
+                />
+              </motion.div>
+              ))}
           </AnimatePresence>
         </div>
       </div>

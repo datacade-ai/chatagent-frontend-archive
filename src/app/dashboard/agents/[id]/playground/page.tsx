@@ -2,11 +2,11 @@
 
 import { useState, useEffect } from "react";
 import { createClient } from "../../../../../../supabase/client";
-import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import ChatWidgetPreview from "@/components/widget-page/ChatWidgetPreview";
 import { WidgetDetailsRepository } from "@/client-side-logic/models/widgetDetails.repository";
+import Loader from "@/components/styling/Loader";
+import { motion } from "framer-motion";
 
 interface Agent {
   id: string;
@@ -104,7 +104,8 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
         .from("agents")
         .select("*")
         .eq("id", params.id)
-        .eq("user_id", user.id)
+        // .eq("user_id", user.id)
+        .eq("organization_id", user.user_metadata.organization_id)
         .single();
 
       if (agentError) throw agentError;
@@ -143,37 +144,24 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
     fetchWidgetDetails(false);
   }, [params.id]);
 
-  if (isLoading) {
-    return (
-      <div className="flex-1 overflow-auto">
-        <div className="max-w-5xl mx-auto p-6">
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   if (!agent) {
-    return (
-      <div className="flex-1 overflow-auto">
-        <div className="max-w-5xl mx-auto p-6">
-          <div className="text-center py-8">
-            <h2 className="text-lg font-semibold">Agent not found</h2>
-            <p className="text-muted-foreground mt-2">
-              The agent you're looking for doesn't exist or you don't have access to it.
-            </p>
-          </div>
-        </div>
-      </div>
-    );
+   
+      return (
+        <Loader title="Loading Playground" subtitle="Please wait while we fetch your data..." />
+      );
+    
   }
 
   return (
-    <div className="flex-1 overflow-auto">
-      <div className="max-w-5xl mx-auto space-y-6 p-6">
+    <div className="flex-1 overflow-auto h-full">
+      <div className="max-w-5xl mx-auto space-y-6 p-6 h-full flex items-center justify-center">
         <div className="h-fit">
+          <motion.div 
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          >
             <ChatWidgetPreview
               widgetStyle={widgetStyle}
               calendlyConfig={{
@@ -185,7 +173,8 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
               agentId={agent.id}
               knowledgeBaseId={knowledgeBases[0]?.id}
               organizationId={userData?.organization_id}
-            />
+              />
+              </motion.div>
         </div>
       </div>
       

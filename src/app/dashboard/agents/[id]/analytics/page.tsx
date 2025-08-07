@@ -10,6 +10,7 @@ import { useState } from "react";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { DateRangeValue } from "@/components/ui/date-range-picker";
 import { addDays } from "date-fns";
+import { motion } from "framer-motion";
 
 const Index = () => {
   const [dateRange, setDateRange] = useState<DateRangeValue>({
@@ -42,6 +43,11 @@ const Index = () => {
         {/* Key Metrics Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
          
+         <motion.div 
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+         >
           <Card className="bg-white border shadow-none hover:shadow-md transition-all duration-300 hover:scale-105">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-slate-600">Total Conversations</CardTitle>
@@ -51,7 +57,12 @@ const Index = () => {
               <div className="text-2xl font-bold text-slate-900">{analytics.totalConversations}</div>
             </CardContent>
           </Card>
-          
+          </motion.div>
+          <motion.div 
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+         >
           <Card className="bg-white border shadow-none hover:shadow-md transition-all duration-300 hover:scale-105">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-slate-600">AI Resolution Rate</CardTitle>
@@ -61,7 +72,12 @@ const Index = () => {
               <div className="text-2xl font-bold text-slate-900">{analytics.aiResolutionRate}%</div>
             </CardContent>
           </Card>
-          
+          </motion.div>
+          <motion.div 
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+         >
           <Card className="bg-white border shadow-none hover:shadow-md transition-all duration-300 hover:scale-105">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-slate-600">Avg Response Time</CardTitle>
@@ -71,7 +87,12 @@ const Index = () => {
               <div className="text-2xl font-bold text-slate-900">{analytics.avgResponseTime}</div>
             </CardContent>
           </Card>
-          
+          </motion.div>
+          <motion.div 
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+         >
           <Card className="bg-white border shadow-none hover:shadow-md transition-all duration-300 hover:scale-105">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-slate-600">Human Handoffs</CardTitle>
@@ -81,6 +102,7 @@ const Index = () => {
               <div className="text-2xl font-bold text-slate-900">{analytics.humanHandoff}</div>
             </CardContent>
           </Card>
+          </motion.div>
         </div>
 
         {/* Main Dashboard Tabs */}
@@ -109,21 +131,43 @@ const Index = () => {
               </TabsList>
               
               <TabsContent value="overview" className="mt-6">
+                <motion.div 
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5 }}
+                >
+
                 <OverviewTab 
                   analytics={analytics}
-                />
+                  />
+                  </motion.div>
               </TabsContent>
               
               <TabsContent value="ai-metrics" className="mt-6">
+                <motion.div 
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5 }}
+                >
+
                 <AIMetricsTab 
                   analytics={analytics}
-                />
+                  />
+
+                  </motion.div>
               </TabsContent>
               
               <TabsContent value="conversation-analysis" className="mt-6">
+                <motion.div 
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5 }}
+                >
+
                 <ConversationAnalysisTab 
                   analytics={analytics}
                 />
+                </motion.div>
               </TabsContent>
               
             </Tabs>
