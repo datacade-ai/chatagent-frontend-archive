@@ -44,8 +44,6 @@ export class InstagramConversation extends BaseConversation {
 
         const messages = await this.getMessagesFromRedis();
 
-        console.log("Intsagram messages->", messages);
-
         if (! messages.length ) throw new Error( "No messages found" ); 
 
         for (const msg of messages) {
