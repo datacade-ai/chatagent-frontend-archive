@@ -5,13 +5,14 @@ import { useParams } from "next/navigation";
 import { createClient } from "../../../../../../supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Loader2, Trash2, AlertCircle, Globe, FileText } from "lucide-react";
+import { Loader2, Trash2, AlertCircle, Globe, FileText, Check } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import KnowledgeBaseForm from "../../chatbot-builder/knowledge-base-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { FileIcon, defaultStyles } from 'react-file-icon';
 import Loader from "@/components/styling/Loader";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 
 interface KnowledgeBase {
@@ -20,6 +21,7 @@ interface KnowledgeBase {
   created_at: string;
   file_size?: number;
   file_type?: string;
+  status?: string;
 }
 
 interface Agent {
@@ -258,6 +260,11 @@ export default function SourcesPage() {
   const [deletingKnowledgeBaseId, setDeletingKnowledgeBaseId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("all");
   const [lastUpdateTime, setLastUpdateTime] = useState<number>(0);
+
+  useEffect(() => {
+    console.log('agent.knowledge_bases', agent?.knowledge_bases);
+    console.log('currentKnowledgeBases', currentKnowledgeBases);
+  }, [agent, currentKnowledgeBases]);
   
   // Function to map between form input types and tab values
   const mapInputMethodToTab = (method: string) => {
@@ -314,9 +321,7 @@ export default function SourcesPage() {
       const { data: knowledgeBasesData, error: kbError } = await supabase
         .from("knowledge_bases")
         .select(`
-          id,
-          name,
-          created_at
+          *
         `)
         .eq("agent_id", agentId);
 
@@ -516,25 +521,46 @@ export default function SourcesPage() {
           <h6 className="font-bold">Current Knowledge Bases for <span className="text-primary">{agent?.name}</span></h6>
         </div>
         
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <AnimatePresence >
-            {agent?.knowledge_bases.map((kb, index) => (
-            <motion.div 
-              key={index}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.5 }}
-            >
-              <KnowledgeBaseCard 
-                key={kb.id} 
-                kb={kb} 
-                onRemove={handleRemoveKnowledgeBase}
-                deletingId={deletingKnowledgeBaseId}
-                />
-              </motion.div>
+        <div className="rounded-md border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Created</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {agent?.knowledge_bases.map((kb) => (
+                <TableRow key={kb.id}>
+                  <TableCell className="max-w-[360px] truncate">
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span>{formatWebsiteName(kb.name)}</span>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p className="max-w-xs break-words">{formatWebsiteName(kb.name)}</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center">{getFileIcon(kb.name)}</div>
+                  </TableCell>
+                  <TableCell>{formatRelativeTime(kb.created_at)}</TableCell>
+                  <TableCell>
+                    {kb.status !== 'completed' ? (
+                      <Loader2 className="h-4 w-4 text-green-500 animate-spin" />
+                    ) : (
+                      <Check className="h-4 w-4 text-green-600" />
+                    )}
+                  </TableCell>
+                </TableRow>
               ))}
-          </AnimatePresence>
+            </TableBody>
+          </Table>
         </div>
       </div>
     </div>
