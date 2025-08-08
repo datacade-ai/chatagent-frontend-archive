@@ -614,20 +614,46 @@ export default function SourcesPage() {
                       </TooltipProvider>
                     </TableCell>
                     <TableCell className="flex justify-center content-center p-2">
-                      <div className="flex items-center">{getFileIcon(kb.name)}</div>
-                    </TableCell>
-                    <TableCell className="text-center p-2">{formatRelativeTime(kb.created_at)}</TableCell>
-                    <TableCell className="flex justify-center content-center">
-                      {kb.status !== 'completed' ? (
-                        <Loader2 className="h-4 w-4 text-green-500 animate-spin" />
-                      ) : (
-                        <Check className="h-4 w-4 text-green-600" />
-                      )}
-                    </TableCell>
-                    <TableCell className="text-center p-2">
                       <TooltipProvider>
                         <Tooltip>
                           <TooltipTrigger asChild>
+                            <div className="flex items-center">{getFileIcon(kb.name)}</div>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p className="max-w-xs break-words">{kb.name.slice(kb.name.lastIndexOf('.') + 1)}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                        
+                      </TooltipProvider>
+                    </TableCell>
+                    <TableCell className="text-center p-2">{formatRelativeTime(kb.created_at)}</TableCell>
+                    <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                    <TableCell className="flex justify-center content-center">
+                      {kb.status !== 'completed' ? (
+                        
+                        <Loader2 className="h-4 w-4 text-green-500 animate-spin" />
+                         
+                      ) : (
+                        
+
+                        <Check className="h-4 w-4 text-green-600" />
+                          
+                           
+                          
+                      )}
+                    </TableCell>
+                    </TooltipTrigger>
+                          <TooltipContent>
+                            <p className="max-w-xs break-words">{kb.status === 'completed' ? 'Completed' : 'Processing, may take a while to complete'}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                    <TableCell className="text-center p-2">
                             <Button
                               variant="ghost"
                               size="icon"
@@ -641,13 +667,13 @@ export default function SourcesPage() {
                                 <Trash2 className="h-4 w-4" />
                               )}
                             </Button>
+                    </TableCell>
                           </TooltipTrigger>
                           <TooltipContent>
                             <p>{isDeleting ? "Deleting..." : (isCompleted ? "Remove knowledge base" : "Deletion disabled until complete")}</p>
                           </TooltipContent>
                         </Tooltip>
                       </TooltipProvider>
-                    </TableCell>
                   </TableRow>
                 );
               })}
