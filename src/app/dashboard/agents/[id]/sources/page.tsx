@@ -266,6 +266,68 @@ export default function SourcesPage() {
     console.log('currentKnowledgeBases', currentKnowledgeBases);
   }, [agent, currentKnowledgeBases]);
   
+  // Poll only non-completed statuses safely on client
+  useEffect(() => {
+    const pending = (agent?.knowledge_bases || []).filter(k => k.status !== 'completed');
+    if (pending.length === 0) return;
+
+    let cancelled = false;
+    let inFlight = false;
+    const supabase = createClient();
+
+    const tick = async () => {
+      if (cancelled || inFlight) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+
+      const ids = (agent?.knowledge_bases || [])
+        .filter(k => k.status !== 'completed')
+        .map(k => k.id);
+      if (ids.length === 0) return;
+
+      inFlight = true;
+      try {
+        const { data, error } = await supabase
+          .from('knowledge_bases')
+          .select('id,status')
+          .in('id', ids);
+        if (error || !data) return;
+
+        setAgent(prev => prev ? {
+          ...prev,
+          knowledge_bases: prev.knowledge_bases.map(kb => {
+            const row = data.find(d => d.id === kb.id);
+            return row ? { ...kb, status: row.status as string } : kb;
+          })
+        } : prev);
+
+        setCurrentKnowledgeBases(prev => prev.map(kb => {
+          const row = data.find(d => d.id === kb.id);
+          return row ? { ...kb, status: row.status as string } : kb;
+        }));
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    tick();
+    const interval = setInterval(tick, 20000); // 20s to reduce load
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        void tick();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+    };
+  }, [agent?.knowledge_bases?.length]);
+
   // Function to map between form input types and tab values
   const mapInputMethodToTab = (method: string) => {
     switch(method) {
@@ -366,7 +428,8 @@ export default function SourcesPage() {
         .select(`
           id,
           name,
-          created_at
+          created_at,
+          status
         `)
         .eq("id", knowledgeBaseId)
         .single();
@@ -525,40 +588,69 @@ export default function SourcesPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Created</TableHead>
-                <TableHead>Status</TableHead>
+                <TableHead className="text-center p-2">Name</TableHead>
+                <TableHead className="text-center p-2">Type</TableHead>
+                <TableHead className="text-center p-2">Created</TableHead>
+                <TableHead className="text-center p-2">Status</TableHead>
+                <TableHead className="text-center p-2">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {agent?.knowledge_bases.map((kb) => (
-                <TableRow key={kb.id}>
-                  <TableCell className="max-w-[360px] truncate">
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span>{formatWebsiteName(kb.name)}</span>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          <p className="max-w-xs break-words">{formatWebsiteName(kb.name)}</p>
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center">{getFileIcon(kb.name)}</div>
-                  </TableCell>
-                  <TableCell>{formatRelativeTime(kb.created_at)}</TableCell>
-                  <TableCell>
-                    {kb.status !== 'completed' ? (
-                      <Loader2 className="h-4 w-4 text-green-500 animate-spin" />
-                    ) : (
-                      <Check className="h-4 w-4 text-green-600" />
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
+              {agent?.knowledge_bases.map((kb) => {
+                const isDeleting = deletingKnowledgeBaseId === kb.id;
+                const isCompleted = kb.status === 'completed';
+                return (
+                  <TableRow key={kb.id}>
+                    <TableCell className="max-w-[360px] truncate p-2 text-center">
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span>{formatWebsiteName(kb.name)}</span>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p className="max-w-xs break-words">{formatWebsiteName(kb.name)}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </TableCell>
+                    <TableCell className="flex justify-center content-center p-2">
+                      <div className="flex items-center">{getFileIcon(kb.name)}</div>
+                    </TableCell>
+                    <TableCell className="text-center p-2">{formatRelativeTime(kb.created_at)}</TableCell>
+                    <TableCell className="flex justify-center content-center">
+                      {kb.status !== 'completed' ? (
+                        <Loader2 className="h-4 w-4 text-green-500 animate-spin" />
+                      ) : (
+                        <Check className="h-4 w-4 text-green-600" />
+                      )}
+                    </TableCell>
+                    <TableCell className="text-center p-2">
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleRemoveKnowledgeBase(kb.id, kb.name)}
+                              className="h-8 w-8 rounded-full hover:bg-red-50 hover:text-red-500 transition-colors"
+                              disabled={isDeleting || !isCompleted}
+                            >
+                              {isDeleting ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-4 w-4" />
+                              )}
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p>{isDeleting ? "Deleting..." : (isCompleted ? "Remove knowledge base" : "Deletion disabled until complete")}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
