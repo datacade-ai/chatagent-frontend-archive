@@ -846,6 +846,7 @@ export default function KnowledgeBaseForm({
                 organization_id: organizationId,
                 user_id: userId,
                 name: doc.id,
+                status: "completed",
               }))
             );
           if (insertError) console.error('Error storing knowledge bases:', insertError);
@@ -858,7 +859,8 @@ export default function KnowledgeBaseForm({
                   agent_id: agentId,
                   name: doc.id,
                   user_id: userId,
-                  organization_id: organizationId
+                  organization_id: organizationId,
+                  status: "completed",
                 }))
               );
             if (relationError) console.error('Error linking knowledge bases to agent:', relationError);
@@ -939,6 +941,7 @@ export default function KnowledgeBaseForm({
             organization_id: organizationId,
             user_id: userId,
             name: "Text Knowledge Base",
+            status: "completed",
           });
 
         if (insertError) {
@@ -954,6 +957,7 @@ export default function KnowledgeBaseForm({
               user_id: userId,
               organization_id: organizationId,
               name: "Text Knowledge Base",
+              status: "completed",
             });
 
           if (relationError) {

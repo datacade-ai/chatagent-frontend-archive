@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { createClient } from "../../../../../../supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Loader2, Trash2, AlertCircle, Globe, FileText, Check, X } from "lucide-react";
+import { Loader2, Trash2, AlertCircle, Globe, FileText, Check } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import KnowledgeBaseForm from "../../chatbot-builder/knowledge-base-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -13,7 +13,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { FileIcon, defaultStyles } from 'react-file-icon';
 import Loader from "@/components/styling/Loader";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { cn } from "@/lib/utils";
 
 
 interface KnowledgeBase {
@@ -86,6 +85,19 @@ const formatWebsiteName = (fileName: string): string => {
   
   // For other files, return the original name
   return fileName;
+};
+
+// Helper to detect URL-based KB names
+const isUrlKb = (name: string) => (name.includes('http_') || name.includes('https_')) && name.includes('.html');
+
+// Normalize a full URL into domain/path (matching formatWebsiteName output)
+const normalizeUrl = (fullUrl: string): string => {
+  try {
+    const u = new URL(fullUrl);
+    return `${u.host}${u.pathname}`.replace(/\/$/, "");
+  } catch {
+    return fullUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  }
 };
 
 // Add this function to get the appropriate file icon based on extension
@@ -261,68 +273,7 @@ export default function SourcesPage() {
   const [deletingKnowledgeBaseId, setDeletingKnowledgeBaseId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("all");
   const [lastUpdateTime, setLastUpdateTime] = useState<number>(0);
-  
-  // Poll only non-completed statuses safely on client
-  useEffect(() => {
-    const pending = (agent?.knowledge_bases || []).filter(k => k.status !== 'completed');
-    if (pending.length === 0) return;
-
-    let cancelled = false;
-    let inFlight = false;
-    const supabase = createClient();
-
-    const tick = async () => {
-      if (cancelled || inFlight) return;
-      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-
-      const ids = (agent?.knowledge_bases || [])
-        .filter(k => k.status !== 'completed')
-        .map(k => k.id);
-      if (ids.length === 0) return;
-
-      inFlight = true;
-      try {
-        const { data, error } = await supabase
-          .from('knowledge_bases')
-          .select('id,status')
-          .in('id', ids);
-        if (error || !data) return;
-
-        setAgent(prev => prev ? {
-          ...prev,
-          knowledge_bases: prev.knowledge_bases.map(kb => {
-            const row = data.find(d => d.id === kb.id);
-            return row ? { ...kb, status: row.status as string } : kb;
-          })
-        } : prev);
-
-        setCurrentKnowledgeBases(prev => prev.map(kb => {
-          const row = data.find(d => d.id === kb.id);
-          return row ? { ...kb, status: row.status as string } : kb;
-        }));
-      } finally {
-        inFlight = false;
-      }
-    };
-
-    tick();
-    const interval = setInterval(tick, 20000); // 20s to reduce load
-    const onVisibilityChange = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        void tick();
-      }
-    };
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', onVisibilityChange);
-    }
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-      if (typeof document !== 'undefined') {
-        document.removeEventListener('visibilitychange', onVisibilityChange);
-      }
-    };
-  }, [agent?.knowledge_bases?.length]);
+  const [userId, setUserId] = useState<string | null>(null);
 
   // Function to map between form input types and tab values
   const mapInputMethodToTab = (method: string) => {
@@ -364,7 +315,8 @@ export default function SourcesPage() {
     setError(null);
     try {
       const supabase = createClient();
-      console.log('User: ', await supabase.auth.getUser());
+      const { data: authData } = await supabase.auth.getUser();
+      setUserId(authData?.user?.id ?? null);
       
       // Fetch agent details
       const { data: agentData, error: agentError } = await supabase
@@ -375,7 +327,7 @@ export default function SourcesPage() {
 
       if (agentError) throw agentError;
 
-      // Fetch associated knowledge bases
+      // Fetch associated knowledge bases (initial fetch includes status)
       const { data: knowledgeBasesData, error: kbError } = await supabase
         .from("knowledge_bases")
         .select(`
@@ -411,6 +363,53 @@ export default function SourcesPage() {
       fetchAgentAndKnowledgeBases(true);
     }
   }, [lastUpdateTime]);
+
+  // Subscribe to URL status notifications (no periodic polling)
+  useEffect(() => {
+    if (!userId) return;
+    const urlKbs = (agent?.knowledge_bases || []).filter(kb => isUrlKb(kb.name) && kb.status !== 'completed');
+    if (urlKbs.length === 0) return;
+
+    const supabase = createClient();
+    const channel = supabase.channel(`notification-${userId}`);
+
+    const subscription = channel
+      .on('broadcast', { event: '*' }, (payload: any) => {
+        if (payload?.event === 'notification' && payload?.payload) {
+          const { url, agent_id } = payload.payload as { url?: string; agent_id?: string };
+          if (!url || agent_id !== agentId) return;
+          const normalized = normalizeUrl(url);
+
+          setAgent(prev => prev ? {
+            ...prev,
+            knowledge_bases: prev.knowledge_bases.map(kb => {
+              if (isUrlKb(kb.name)) {
+                const kbFormatted = formatWebsiteName(kb.name).replace(/\/$/, '');
+                if (kbFormatted === normalized || normalized.startsWith(kbFormatted)) {
+                  return { ...kb, status: 'completed' };
+                }
+              }
+              return kb;
+            })
+          } : prev);
+
+          setCurrentKnowledgeBases(prev => prev.map(kb => {
+            if (isUrlKb(kb.name)) {
+              const kbFormatted = formatWebsiteName(kb.name).replace(/\/$/, '');
+              if (kbFormatted === normalized || normalized.startsWith(kbFormatted)) {
+                return { ...kb, status: 'completed' };
+              }
+            }
+            return kb;
+          }));
+        }
+      })
+      .subscribe();
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [userId, agent?.knowledge_bases?.length, agentId]);
 
   const handleKnowledgeBaseUploaded = async (knowledgeBaseId: string) => {
     console.log('knowledgeBaseUpload');
@@ -531,156 +530,6 @@ export default function SourcesPage() {
     }
   };
 
-  function InlineURLStatus({ userId, agentId, urls }: { userId: string | null; agentId: string; urls: string[] }) {
-    const [processingStatus, setProcessingStatus] = useState<Map<string, { status: 'pending' | 'processing' | 'completed' | 'failed'; message?: string; timestamp?: string }>>(new Map());
-    const [isListening, setIsListening] = useState(false);
-  
-    // Initialize pending status for all URLs
-    useEffect(() => {
-      if (urls.length > 0) {
-        console.log('Initializing Inline URL Status with URLs:', urls);
-        const initialStatus = new Map();
-        urls.forEach(url => {
-          initialStatus.set(url, { status: 'pending' });
-        });
-        setProcessingStatus(initialStatus);
-      }
-    }, [urls]);
-  
-    // Listen to notifications
-    useEffect(() => {
-      if (!userId || urls.length === 0) return;
-  
-      console.log('Setting up Inline URL Status for URLs:', urls, 'Agent ID:', agentId);
-  
-      const supabase = createClient();
-      const channel = supabase.channel(`notification-${userId}`);
-  
-      const subscription = channel
-        .on('broadcast', { event: '*' }, (payload) => {
-          console.log('Inline URL Status notification received:', payload);
-  
-          // Check if this is a notification event
-          if (payload.event === 'notification' && payload.payload) {
-            console.log('payload.payload', payload.payload);
-            const { url, message, name, agent_id } = payload.payload;
-  
-            console.log('Processing inline notification for URL:', url, 'Agent ID:', agent_id, 'Current Agent ID:', agentId);
-  
-            // Check if this notification is for our current agent and URL
-            if (url && agent_id === agentId && urls.includes(url)) {
-              console.log('Updating inline status for URL:', url);
-              setProcessingStatus(prev => {
-                const newStatus = new Map(prev);
-                newStatus.set(url, {
-                  status: 'completed',
-                  message: message || 'URL processed successfully',
-                  timestamp: new Date().toLocaleTimeString()
-                });
-                return newStatus;
-              });
-            }
-          }
-        })
-        .subscribe((status) => {
-          console.log('Inline URL Status subscription status:', status);
-          setIsListening(status === 'SUBSCRIBED');
-  
-          // When subscription is successful, mark all URLs as processing
-          if (status === 'SUBSCRIBED') {
-            setProcessingStatus(prev => {
-              const newStatus = new Map(prev);
-              urls.forEach(url => {
-                if (newStatus.get(url)?.status === 'pending') {
-                  newStatus.set(url, {
-                    status: 'processing',
-                    message: 'Upload started - waiting for processing...',
-                    timestamp: new Date().toLocaleTimeString()
-                  });
-                }
-              });
-              return newStatus;
-            });
-          }
-        });
-  
-      return () => {
-        subscription.unsubscribe();
-      };
-    }, [userId, urls, agentId]);
-  
-    const getStatusIcon = (status: string) => {
-      switch (status) {
-        case 'pending':
-          return <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" />;
-        case 'processing':
-          return <Loader2 className="w-3 h-3 animate-spin text-blue-500" />;
-        case 'completed':
-          return <Check className="w-3 h-3 text-green-500" />;
-        case 'failed':
-          return <X className="w-3 h-3 text-red-500" />;
-        default:
-          return <div className="w-2 h-2 bg-gray-400 rounded-full" />;
-      }
-    };
-  
-    InlineURLStatus({ userId, agentId, urls });
-  
-    const getStatusColor = (status: string) => {
-      switch (status) {
-        case 'pending':
-          return 'text-gray-500';
-        case 'processing':
-          return 'text-blue-500';
-        case 'completed':
-          return 'text-green-600';
-        case 'failed':
-          return 'text-red-500';
-        default:
-          return 'text-gray-500';
-      }
-    };
-  
-    if (urls.length === 0) return null;
-  
-    return (
-      <div className="space-y-2">
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>URL Processing Status</span>
-        </div>
-  
-        <div className="space-y-2 max-h-40 overflow-y-auto">
-          {urls.map((url) => {
-            const status = processingStatus.get(url);
-            return (
-              <div key={url} className="flex items-center justify-between p-2 bg-muted/20 rounded-lg">
-                <div className="flex items-center gap-2 flex-1 min-w-0">
-                  {getStatusIcon(status?.status || 'pending')}
-                  <span className={cn("text-sm font-medium", getStatusColor(status?.status || 'pending'))}>
-                    {status?.status?.toUpperCase() || 'PENDING'}
-                  </span>
-                  <span className="text-xs text-gray-600 truncate flex-1" title={url}>
-                    {url}
-                  </span>
-                </div>
-                {status?.timestamp && (
-                  <span className="text-xs text-gray-500 ml-2">
-                    {status.timestamp}
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-  
-        <div className="flex justify-between items-center text-xs text-gray-600">
-          <span>Total: {urls.length}</span>
-          <span>Completed: {Array.from(processingStatus.values()).filter(s => s.status === 'completed').length}</span>
-        </div>
-      </div>
-    );
-  }
-
   if (isLoading) {
     return (
       <Loader title="Loading Knowledge Base" subtitle="Please wait while we fetch your data..." />
@@ -747,8 +596,8 @@ export default function SourcesPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="text-center p-2">Name</TableHead>
                 <TableHead className="text-center p-2">Type</TableHead>
+                <TableHead className="text-left p-2">Name</TableHead>
                 <TableHead className="text-center p-2">Created</TableHead>
                 <TableHead className="text-center p-2">Status</TableHead>
                 <TableHead className="text-center p-2">Actions</TableHead>
@@ -760,19 +609,7 @@ export default function SourcesPage() {
                 const isCompleted = kb.status === 'completed';
                 return (
                   <TableRow key={kb.id}>
-                    <TableCell className="max-w-[360px] truncate p-2 text-center">
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span>{formatWebsiteName(kb.name)}</span>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <p className="max-w-xs break-words">{formatWebsiteName(kb.name)}</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                    </TableCell>
-                    <TableCell className="flex justify-center content-center p-2">
+                    <TableCell className="flex justify-center content-center p-2 w-max-[300px]">
                       <TooltipProvider>
                         <Tooltip>
                           <TooltipTrigger asChild>
@@ -785,22 +622,32 @@ export default function SourcesPage() {
                         
                       </TooltipProvider>
                     </TableCell>
+                    <TableCell className="max-w-[200px] truncate p-2 text-left">
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span>{formatWebsiteName(kb.name)}</span>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p className="max-w-xs break-words">{formatWebsiteName(kb.name)}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </TableCell>
+                    
                     <TableCell className="text-center p-2">{formatRelativeTime(kb.created_at)}</TableCell>
                     <TooltipProvider>
                         <Tooltip>
                           <TooltipTrigger asChild>
                     <TableCell className="flex justify-center content-center">
                       {kb.status !== 'completed' ? (
-                        
-                        <Loader2 className="h-4 w-4 text-green-500 animate-spin" />
-                         
+                        <div className=" border-orange-500 border-2 rounded-full h-6 bg-orange-100 px-1 flex items-center justify-center">
+                          <h3 className="text-xs text-orange-600 ">Processing</h3>
+                        </div>
                       ) : (
-                        
-
-                        <Check className="h-4 w-4 text-green-600" />
-                          
-                           
-                          
+                        <div className=" border-green-500 border-2 rounded-full h-6 bg-green-100 px-1 flex items-center justify-center">
+                          <h3 className="text-xs text-green-600 ">Completed</h3>
+                        </div>
                       )}
                     </TableCell>
                     </TooltipTrigger>
