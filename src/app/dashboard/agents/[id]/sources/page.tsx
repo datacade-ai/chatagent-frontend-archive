@@ -261,11 +261,6 @@ export default function SourcesPage() {
   const [deletingKnowledgeBaseId, setDeletingKnowledgeBaseId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("all");
   const [lastUpdateTime, setLastUpdateTime] = useState<number>(0);
-
-  useEffect(() => {
-    console.log('agent.knowledge_bases', agent?.knowledge_bases);
-    console.log('currentKnowledgeBases', currentKnowledgeBases);
-  }, [agent, currentKnowledgeBases]);
   
   // Poll only non-completed statuses safely on client
   useEffect(() => {
