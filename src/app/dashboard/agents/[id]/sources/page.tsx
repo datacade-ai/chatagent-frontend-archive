@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { createClient } from "../../../../../../supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Loader2, Trash2, AlertCircle, Globe, FileText, Check } from "lucide-react";
+import { Loader2, Trash2, AlertCircle, Globe, FileText, Check, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import KnowledgeBaseForm from "../../chatbot-builder/knowledge-base-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -13,6 +13,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { FileIcon, defaultStyles } from 'react-file-icon';
 import Loader from "@/components/styling/Loader";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 
 
 interface KnowledgeBase {
@@ -412,7 +413,7 @@ export default function SourcesPage() {
   // Handle updates more efficiently
   useEffect(() => {
     if (lastUpdateTime > 0) {
-      fetchAgentAndKnowledgeBases();
+      fetchAgentAndKnowledgeBases(true);
     }
   }, [lastUpdateTime]);
 
@@ -421,6 +422,19 @@ export default function SourcesPage() {
     try {
       const supabase = createClient();
       console.log('User: ', await supabase.auth.getUser());
+      
+      // Optimistic: add a temporary placeholder to table while fetching
+      setAgent(prev => prev ? {
+        ...prev,
+        knowledge_bases: [
+          ...prev.knowledge_bases,
+          { id: knowledgeBaseId, name: 'Processing...', created_at: new Date().toISOString(), status: 'processing' } as any,
+        ]
+      } : prev);
+      setCurrentKnowledgeBases(prev => [
+        ...prev,
+        { id: knowledgeBaseId, name: 'Processing...', created_at: new Date().toISOString(), status: 'processing' } as any,
+      ]);
       
       // Only fetch the new knowledge base instead of all data
       const { data: newKnowledgeBase, error: kbError } = await supabase
@@ -436,16 +450,16 @@ export default function SourcesPage() {
 
       if (kbError) throw kbError;
 
-      // Update state directly without refetching everything
+      // Replace the optimistic row with the fetched one
       setAgent(prev => prev ? {
         ...prev,
-        knowledge_bases: [...(prev.knowledge_bases || []), newKnowledgeBase]
+        knowledge_bases: prev.knowledge_bases.map(kb => kb.id === knowledgeBaseId ? newKnowledgeBase as any : kb)
       } : null);
       
-      setCurrentKnowledgeBases(prev => [...prev, newKnowledgeBase]);
+      setCurrentKnowledgeBases(prev => prev.map(kb => kb.id === knowledgeBaseId ? newKnowledgeBase as any : kb));
       setShowKnowledgeBaseForm(true);
       
-      // Use timestamp for efficient updates
+      // Use timestamp for efficient updates (force refresh)
       setLastUpdateTime(Date.now());
     } catch (err) {
       console.error("Error refreshing knowledge bases:", err);
@@ -521,6 +535,156 @@ export default function SourcesPage() {
       setActiveTab(mapInputMethodToTab(method));
     }
   };
+
+  function InlineURLStatus({ userId, agentId, urls }: { userId: string | null; agentId: string; urls: string[] }) {
+    const [processingStatus, setProcessingStatus] = useState<Map<string, { status: 'pending' | 'processing' | 'completed' | 'failed'; message?: string; timestamp?: string }>>(new Map());
+    const [isListening, setIsListening] = useState(false);
+  
+    // Initialize pending status for all URLs
+    useEffect(() => {
+      if (urls.length > 0) {
+        console.log('Initializing Inline URL Status with URLs:', urls);
+        const initialStatus = new Map();
+        urls.forEach(url => {
+          initialStatus.set(url, { status: 'pending' });
+        });
+        setProcessingStatus(initialStatus);
+      }
+    }, [urls]);
+  
+    // Listen to notifications
+    useEffect(() => {
+      if (!userId || urls.length === 0) return;
+  
+      console.log('Setting up Inline URL Status for URLs:', urls, 'Agent ID:', agentId);
+  
+      const supabase = createClient();
+      const channel = supabase.channel(`notification-${userId}`);
+  
+      const subscription = channel
+        .on('broadcast', { event: '*' }, (payload) => {
+          console.log('Inline URL Status notification received:', payload);
+  
+          // Check if this is a notification event
+          if (payload.event === 'notification' && payload.payload) {
+            console.log('payload.payload', payload.payload);
+            const { url, message, name, agent_id } = payload.payload;
+  
+            console.log('Processing inline notification for URL:', url, 'Agent ID:', agent_id, 'Current Agent ID:', agentId);
+  
+            // Check if this notification is for our current agent and URL
+            if (url && agent_id === agentId && urls.includes(url)) {
+              console.log('Updating inline status for URL:', url);
+              setProcessingStatus(prev => {
+                const newStatus = new Map(prev);
+                newStatus.set(url, {
+                  status: 'completed',
+                  message: message || 'URL processed successfully',
+                  timestamp: new Date().toLocaleTimeString()
+                });
+                return newStatus;
+              });
+            }
+          }
+        })
+        .subscribe((status) => {
+          console.log('Inline URL Status subscription status:', status);
+          setIsListening(status === 'SUBSCRIBED');
+  
+          // When subscription is successful, mark all URLs as processing
+          if (status === 'SUBSCRIBED') {
+            setProcessingStatus(prev => {
+              const newStatus = new Map(prev);
+              urls.forEach(url => {
+                if (newStatus.get(url)?.status === 'pending') {
+                  newStatus.set(url, {
+                    status: 'processing',
+                    message: 'Upload started - waiting for processing...',
+                    timestamp: new Date().toLocaleTimeString()
+                  });
+                }
+              });
+              return newStatus;
+            });
+          }
+        });
+  
+      return () => {
+        subscription.unsubscribe();
+      };
+    }, [userId, urls, agentId]);
+  
+    const getStatusIcon = (status: string) => {
+      switch (status) {
+        case 'pending':
+          return <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" />;
+        case 'processing':
+          return <Loader2 className="w-3 h-3 animate-spin text-blue-500" />;
+        case 'completed':
+          return <Check className="w-3 h-3 text-green-500" />;
+        case 'failed':
+          return <X className="w-3 h-3 text-red-500" />;
+        default:
+          return <div className="w-2 h-2 bg-gray-400 rounded-full" />;
+      }
+    };
+  
+    InlineURLStatus({ userId, agentId, urls });
+  
+    const getStatusColor = (status: string) => {
+      switch (status) {
+        case 'pending':
+          return 'text-gray-500';
+        case 'processing':
+          return 'text-blue-500';
+        case 'completed':
+          return 'text-green-600';
+        case 'failed':
+          return 'text-red-500';
+        default:
+          return 'text-gray-500';
+      }
+    };
+  
+    if (urls.length === 0) return null;
+  
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between text-sm text-muted-foreground">
+          <span>URL Processing Status</span>
+        </div>
+  
+        <div className="space-y-2 max-h-40 overflow-y-auto">
+          {urls.map((url) => {
+            const status = processingStatus.get(url);
+            return (
+              <div key={url} className="flex items-center justify-between p-2 bg-muted/20 rounded-lg">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  {getStatusIcon(status?.status || 'pending')}
+                  <span className={cn("text-sm font-medium", getStatusColor(status?.status || 'pending'))}>
+                    {status?.status?.toUpperCase() || 'PENDING'}
+                  </span>
+                  <span className="text-xs text-gray-600 truncate flex-1" title={url}>
+                    {url}
+                  </span>
+                </div>
+                {status?.timestamp && (
+                  <span className="text-xs text-gray-500 ml-2">
+                    {status.timestamp}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+  
+        <div className="flex justify-between items-center text-xs text-gray-600">
+          <span>Total: {urls.length}</span>
+          <span>Completed: {Array.from(processingStatus.values()).filter(s => s.status === 'completed').length}</span>
+        </div>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (
