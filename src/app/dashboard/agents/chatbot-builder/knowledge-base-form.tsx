@@ -50,6 +50,7 @@ function InlineURLStatus({ userId, agentId, urls }: { userId: string | null; age
 
         // Check if this is a notification event
         if (payload.event === 'notification' && payload.payload) {
+          console.log('payload.payload', payload.payload);
           const { url, message, name, agent_id } = payload.payload;
 
           console.log('Processing inline notification for URL:', url, 'Agent ID:', agent_id, 'Current Agent ID:', agentId);
@@ -110,6 +111,8 @@ function InlineURLStatus({ userId, agentId, urls }: { userId: string | null; age
         return <div className="w-2 h-2 bg-gray-400 rounded-full" />;
     }
   };
+
+  InlineURLStatus({ userId, agentId, urls });
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -197,6 +200,7 @@ export default function KnowledgeBaseForm({
   agentId = "",
   activeInputMethod,
   onInputMethodChange,
+  currentKnowledgeBaseData,
   refetchSources
 }: KnowledgeBaseFormProps) {
   const router = useRouter();
@@ -222,10 +226,15 @@ export default function KnowledgeBaseForm({
   const [isClient, setIsClient] = useState(false);
   const [lastUploadTime, setLastUploadTime] = useState<number>(0);
 
-  // const [confirmationModal, setConfirmationModal] = useState(false);
-
   // for sources page
   const [currentKnowledgeBases, setCurrentKnowledgeBases] = useState<any[]>([]);
+
+  // Sync KBs from parent when provided (sources page)
+  useEffect(() => {
+    if (isSourcesPage && Array.isArray(currentKnowledgeBaseData)) {
+      setCurrentKnowledgeBases(currentKnowledgeBaseData);
+    }
+  }, [isSourcesPage, currentKnowledgeBaseData]);
 
   const [isUrlUploadInProgress, setIsUrlUploadInProgress] = useState(false);
   const [urlStatus, setUrlStatus] = useState<Record<string, 'idle' | 'processing' | 'completed'>>({});
@@ -430,46 +439,34 @@ export default function KnowledgeBaseForm({
       }
 
       const data = await response.json();
-      const knowledgeBaseId = data.id;
-
-      setKnowledgeBaseId(knowledgeBaseId);
+      const externalId = data.id;
       setUploadSuccess("Text content uploaded successfully");
       setShowUploadForm(false);
       setLastUploadTime(Date.now()); // Trigger refetch with timestamp instead of uploadSuccess
 
-      // Store the knowledge base in Supabase
-      if (knowledgeBaseId && organizationId && userId) {
+      // Store the knowledge base in Supabase with generated UUID and agent link
+      if (organizationId && userId && agentId) {
         const supabase = createClient();
-        const { error: insertError } = await supabase
+        const { data: insertedKb, error: insertError } = await supabase
           .from("knowledge_bases")
           .insert({
-            id: knowledgeBaseId,
             organization_id: organizationId,
             user_id: userId,
+            agent_id: agentId,
             name: "Text Knowledge Base",
-          });
+            status: "completed",
+          })
+          .select("id, name, created_at, status")
+          .single();
 
         if (insertError) {
           console.error("Error storing knowledge base in database:", insertError);
-        }
-
-        // Create the relationship with the agent
-        if (agentId) {
-          const { error: relationError } = await supabase
-            .from("knowledge_bases")
-            .insert({
-              agent_id: agentId,
-              id: knowledgeBaseId,
-              user_id: userId
-            });
-
-          if (relationError) {
-            console.error("Error linking knowledge base to agent:", relationError);
-          }
+        } else if (insertedKb) {
+          setKnowledgeBaseId(insertedKb.id);
+          onKnowledgeBaseUploaded(insertedKb.id);
+          if (onUploadSuccess) onUploadSuccess();
         }
       }
-
-      onKnowledgeBaseUploaded(knowledgeBaseId);
 
     } catch (error: any) {
       console.error("Error uploading text content:", error);
@@ -560,15 +557,15 @@ export default function KnowledgeBaseForm({
       }
 
       data = await response.json();
-      const knowledgeBaseId = data.id;
+      const externalId = data.id;
 
-      setKnowledgeBaseId(knowledgeBaseId);
+      setKnowledgeBaseId(externalId);
       setUploadSuccess("Knowledge base uploaded successfully");
       setShowUploadForm(false);
       setLastUploadTime(Date.now()); // Trigger refetch with timestamp instead of uploadSuccess
 
       // Store the knowledge base in Supabase
-      if (knowledgeBaseId && organizationId && userId) {
+      if (externalId && organizationId && userId) {
         const supabase = createClient();
 
         // Handle multiple documents for URL uploads
@@ -640,7 +637,8 @@ export default function KnowledgeBaseForm({
         }
       }
 
-      onKnowledgeBaseUploaded(knowledgeBaseId);
+      onKnowledgeBaseUploaded(externalId);
+      if (onUploadSuccess) onUploadSuccess();
 
     } catch (error: any) {
       console.error("Error uploading knowledge base:", error);
@@ -695,7 +693,9 @@ export default function KnowledgeBaseForm({
         // Close the current process and call handleTextInput instead
         clearTimeout(timeoutId);
         setIsUploading(false);
-        return handleTextInput();
+        await handleTextInput();
+        if (onUploadSuccess) onUploadSuccess();
+        return;
       }
 
       // Special handling for URL-only uploads - start upload and rely on notifications
@@ -833,6 +833,7 @@ export default function KnowledgeBaseForm({
                 organization_id: organizationId,
                 user_id: userId,
                 name: doc.id,
+                status: "completed",
               }))
             );
           if (insertError) console.error('Error storing knowledge bases:', insertError);
@@ -845,7 +846,8 @@ export default function KnowledgeBaseForm({
                   agent_id: agentId,
                   name: doc.id,
                   user_id: userId,
-                  organization_id: organizationId
+                  organization_id: organizationId,
+                  status: "completed",
                 }))
               );
             if (relationError) console.error('Error linking knowledge bases to agent:', relationError);
@@ -910,42 +912,33 @@ export default function KnowledgeBaseForm({
       }
 
       const data = await response.json();
-      const knowledgeBaseId = data.id;
-
-      setKnowledgeBaseId(knowledgeBaseId);
+      const externalId = data.id;
       setUploadSuccess(`Text content uploaded successfully`);
       setShowUploadForm(false);
       setLastUploadTime(Date.now()); // Trigger refetch with timestamp instead of uploadSuccess
 
-      // Store the knowledge base in Supabase
-      if (knowledgeBaseId && organizationId && userId) {
+      // Store the knowledge base in Supabase with generated UUID and agent link
+      if (organizationId && userId && agentId) {
         const supabase = createClient();
-        const { error: insertError } = await supabase
+        const { data: insertedKb, error: insertError } = await supabase
           .from("knowledge_bases")
           .insert({
             organization_id: organizationId,
             user_id: userId,
+            agent_id: agentId,
             name: "Text Knowledge Base",
-          });
+            status: "completed",
+          })
+          .select("id, name, created_at, status")
+          .single();
 
         if (insertError) {
           console.error("Error storing knowledge base in database:", insertError);
-        }
-
-        // Create the relationship with the agent
-        if (agentId) {
-          const { error: relationError } = await supabase
-            .from("knowledge_bases")
-            .insert({
-              agent_id: agentId,
-              user_id: userId,
-              organization_id: organizationId,
-              name: "Text Knowledge Base",
-            });
-
-          if (relationError) {
-            console.error("Error linking knowledge base to agent:", relationError);
-          }
+        } else if (insertedKb) {
+          setKnowledgeBaseId(insertedKb.id);
+          // Notify parent with Supabase UUID so the table can fetch it reliably
+          onKnowledgeBaseUploaded(insertedKb.id);
+          if (onUploadSuccess) onUploadSuccess();
         }
       }
 
@@ -961,10 +954,6 @@ export default function KnowledgeBaseForm({
     } finally {
       clearTimeout(timeoutId);
       setIsUploading(false);
-    }
-
-    if (knowledgeBaseId) {
-      onKnowledgeBaseUploaded(knowledgeBaseId);
     }
   };
 
@@ -1173,7 +1162,6 @@ export default function KnowledgeBaseForm({
           {/* Main content area */}
           <div className="flex-1">
             {/* Content container - use grid for sources page layout */}
-            {/* <div className={isSourcesPage ? "grid grid-cols-2 gap-6" : ""}> */}
             <div className={"grid grid-cols-2 gap-6"}>
               {/* Upload form container */}
               <div>
@@ -1373,9 +1361,6 @@ export default function KnowledgeBaseForm({
                       )}
 
                       <Button
-                        // onClick={ window.location.pathname.includes('sources') ? 
-                        //   activeMethod === "text" ? handleTextInput : handleUpload : 
-                        //   activeMethod === "text" ? handleTextInputDirect : handleUploadDirect}
                         onClick={
                           activeMethod === "text" ? handleTextInput : handleUpload
                         }
@@ -1416,8 +1401,6 @@ export default function KnowledgeBaseForm({
                         key="success-card"
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
-                      // className={isSourcesPage ? "" : "mt-8"}
-                      // className={ "mt-8"}
                       >
                         {/* Fix width issues by removing fixed width */}
 
@@ -1503,14 +1486,6 @@ export default function KnowledgeBaseForm({
                             >
                               Upload Another
                             </Button>
-                            {/* { !window.location.pathname.includes('sources') &&
-                            <Button
-                              onClick={() => setConfirmationModal(true)}
-                              className="ml-auto bg-primary hover:bg-primary/90"
-                            >
-                              Next Step
-                            </Button>
-                          } */}
                           </div>
                         </div>
                       </motion.div>
@@ -1568,7 +1543,6 @@ export default function KnowledgeBaseForm({
                 animate={{ opacity: 1, y: 0 }}
                 className="bg-card border rounded-lg overflow-hidden shadow-sm h-fit"
               >
-                {/* <div className="bg-primary/5 border-b px-6 py-4"> */}
                 <div className=" px-6 pt-4">
 
                   <div className="flex items-center justify-between">
@@ -1590,16 +1564,17 @@ export default function KnowledgeBaseForm({
                   {currentKnowledgeBases && currentKnowledgeBases.length > 0 ? (
                     <div className="space-y-3">
                       {(() => {
-                        // Categorize knowledge bases by type
-                        const websites = currentKnowledgeBases.filter((kb: any) => 
-                          (kb.name.includes('http_') || kb.name.includes('https_')) && kb.name.includes('.html')
+                        // Categorize knowledge bases by type (robust detection)
+                        const isWebsite = (name: string) => (
+                          (name.includes('http_') || name.includes('https_')) && name.includes('.html')
                         );
-                        const textFiles = currentKnowledgeBases.filter((kb: any) => 
-                          kb.name.includes('/') && kb.name.includes(':') && kb.name.toLowerCase().includes('.txt')
-                        );
-                        const otherFiles = currentKnowledgeBases.filter((kb: any) => 
-                          kb.name.includes('/') && kb.name.includes(':') && !kb.name.toLowerCase().includes('.txt')
-                        );
+                        const isText = (name: string) => {
+                          const lower = name.toLowerCase();
+                          return lower.includes('.txt') || lower.trim() === 'text knowledge base';
+                        };
+                        const websites = currentKnowledgeBases.filter((kb: any) => isWebsite(kb.name));
+                        const texts = currentKnowledgeBases.filter((kb: any) => isText(kb.name));
+                        const others = currentKnowledgeBases.filter((kb: any) => !isWebsite(kb.name) && !isText(kb.name));
 
                         return (
                           <>
@@ -1609,16 +1584,16 @@ export default function KnowledgeBaseForm({
                                 <span className="text-sm">{websites.length} Website{websites.length !== 1 ? 's' : ''}</span>
                               </div>
                             )}
-                            {otherFiles.length > 0 && (
+                            {others.length > 0 && (
                               <div className="flex items-center gap-2">
                                 <FileText className="h-4 w-4 text-green-500" />
-                                <span className="text-sm">{otherFiles.length} File{otherFiles.length !== 1 ? 's' : ''}</span>
+                                <span className="text-sm">{others.length} File{others.length !== 1 ? 's' : ''}</span>
                               </div>
                             )}
-                            {textFiles.length > 0 && (
+                            {texts.length > 0 && (
                               <div className="flex items-center gap-2">
                                 <AlignLeft className="h-4 w-4 text-orange-500" />
-                                <span className="text-sm">{textFiles.length} Text File{textFiles.length !== 1 ? 's' : ''}</span>
+                                <span className="text-sm">{texts.length} Text File{texts.length !== 1 ? 's' : ''}</span>
                               </div>
                             )}
                             <div className="border-t pt-2 mt-3">
@@ -1680,28 +1655,7 @@ export default function KnowledgeBaseForm({
           </div>
         </div>
       )}
-      {/* <Dialog
-        open={confirmationModal}
-        onOpenChange={setConfirmationModal}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Confirmation</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to proceed to the playground?
-              <p className="text-sm text-muted-foreground">Press Train Agent </p>
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmationModal(false)}>Cancel</Button>
-            <Button onClick={() => {
-              onKnowledgeBaseUploaded(knowledgeBaseId);
-              setConfirmationModal(false);
-              router.push(`/dashboard/agents/${agentId}/playground`);
-            }}>Confirm</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog> */}
+      
 
       {/* Real-time URL Processing Status Tracker */}
 
