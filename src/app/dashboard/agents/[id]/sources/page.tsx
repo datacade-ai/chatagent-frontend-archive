@@ -100,6 +100,32 @@ const normalizeUrl = (fullUrl: string): string => {
   }
 };
 
+// New: Normalize a KB name representing a URL into domain/path WITHOUT truncation and WITHOUT query string
+const normalizeKbUrlName = (fileName: string): string => {
+  if (!isUrlKb(fileName)) return fileName;
+
+  // Remove the UUID prefix (everything before the first slash)
+  const withoutUUID = fileName.includes('/') ? fileName.split('/').slice(1).join('/') : fileName;
+
+  // Remove the protocol prefix (http_ or https_)
+  let cleanName = withoutUUID.replace(/^https?_/, '');
+
+  // Remove the .html extension
+  cleanName = cleanName.replace(/\.html$/, '');
+
+  // Split by underscores to rebuild the URL structure
+  const parts = cleanName.split('_');
+  if (parts.length === 0) return cleanName;
+
+  const domain = parts[0];
+  const pathSegments = parts.slice(1);
+  const path = pathSegments.join('/');
+
+  // Build full then drop query string (anything after '?') and trailing slash
+  const full = (path ? `${domain}/${path}` : domain).split('?')[0].replace(/\/$/, '');
+  return full;
+};
+
 // Add this function to get the appropriate file icon based on extension
 const getFileIcon = (fileName: string) => {
   if ((fileName.includes('http_') || fileName.includes('https_')) && fileName.includes('.html')) {
@@ -201,66 +227,66 @@ const formatRelativeTime = (dateString: string): string => {
 };
 
 // Now, update the card component across all tabs
-const KnowledgeBaseCard = ({ kb, onRemove, deletingId }: { kb: KnowledgeBase, onRemove: (id: string, name: string) => void, deletingId: string | null }) => {
-  const isDeleting = deletingId === kb.id;
+// const KnowledgeBaseCard = ({ kb, onRemove, deletingId }: { kb: KnowledgeBase, onRemove: (id: string, name: string) => void, deletingId: string | null }) => {
+//   const isDeleting = deletingId === kb.id;
   
-  return (
-    <motion.div
-      key={kb.id}
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.95 }}
-    >
-      <Card className="overflow-hidden shadow-none hover:shadow-md transition-shadow duration-300 border-gray-200">
-        <div className="p-5 flex items-center justify-between">
-          <div className="flex justify-center items-center gap-3">
-            {getFileIcon(kb.name)} 
+//   return (
+//     <motion.div
+//       key={kb.id}
+//       initial={{ opacity: 0, scale: 0.95 }}
+//       animate={{ opacity: 1, scale: 1 }}
+//       exit={{ opacity: 0, scale: 0.95 }}
+//     >
+//       <Card className="overflow-hidden shadow-none hover:shadow-md transition-shadow duration-300 border-gray-200">
+//         <div className="p-5 flex items-center justify-between">
+//           <div className="flex justify-center items-center gap-3">
+//             {getFileIcon(kb.name)} 
             
-            <div>
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-              <h3 className="font-medium text-base truncate max-w-[180px]">
-                      {formatWebsiteName(kb.name)}
-              </h3>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p className="max-w-xs break-words">{formatWebsiteName(kb.name)}</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-              <p className="text-xs text-muted-foreground">
-                Created: {formatRelativeTime(kb.created_at)}
-              </p>
-            </div>
-          </div>
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => onRemove(kb.id, kb.name)}
-                  className="h-8 w-8 rounded-full hover:bg-red-50 hover:text-red-500 transition-colors"
-                  disabled={isDeleting}
-                >
-                  {isDeleting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Trash2 className="h-4 w-4" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>{isDeleting ? "Deleting..." : "Remove knowledge base"}</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        </div>
-      </Card>
-    </motion.div>
-  );
-};
+//             <div>
+//               <TooltipProvider>
+//                 <Tooltip>
+//                   <TooltipTrigger asChild>
+//               <h3 className="font-medium text-base truncate max-w-[180px]">
+//                       {formatWebsiteName(kb.name)}
+//               </h3>
+//                   </TooltipTrigger>
+//                   <TooltipContent>
+//                     <p className="max-w-xs break-words">{formatWebsiteName(kb.name)}</p>
+//                   </TooltipContent>
+//                 </Tooltip>
+//               </TooltipProvider>
+//               <p className="text-xs text-muted-foreground">
+//                 Created: {formatRelativeTime(kb.created_at)}
+//               </p>
+//             </div>
+//           </div>
+//           <TooltipProvider>
+//             <Tooltip>
+//               <TooltipTrigger asChild>
+//                 <Button
+//                   variant="ghost"
+//                   size="icon"
+//                   onClick={() => onRemove(kb.id, kb.name)}
+//                   className="h-8 w-8 rounded-full hover:bg-red-50 hover:text-red-500 transition-colors"
+//                   disabled={isDeleting}
+//                 >
+//                   {isDeleting ? (
+//                     <Loader2 className="h-4 w-4 animate-spin" />
+//                   ) : (
+//                     <Trash2 className="h-4 w-4" />
+//                   )}
+//                 </Button>
+//               </TooltipTrigger>
+//               <TooltipContent>
+//                 <p>{isDeleting ? "Deleting..." : "Remove knowledge base"}</p>
+//               </TooltipContent>
+//             </Tooltip>
+//           </TooltipProvider>
+//         </div>
+//       </Card>
+//     </motion.div>
+//   );
+// };
 
 export default function SourcesPage() {
   const params = useParams();
@@ -274,6 +300,7 @@ export default function SourcesPage() {
   const [activeTab, setActiveTab] = useState("all");
   const [lastUpdateTime, setLastUpdateTime] = useState<number>(0);
   const [userId, setUserId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Function to map between form input types and tab values
   const mapInputMethodToTab = (method: string) => {
@@ -376,6 +403,7 @@ export default function SourcesPage() {
     const subscription = channel
       .on('broadcast', { event: '*' }, (payload: any) => {
         if (payload?.event === 'notification' && payload?.payload) {
+          console.log('payload', payload);
           const { url, agent_id } = payload.payload as { url?: string; agent_id?: string };
           if (!url || agent_id !== agentId) return;
           const normalized = normalizeUrl(url);
@@ -384,8 +412,8 @@ export default function SourcesPage() {
             ...prev,
             knowledge_bases: prev.knowledge_bases.map(kb => {
               if (isUrlKb(kb.name)) {
-                const kbFormatted = formatWebsiteName(kb.name).replace(/\/$/, '');
-                if (kbFormatted === normalized || normalized.startsWith(kbFormatted)) {
+                const kbNormalized = normalizeKbUrlName(kb.name);
+                if (kbNormalized === normalized || normalized.startsWith(kbNormalized)) {
                   return { ...kb, status: 'completed' };
                 }
               }
@@ -395,8 +423,8 @@ export default function SourcesPage() {
 
           setCurrentKnowledgeBases(prev => prev.map(kb => {
             if (isUrlKb(kb.name)) {
-              const kbFormatted = formatWebsiteName(kb.name).replace(/\/$/, '');
-              if (kbFormatted === normalized || normalized.startsWith(kbFormatted)) {
+              const kbNormalized = normalizeKbUrlName(kb.name);
+              if (kbNormalized === normalized || normalized.startsWith(kbNormalized)) {
                 return { ...kb, status: 'completed' };
               }
             }
@@ -462,6 +490,7 @@ export default function SourcesPage() {
   };
 
   const handleRemoveKnowledgeBase = async (knowledgeBaseId: string, name: string) => {
+  setDeleting(true)
     try {
       // Set the ID of the knowledge base being deleted
       setDeletingKnowledgeBaseId(knowledgeBaseId);
@@ -519,6 +548,8 @@ export default function SourcesPage() {
       setError("Failed to remove knowledge base");
       // Make sure to reset the deleting state on error too
       setDeletingKnowledgeBaseId(null);
+    }finally{
+      setDeleting(false);
     }
   };
 
@@ -604,6 +635,14 @@ export default function SourcesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
+
+              {agent?.knowledge_bases.length === 0 && (
+                <TableRow className="bg-gray-100">
+                  <TableCell colSpan={5} className="text-center text-gray-500 p-2">
+                    <p>No knowledge bases uploaded</p>
+                  </TableCell>
+                </TableRow>
+              )}
               {agent?.knowledge_bases.map((kb) => {
                 const isDeleting = deletingKnowledgeBaseId === kb.id;
                 const isCompleted = kb.status === 'completed';
@@ -665,7 +704,7 @@ export default function SourcesPage() {
                               size="icon"
                               onClick={() => handleRemoveKnowledgeBase(kb.id, kb.name)}
                               className="h-8 w-8 rounded-full hover:bg-red-50 hover:text-red-500 transition-colors"
-                              disabled={isDeleting || !isCompleted}
+                              disabled={isDeleting || !isCompleted || deleting}
                             >
                               {isDeleting ? (
                                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -676,7 +715,7 @@ export default function SourcesPage() {
                     </TableCell>
                           </TooltipTrigger>
                           <TooltipContent>
-                            <p>{isDeleting ? "Deleting..." : (isCompleted ? "Remove knowledge base" : "Deletion disabled until complete")}</p>
+                            <p>{isDeleting || deleting ? "Deleting..." : (isCompleted ? "Remove knowledge base" : "Deletion disabled until complete")}</p>
                           </TooltipContent>
                         </Tooltip>
                       </TooltipProvider>
