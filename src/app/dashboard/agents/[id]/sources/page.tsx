@@ -404,16 +404,22 @@ export default function SourcesPage() {
       .on('broadcast', { event: '*' }, (payload: any) => {
         if (payload?.event === 'notification' && payload?.payload) {
           console.log('payload', payload);
-          const { url, agent_id } = payload.payload as { url?: string; agent_id?: string };
-          if (!url || agent_id !== agentId) return;
-          const normalized = normalizeUrl(url);
+          const { url, agent_id, name: payloadName } = payload.payload as { url?: string; agent_id?: string; name?: string };
+          if (agent_id !== agentId) return;
+
+          const normalizedFromUrl = url ? normalizeUrl(url) : null;
+          const normalizedFromPayloadName = payloadName ? normalizeKbUrlName(payloadName) : null;
 
           setAgent(prev => prev ? {
             ...prev,
             knowledge_bases: prev.knowledge_bases.map(kb => {
               if (isUrlKb(kb.name)) {
                 const kbNormalized = normalizeKbUrlName(kb.name);
-                if (kbNormalized === normalized || normalized.startsWith(kbNormalized)) {
+
+                const matchesByName = payloadName ? (kb.name === payloadName || normalizeKbUrlName(payloadName) === kbNormalized) : false;
+                const matchesByUrl = normalizedFromUrl ? (kbNormalized === normalizedFromUrl || normalizedFromUrl.startsWith(kbNormalized)) : false;
+
+                if (matchesByName || matchesByUrl) {
                   return { ...kb, status: 'completed' };
                 }
               }
@@ -424,7 +430,11 @@ export default function SourcesPage() {
           setCurrentKnowledgeBases(prev => prev.map(kb => {
             if (isUrlKb(kb.name)) {
               const kbNormalized = normalizeKbUrlName(kb.name);
-              if (kbNormalized === normalized || normalized.startsWith(kbNormalized)) {
+
+              const matchesByName = payloadName ? (kb.name === payloadName || normalizeKbUrlName(payloadName) === kbNormalized) : false;
+              const matchesByUrl = normalizedFromUrl ? (kbNormalized === normalizedFromUrl || normalizedFromUrl.startsWith(kbNormalized)) : false;
+
+              if (matchesByName || matchesByUrl) {
                 return { ...kb, status: 'completed' };
               }
             }
