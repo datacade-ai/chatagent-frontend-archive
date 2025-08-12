@@ -45,7 +45,7 @@ interface ChannelCardProps {
 }
 
 function ChannelCard({ channel, onClick, agentId }: ChannelCardProps) {
-  const router = useRouter();
+
 
   return (
     <Card
@@ -189,16 +189,7 @@ function ChannelInfoModal({ isOpen, onClose, channel, onDisconnect, isDisconnect
             </div>
           ))}
 
-          {/* <div className="bg-gray-50 rounded-lg p-3">
-            <h4 className="text-sm font-medium text-gray-700 mb-2">Available Features:</h4>
-            <div className="flex flex-wrap gap-1">
-              {channel.features.map((feature, index) => (
-                <span key={index} className="text-xs bg-white px-2 py-1 rounded border text-gray-600">
-                  {feature}
-                </span>
-              ))}
-            </div>
-          </div> */}
+          
         </div>
 
         <DialogFooter className="flex gap-2">
