@@ -439,47 +439,34 @@ export default function KnowledgeBaseForm({
       }
 
       const data = await response.json();
-      const knowledgeBaseId = data.id;
-
-      setKnowledgeBaseId(knowledgeBaseId);
+      const externalId = data.id;
       setUploadSuccess("Text content uploaded successfully");
       setShowUploadForm(false);
       setLastUploadTime(Date.now()); // Trigger refetch with timestamp instead of uploadSuccess
 
-      // Store the knowledge base in Supabase
-      if (knowledgeBaseId && organizationId && userId) {
+      // Store the knowledge base in Supabase with generated UUID and agent link
+      if (organizationId && userId && agentId) {
         const supabase = createClient();
-        const { error: insertError } = await supabase
+        const { data: insertedKb, error: insertError } = await supabase
           .from("knowledge_bases")
           .insert({
-            id: knowledgeBaseId,
             organization_id: organizationId,
             user_id: userId,
+            agent_id: agentId,
             name: "Text Knowledge Base",
-          });
+            status: "completed",
+          })
+          .select("id, name, created_at, status")
+          .single();
 
         if (insertError) {
           console.error("Error storing knowledge base in database:", insertError);
-        }
-
-        // Create the relationship with the agent
-        if (agentId) {
-          const { error: relationError } = await supabase
-            .from("knowledge_bases")
-            .insert({
-              agent_id: agentId,
-              id: knowledgeBaseId,
-              user_id: userId
-            });
-
-          if (relationError) {
-            console.error("Error linking knowledge base to agent:", relationError);
-          }
+        } else if (insertedKb) {
+          setKnowledgeBaseId(insertedKb.id);
+          onKnowledgeBaseUploaded(insertedKb.id);
+          if (onUploadSuccess) onUploadSuccess();
         }
       }
-
-      onKnowledgeBaseUploaded(knowledgeBaseId);
-      if (onUploadSuccess) onUploadSuccess();
 
     } catch (error: any) {
       console.error("Error uploading text content:", error);
@@ -570,15 +557,15 @@ export default function KnowledgeBaseForm({
       }
 
       data = await response.json();
-      const knowledgeBaseId = data.id;
+      const externalId = data.id;
 
-      setKnowledgeBaseId(knowledgeBaseId);
+      setKnowledgeBaseId(externalId);
       setUploadSuccess("Knowledge base uploaded successfully");
       setShowUploadForm(false);
       setLastUploadTime(Date.now()); // Trigger refetch with timestamp instead of uploadSuccess
 
       // Store the knowledge base in Supabase
-      if (knowledgeBaseId && organizationId && userId) {
+      if (externalId && organizationId && userId) {
         const supabase = createClient();
 
         // Handle multiple documents for URL uploads
@@ -650,7 +637,7 @@ export default function KnowledgeBaseForm({
         }
       }
 
-      onKnowledgeBaseUploaded(knowledgeBaseId);
+      onKnowledgeBaseUploaded(externalId);
       if (onUploadSuccess) onUploadSuccess();
 
     } catch (error: any) {
@@ -925,44 +912,33 @@ export default function KnowledgeBaseForm({
       }
 
       const data = await response.json();
-      const knowledgeBaseId = data.id;
-
-      setKnowledgeBaseId(knowledgeBaseId);
+      const externalId = data.id;
       setUploadSuccess(`Text content uploaded successfully`);
       setShowUploadForm(false);
       setLastUploadTime(Date.now()); // Trigger refetch with timestamp instead of uploadSuccess
 
-      // Store the knowledge base in Supabase
-      if (knowledgeBaseId && organizationId && userId) {
+      // Store the knowledge base in Supabase with generated UUID and agent link
+      if (organizationId && userId && agentId) {
         const supabase = createClient();
-        const { error: insertError } = await supabase
+        const { data: insertedKb, error: insertError } = await supabase
           .from("knowledge_bases")
           .insert({
             organization_id: organizationId,
             user_id: userId,
+            agent_id: agentId,
             name: "Text Knowledge Base",
             status: "completed",
-          });
+          })
+          .select("id, name, created_at, status")
+          .single();
 
         if (insertError) {
           console.error("Error storing knowledge base in database:", insertError);
-        }
-
-        // Create the relationship with the agent
-        if (agentId) {
-          const { error: relationError } = await supabase
-            .from("knowledge_bases")
-            .insert({
-              agent_id: agentId,
-              user_id: userId,
-              organization_id: organizationId,
-              name: "Text Knowledge Base",
-              status: "completed",
-            });
-
-          if (relationError) {
-            console.error("Error linking knowledge base to agent:", relationError);
-          }
+        } else if (insertedKb) {
+          setKnowledgeBaseId(insertedKb.id);
+          // Notify parent with Supabase UUID so the table can fetch it reliably
+          onKnowledgeBaseUploaded(insertedKb.id);
+          if (onUploadSuccess) onUploadSuccess();
         }
       }
 
@@ -978,10 +954,6 @@ export default function KnowledgeBaseForm({
     } finally {
       clearTimeout(timeoutId);
       setIsUploading(false);
-    }
-
-    if (knowledgeBaseId) {
-      onKnowledgeBaseUploaded(knowledgeBaseId);
     }
   };
 
