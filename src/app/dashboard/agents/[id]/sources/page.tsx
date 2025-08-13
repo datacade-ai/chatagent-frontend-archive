@@ -5,13 +5,14 @@ import { useParams } from "next/navigation";
 import { createClient } from "../../../../../../supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Loader2, Trash2, AlertCircle, Globe, FileText } from "lucide-react";
+import { Loader2, Trash2, AlertCircle, Globe, FileText, Check } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import KnowledgeBaseForm from "../../chatbot-builder/knowledge-base-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { FileIcon, defaultStyles } from 'react-file-icon';
 import Loader from "@/components/styling/Loader";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 
 interface KnowledgeBase {
@@ -20,6 +21,7 @@ interface KnowledgeBase {
   created_at: string;
   file_size?: number;
   file_type?: string;
+  status?: string;
 }
 
 interface Agent {
@@ -83,6 +85,45 @@ const formatWebsiteName = (fileName: string): string => {
   
   // For other files, return the original name
   return fileName;
+};
+
+// Helper to detect URL-based KB names
+const isUrlKb = (name: string) => (name.includes('http_') || name.includes('https_')) && name.includes('.html');
+
+// Normalize a full URL into domain/path (matching formatWebsiteName output)
+const normalizeUrl = (fullUrl: string): string => {
+  try {
+    const u = new URL(fullUrl);
+    return `${u.host}${u.pathname}`.replace(/\/$/, "");
+  } catch {
+    return fullUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  }
+};
+
+// New: Normalize a KB name representing a URL into domain/path WITHOUT truncation and WITHOUT query string
+const normalizeKbUrlName = (fileName: string): string => {
+  if (!isUrlKb(fileName)) return fileName;
+
+  // Remove the UUID prefix (everything before the first slash)
+  const withoutUUID = fileName.includes('/') ? fileName.split('/').slice(1).join('/') : fileName;
+
+  // Remove the protocol prefix (http_ or https_)
+  let cleanName = withoutUUID.replace(/^https?_/, '');
+
+  // Remove the .html extension
+  cleanName = cleanName.replace(/\.html$/, '');
+
+  // Split by underscores to rebuild the URL structure
+  const parts = cleanName.split('_');
+  if (parts.length === 0) return cleanName;
+
+  const domain = parts[0];
+  const pathSegments = parts.slice(1);
+  const path = pathSegments.join('/');
+
+  // Build full then drop query string (anything after '?') and trailing slash
+  const full = (path ? `${domain}/${path}` : domain).split('?')[0].replace(/\/$/, '');
+  return full;
 };
 
 // Add this function to get the appropriate file icon based on extension
@@ -186,66 +227,66 @@ const formatRelativeTime = (dateString: string): string => {
 };
 
 // Now, update the card component across all tabs
-const KnowledgeBaseCard = ({ kb, onRemove, deletingId }: { kb: KnowledgeBase, onRemove: (id: string, name: string) => void, deletingId: string | null }) => {
-  const isDeleting = deletingId === kb.id;
+// const KnowledgeBaseCard = ({ kb, onRemove, deletingId }: { kb: KnowledgeBase, onRemove: (id: string, name: string) => void, deletingId: string | null }) => {
+//   const isDeleting = deletingId === kb.id;
   
-  return (
-    <motion.div
-      key={kb.id}
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.95 }}
-    >
-      <Card className="overflow-hidden shadow-none hover:shadow-md transition-shadow duration-300 border-gray-200">
-        <div className="p-5 flex items-center justify-between">
-          <div className="flex justify-center items-center gap-3">
-            {getFileIcon(kb.name)} 
+//   return (
+//     <motion.div
+//       key={kb.id}
+//       initial={{ opacity: 0, scale: 0.95 }}
+//       animate={{ opacity: 1, scale: 1 }}
+//       exit={{ opacity: 0, scale: 0.95 }}
+//     >
+//       <Card className="overflow-hidden shadow-none hover:shadow-md transition-shadow duration-300 border-gray-200">
+//         <div className="p-5 flex items-center justify-between">
+//           <div className="flex justify-center items-center gap-3">
+//             {getFileIcon(kb.name)} 
             
-            <div>
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-              <h3 className="font-medium text-base truncate max-w-[180px]">
-                      {formatWebsiteName(kb.name)}
-              </h3>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p className="max-w-xs break-words">{formatWebsiteName(kb.name)}</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-              <p className="text-xs text-muted-foreground">
-                Created: {formatRelativeTime(kb.created_at)}
-              </p>
-            </div>
-          </div>
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => onRemove(kb.id, kb.name)}
-                  className="h-8 w-8 rounded-full hover:bg-red-50 hover:text-red-500 transition-colors"
-                  disabled={isDeleting}
-                >
-                  {isDeleting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Trash2 className="h-4 w-4" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>{isDeleting ? "Deleting..." : "Remove knowledge base"}</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        </div>
-      </Card>
-    </motion.div>
-  );
-};
+//             <div>
+//               <TooltipProvider>
+//                 <Tooltip>
+//                   <TooltipTrigger asChild>
+//               <h3 className="font-medium text-base truncate max-w-[180px]">
+//                       {formatWebsiteName(kb.name)}
+//               </h3>
+//                   </TooltipTrigger>
+//                   <TooltipContent>
+//                     <p className="max-w-xs break-words">{formatWebsiteName(kb.name)}</p>
+//                   </TooltipContent>
+//                 </Tooltip>
+//               </TooltipProvider>
+//               <p className="text-xs text-muted-foreground">
+//                 Created: {formatRelativeTime(kb.created_at)}
+//               </p>
+//             </div>
+//           </div>
+//           <TooltipProvider>
+//             <Tooltip>
+//               <TooltipTrigger asChild>
+//                 <Button
+//                   variant="ghost"
+//                   size="icon"
+//                   onClick={() => onRemove(kb.id, kb.name)}
+//                   className="h-8 w-8 rounded-full hover:bg-red-50 hover:text-red-500 transition-colors"
+//                   disabled={isDeleting}
+//                 >
+//                   {isDeleting ? (
+//                     <Loader2 className="h-4 w-4 animate-spin" />
+//                   ) : (
+//                     <Trash2 className="h-4 w-4" />
+//                   )}
+//                 </Button>
+//               </TooltipTrigger>
+//               <TooltipContent>
+//                 <p>{isDeleting ? "Deleting..." : "Remove knowledge base"}</p>
+//               </TooltipContent>
+//             </Tooltip>
+//           </TooltipProvider>
+//         </div>
+//       </Card>
+//     </motion.div>
+//   );
+// };
 
 export default function SourcesPage() {
   const params = useParams();
@@ -258,7 +299,9 @@ export default function SourcesPage() {
   const [deletingKnowledgeBaseId, setDeletingKnowledgeBaseId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("all");
   const [lastUpdateTime, setLastUpdateTime] = useState<number>(0);
-  
+  const [userId, setUserId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
   // Function to map between form input types and tab values
   const mapInputMethodToTab = (method: string) => {
     switch(method) {
@@ -299,7 +342,8 @@ export default function SourcesPage() {
     setError(null);
     try {
       const supabase = createClient();
-      console.log('User: ', await supabase.auth.getUser());
+      const { data: authData } = await supabase.auth.getUser();
+      setUserId(authData?.user?.id ?? null);
       
       // Fetch agent details
       const { data: agentData, error: agentError } = await supabase
@@ -310,13 +354,11 @@ export default function SourcesPage() {
 
       if (agentError) throw agentError;
 
-      // Fetch associated knowledge bases
+      // Fetch associated knowledge bases (initial fetch includes status)
       const { data: knowledgeBasesData, error: kbError } = await supabase
         .from("knowledge_bases")
         .select(`
-          id,
-          name,
-          created_at
+          *
         `)
         .eq("agent_id", agentId);
 
@@ -345,9 +387,67 @@ export default function SourcesPage() {
   // Handle updates more efficiently
   useEffect(() => {
     if (lastUpdateTime > 0) {
-      fetchAgentAndKnowledgeBases();
+      fetchAgentAndKnowledgeBases(true);
     }
   }, [lastUpdateTime]);
+
+  // Subscribe to URL status notifications (no periodic polling)
+  useEffect(() => {
+    if (!userId) return;
+    const urlKbs = (agent?.knowledge_bases || []).filter(kb => isUrlKb(kb.name) && kb.status !== 'completed');
+    if (urlKbs.length === 0) return;
+
+    const supabase = createClient();
+    const channel = supabase.channel(`notification-${userId}`);
+
+    const subscription = channel
+      .on('broadcast', { event: '*' }, (payload: any) => {
+        if (payload?.event === 'notification' && payload?.payload) {
+          console.log('payload', payload);
+          const { url, agent_id, name: payloadName } = payload.payload as { url?: string; agent_id?: string; name?: string };
+          if (agent_id !== agentId) return;
+
+          const normalizedFromUrl = url ? normalizeUrl(url) : null;
+          const normalizedFromPayloadName = payloadName ? normalizeKbUrlName(payloadName) : null;
+
+          setAgent(prev => prev ? {
+            ...prev,
+            knowledge_bases: prev.knowledge_bases.map(kb => {
+              if (isUrlKb(kb.name)) {
+                const kbNormalized = normalizeKbUrlName(kb.name);
+
+                const matchesByName = payloadName ? (kb.name === payloadName || normalizeKbUrlName(payloadName) === kbNormalized) : false;
+                const matchesByUrl = normalizedFromUrl ? (kbNormalized === normalizedFromUrl || normalizedFromUrl.startsWith(kbNormalized)) : false;
+
+                if (matchesByName || matchesByUrl) {
+                  return { ...kb, status: 'completed' };
+                }
+              }
+              return kb;
+            })
+          } : prev);
+
+          setCurrentKnowledgeBases(prev => prev.map(kb => {
+            if (isUrlKb(kb.name)) {
+              const kbNormalized = normalizeKbUrlName(kb.name);
+
+              const matchesByName = payloadName ? (kb.name === payloadName || normalizeKbUrlName(payloadName) === kbNormalized) : false;
+              const matchesByUrl = normalizedFromUrl ? (kbNormalized === normalizedFromUrl || normalizedFromUrl.startsWith(kbNormalized)) : false;
+
+              if (matchesByName || matchesByUrl) {
+                return { ...kb, status: 'completed' };
+              }
+            }
+            return kb;
+          }));
+        }
+      })
+      .subscribe();
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [userId, agent?.knowledge_bases?.length, agentId]);
 
   const handleKnowledgeBaseUploaded = async (knowledgeBaseId: string) => {
     console.log('knowledgeBaseUpload');
@@ -355,29 +455,43 @@ export default function SourcesPage() {
       const supabase = createClient();
       console.log('User: ', await supabase.auth.getUser());
       
+      // Optimistic: add a temporary placeholder to table while fetching
+      setAgent(prev => prev ? {
+        ...prev,
+        knowledge_bases: [
+          ...prev.knowledge_bases,
+          { id: knowledgeBaseId, name: 'Processing...', created_at: new Date().toISOString(), status: 'processing' } as any,
+        ]
+      } : prev);
+      setCurrentKnowledgeBases(prev => [
+        ...prev,
+        { id: knowledgeBaseId, name: 'Processing...', created_at: new Date().toISOString(), status: 'processing' } as any,
+      ]);
+      
       // Only fetch the new knowledge base instead of all data
       const { data: newKnowledgeBase, error: kbError } = await supabase
         .from("knowledge_bases")
         .select(`
           id,
           name,
-          created_at
+          created_at,
+          status
         `)
         .eq("id", knowledgeBaseId)
         .single();
 
       if (kbError) throw kbError;
 
-      // Update state directly without refetching everything
+      // Replace the optimistic row with the fetched one
       setAgent(prev => prev ? {
         ...prev,
-        knowledge_bases: [...(prev.knowledge_bases || []), newKnowledgeBase]
+        knowledge_bases: prev.knowledge_bases.map(kb => kb.id === knowledgeBaseId ? newKnowledgeBase as any : kb)
       } : null);
       
-      setCurrentKnowledgeBases(prev => [...prev, newKnowledgeBase]);
+      setCurrentKnowledgeBases(prev => prev.map(kb => kb.id === knowledgeBaseId ? newKnowledgeBase as any : kb));
       setShowKnowledgeBaseForm(true);
       
-      // Use timestamp for efficient updates
+      // Use timestamp for efficient updates (force refresh)
       setLastUpdateTime(Date.now());
     } catch (err) {
       console.error("Error refreshing knowledge bases:", err);
@@ -386,6 +500,7 @@ export default function SourcesPage() {
   };
 
   const handleRemoveKnowledgeBase = async (knowledgeBaseId: string, name: string) => {
+  setDeleting(true)
     try {
       // Set the ID of the knowledge base being deleted
       setDeletingKnowledgeBaseId(knowledgeBaseId);
@@ -443,6 +558,8 @@ export default function SourcesPage() {
       setError("Failed to remove knowledge base");
       // Make sure to reset the deleting state on error too
       setDeletingKnowledgeBaseId(null);
+    }finally{
+      setDeleting(false);
     }
   };
 
@@ -516,25 +633,107 @@ export default function SourcesPage() {
           <h6 className="font-bold">Current Knowledge Bases for <span className="text-primary">{agent?.name}</span></h6>
         </div>
         
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <AnimatePresence >
-            {agent?.knowledge_bases.map((kb, index) => (
-            <motion.div 
-              key={index}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.5 }}
-            >
-              <KnowledgeBaseCard 
-                key={kb.id} 
-                kb={kb} 
-                onRemove={handleRemoveKnowledgeBase}
-                deletingId={deletingKnowledgeBaseId}
-                />
-              </motion.div>
-              ))}
-          </AnimatePresence>
+        <div className="rounded-md border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="text-center p-2">Type</TableHead>
+                <TableHead className="text-left p-2">Name</TableHead>
+                <TableHead className="text-center p-2">Created</TableHead>
+                <TableHead className="text-center p-2">Status</TableHead>
+                <TableHead className="text-center p-2">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+
+              {agent?.knowledge_bases.length === 0 && (
+                <TableRow className="bg-gray-100">
+                  <TableCell colSpan={5} className="text-center text-gray-500 p-2">
+                    <p>No knowledge bases uploaded</p>
+                  </TableCell>
+                </TableRow>
+              )}
+              {agent?.knowledge_bases.map((kb) => {
+                const isDeleting = deletingKnowledgeBaseId === kb.id;
+                const isCompleted = kb.status === 'completed';
+                return (
+                  <TableRow key={kb.id}>
+                    <TableCell className="flex justify-center content-center p-2 w-max-[300px]">
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <div className="flex items-center">{getFileIcon(kb.name)}</div>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p className="max-w-xs break-words">{kb.name.slice(kb.name.lastIndexOf('.') + 1)}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                        
+                      </TooltipProvider>
+                    </TableCell>
+                    <TableCell className="max-w-[200px] truncate p-2 text-left">
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span>{formatWebsiteName(kb.name)}</span>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p className="max-w-xs break-words">{formatWebsiteName(kb.name)}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </TableCell>
+                    
+                    <TableCell className="text-center p-2">{formatRelativeTime(kb.created_at)}</TableCell>
+                    <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                    <TableCell className="flex justify-center content-center">
+                      {kb.status !== 'completed' ? (
+                        <div className=" border-orange-500 border-2 rounded-full h-6 bg-orange-100 px-1 flex items-center justify-center">
+                          <h3 className="text-xs text-orange-600 ">Processing</h3>
+                        </div>
+                      ) : (
+                        <div className=" border-green-500 border-2 rounded-full h-6 bg-green-100 px-1 flex items-center justify-center">
+                          <h3 className="text-xs text-green-600 ">Completed</h3>
+                        </div>
+                      )}
+                    </TableCell>
+                    </TooltipTrigger>
+                          <TooltipContent>
+                            <p className="max-w-xs break-words">{kb.status === 'completed' ? 'Completed' : 'Processing, may take a while to complete'}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                    <TableCell className="text-center p-2">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleRemoveKnowledgeBase(kb.id, kb.name)}
+                              className="h-8 w-8 rounded-full hover:bg-red-50 hover:text-red-500 transition-colors"
+                              disabled={isDeleting || !isCompleted || deleting}
+                            >
+                              {isDeleting ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-4 w-4" />
+                              )}
+                            </Button>
+                    </TableCell>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p>{isDeleting || deleting ? "Deleting..." : (isCompleted ? "Remove knowledge base" : "Deletion disabled until complete")}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         </div>
       </div>
     </div>
