@@ -57,6 +57,23 @@ type MarkdownComponentProps = {
   [key: string]: any;
 };
 
+const FETCH_TIMEOUT_MS = 5 * 60 * 1000;
+
+async function fetchWithTimeout(
+  url: string,
+  options: RequestInit = {},
+  timeoutMs: number = FETCH_TIMEOUT_MS
+) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    return response;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 export default function AgentTalkPlayground({
   agentId: initialAgentId = "",
   knowledgeBaseId = "",
@@ -137,7 +154,7 @@ export default function AgentTalkPlayground({
         }
       } else {
         // Send message to existing conversation
-        response = await fetch('/api/conversation/public/send-message', {
+        response = await fetchWithTimeout('/api/conversation/public/send-message', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -146,7 +163,7 @@ export default function AgentTalkPlayground({
             conversationId,
             message: currentMessage
           }),
-        });
+        }, FETCH_TIMEOUT_MS);
 
         if (!response.ok) {
           throw new Error(`Failed to send message: ${response.statusText}`);
@@ -160,7 +177,11 @@ export default function AgentTalkPlayground({
         }
       }
     } catch (err: any) {
-      setError(err.message || "Failed to communicate with agent");
+      if (err?.name === 'AbortError') {
+        setError("Request timed out after 5 minutes");
+      } else {
+        setError(err?.message || "Failed to communicate with agent");
+      }
       // Remove the user message if there was an error
       setMessages(prev => prev.slice(0, -1));
       // Restore the user message to the input field
