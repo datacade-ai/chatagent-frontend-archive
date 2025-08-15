@@ -16,6 +16,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { clientApi } from "@/app/api/axiosWrapper";
 
 interface Message {
   content: string;
@@ -57,22 +58,6 @@ type MarkdownComponentProps = {
   [key: string]: any;
 };
 
-const FETCH_TIMEOUT_MS = 5 * 60 * 1000;
-
-async function fetchWithTimeout(
-  url: string,
-  options: RequestInit = {},
-  timeoutMs: number = FETCH_TIMEOUT_MS
-) {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
-    return response;
-  } finally {
-    clearTimeout(timeoutId);
-  }
-}
 
 export default function AgentTalkPlayground({
   agentId: initialAgentId = "",
@@ -154,22 +139,18 @@ export default function AgentTalkPlayground({
         }
       } else {
         // Send message to existing conversation
-        response = await fetchWithTimeout('/api/conversation/public/send-message', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
+        response = await clientApi.post('/api/conversation/public/send-message', {
             conversationId,
-            message: currentMessage
-          }),
-        }, FETCH_TIMEOUT_MS);
+            message: currentMessage,
+            conversationChannel: ConversationChannel.PLAYGROUND
+          }
+        );
 
-        if (!response.ok) {
+        if (response.status !== 200) {
           throw new Error(`Failed to send message: ${response.statusText}`);
         }
 
-        data = await response.json();
+        data = response.data as ConversationResponse;
         
         // Add AI response to messages
         if (data.message) {
