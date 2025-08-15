@@ -12,10 +12,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import Image from "next/image"
-import { useToast } from "@/hooks/use-toast";
+import { toast as sonnerToast, Toaster as SonnerToaster } from "sonner";
+import { useToast as useShadcnToast } from "@/hooks/use-toast";
+import { Toaster as ShadToaster } from "@/components/ui/toaster";
 import { cn } from "@/lib/utils";
 import { createClient } from "../../../../../../supabase/client";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { WhatsAppConnectModal } from "@/components/WhatsAppConnectModal";
 import { InstagramConnectModal } from "@/components/InstagramConnectModal";
 
@@ -225,7 +227,8 @@ interface AgentChannelsProps {
 export default function CommunicationChannels({ params }: AgentChannelsProps) {
   const agentId = params.id;
   const router = useRouter();
-  const { toast } = useToast();
+  const pathname = usePathname();
+  const { toast: shadToast } = useShadcnToast();
 
   const [connectedChannels, setConnectedChannels] = useState<Record<string, boolean>>({
     whatsapp: false,
@@ -247,6 +250,51 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
   // New state for channel info modal
   const [isChannelInfoModalOpen, setIsChannelInfoModalOpen] = useState(false);
   const [selectedChannelForInfo, setSelectedChannelForInfo] = useState<CommunicationChannel | null>(null);
+
+  
+  const searchParams = useSearchParams();
+
+  useEffect(() => {
+    const hookError = searchParams.get('error');
+  
+    const windowError = typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('error')
+      : null;
+    const error = hookError ?? windowError;
+    console.log('error', error);
+    if (error === 'partial_access_whatsapp_account') {
+      sonnerToast.error("Partial Access", {
+        description:
+          "You have only partial access to WhatsApp Business Account. Please get full access to use all features.",
+      });
+      // Fallback toast system
+      shadToast({
+        title: "Partial Access",
+        description:
+          "You have only partial access to WhatsApp Business Account. Please get full access to use all features.",
+        variant: "destructive",
+      });
+
+      // Delay URL cleanup slightly to ensure toast renders before navigation
+      const timeoutId = setTimeout(() => {
+        const currentParams = typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search)
+          : new URLSearchParams(searchParams.toString());
+        const params = currentParams;
+        params.delete('error');
+        const newQuery = params.toString();
+        if (typeof window !== 'undefined') {
+          const newUrl = newQuery ? `${pathname}?${newQuery}` : pathname;
+          window.history.replaceState(null, '', newUrl);
+        }
+      }, 100);
+
+      return () => clearTimeout(timeoutId);
+    }
+  // Run on mount and when pathname changes (e.g., navigating between agents)
+  }, [pathname, router]);
+
+ 
 
   async function checkWhatsAppInstagramConnection() {
     const supabase = createClient();
@@ -293,16 +341,13 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
       await new Promise(resolve => setTimeout(resolve, 1500));
 
       setConnectedChannels(prev => ({ ...prev, [channel]: true }));
-      toast({
-        title: "Channel Connected",
+      sonnerToast.success("Channel Connected", {
         description: `${channel.charAt(0).toUpperCase() + channel.slice(1)} has been connected successfully.`,
       });
     } catch (error) {
       console.error(`Error connecting ${channel}:`, error);
-      toast({
-        title: "Connection Failed",
+      sonnerToast.error("Connection Failed", {
         description: `Failed to connect ${channel}. Please try again.`,
-        variant: "destructive",
       });
     } finally {
       setLoadingStates(prev => ({ ...prev, [channel]: false }));
@@ -345,8 +390,7 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
 
         setConnectedWhatsAppAccount(null);
 
-        toast({
-          title: "Channel Disconnected",
+        sonnerToast.success("Channel Disconnected", {
           description: `${channel.charAt(0).toUpperCase() + channel.slice(1)} has been disconnected successfully.`,
         });
 
@@ -366,8 +410,7 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
 
         setConnectedChannels(prev => ({ ...prev, [channel]: false }));
         setConnectedInstagramAccount(null);
-        toast({
-          title: "Channel Disconnected",
+        sonnerToast.success("Channel Disconnected", {
           description: `${channel.charAt(0).toUpperCase() + channel.slice(1)} has been disconnected successfully.`,
         });
       }
@@ -377,10 +420,8 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
 
     } catch (error) {
       console.error(`Error disconnecting ${channel}:`, error);
-      toast({
-        title: "Disconnection Failed",
+      sonnerToast.error("Disconnection Failed", {
         description: `Failed to disconnect ${channel}. Please try again.`,
-        variant: "destructive",
       });
     } finally {
       setLoadingStates(prev => ({ ...prev, [channel]: false }));
@@ -409,13 +450,11 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
       } else if (channel.id === "instagram") {
         handleInstagramConnect();
       } else if (channel.id === "facebook") {
-        toast({
-          title: "Coming Soon",
+        sonnerToast("Coming Soon", {
           description: "Facebook Messenger integration is coming soon!",
         });
       } else {
-        toast({
-          title: "Channel Configuration",
+        sonnerToast("Channel Configuration", {
           description: `${channel.name} configuration coming soon!`,
         });
       }
@@ -640,6 +679,9 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
         onDisconnect={handleDisconnect}
         isDisconnecting={selectedChannelForInfo ? loadingStates[selectedChannelForInfo.id] || false : false}
       />
+      {/* Local Toasters to guarantee toast rendering on this page */}
+      <SonnerToaster richColors position="top-center" />
+      <ShadToaster />
     </div>
   );
 }
