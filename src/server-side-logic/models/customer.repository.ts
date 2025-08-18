@@ -3,7 +3,7 @@ import { BaseManager } from './baseManager';
 export interface Customer {
   id: number;
   name?: string;
-  whatsapp_phone_number?: string;
+  whatsapp_phone_number: string;
   whatsapp_phone_number_id: string;
   instagram_account_id: string;
 }
