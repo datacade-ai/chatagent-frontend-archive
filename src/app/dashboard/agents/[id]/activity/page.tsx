@@ -42,6 +42,7 @@ export type Conversation = {
   customer_id?: number;
   customer?: {
     whatsapp_phone_number: string;
+    name?: string;
   };
   latest_message?: {
     message: string;
@@ -146,7 +147,8 @@ export default function AgentActivity({ params }: AgentActivityProps) {
         .select(`
           *,
           customer:customer_id(
-            whatsapp_phone_number
+            whatsapp_phone_number,
+            name
           ),
           latest_message:conversation_details!conversation_id(
             message,
@@ -257,7 +259,8 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                   .select(`
                     *,
                     customer:customer_id(
-                      whatsapp_phone_number
+                      whatsapp_phone_number,
+                      name
                     ),
                     latest_message:conversation_details!conversation_id(
                       message,
@@ -334,7 +337,8 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                 .select(`
                   *,
                   customer:customer_id(
-                    whatsapp_phone_number
+                    whatsapp_phone_number,
+                    name
                   ),
                   latest_message:conversation_details!conversation_id(
                     message,
@@ -804,6 +808,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
               
               {selectedTicket ? (
                 <ChatView
+                  customer={selectedTicket.customer}
                   conversationId={selectedTicket.id}
                   onBack={handleBackToList}
                   onToggleChatList={handleToggleChatList}
