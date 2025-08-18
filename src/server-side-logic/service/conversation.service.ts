@@ -135,7 +135,7 @@ class ConversationService {
         }
     }
 
-    async handleWhatsappMessage( phoneNumberId: string, customerPhone: string ) {  
+    async handleWhatsappMessage( phoneNumberId: string, customerPhone: string, customerName?: string ) {  
         let newCustomer: Customer | null = null
         const customerManager = getCustomerManager(true)
         const whatsappAccountManagerAdmin = getWhatsappAccountManager(true);
@@ -151,10 +151,15 @@ class ConversationService {
             
             const createCustomer: CreateWhatsappCustomer = {
                 whatsapp_phone_number: customerPhone,
-                whatsapp_phone_number_id: phoneNumberId
+                whatsapp_phone_number_id: phoneNumberId,
+                name: customerName
             }
 
             newCustomer = await customerManager.createCustomer(createCustomer)
+        } else if (customerName && (!customer.name || customer.name.trim() === '')) {
+            // Update existing customer's name if it's missing and we have a name from WhatsApp
+            await customerManager.update({ id: customer.id }, { name: customerName })
+            customer.name = customerName // Update the local object to reflect the change
         }
         const customerId = newCustomer ? newCustomer.id : customer.id
         const conversation = await conversationManager.getConversationByCustomerId(customerId)
