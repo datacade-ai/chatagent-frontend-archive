@@ -135,7 +135,7 @@ class ConversationService {
         }
     }
 
-    async handleWhatsappMessage( phoneNumberId: string, customerPhone: string ) {  
+    async handleWhatsappMessage( phoneNumberId: string, customerPhone: string, customerName?: string ) {  
         let newCustomer: Customer | null = null
         const customerManager = getCustomerManager(true)
         const whatsappAccountManagerAdmin = getWhatsappAccountManager(true);
@@ -151,7 +151,8 @@ class ConversationService {
             
             const createCustomer: CreateWhatsappCustomer = {
                 whatsapp_phone_number: customerPhone,
-                whatsapp_phone_number_id: phoneNumberId
+                whatsapp_phone_number_id: phoneNumberId,
+                name: customerName
             }
 
             newCustomer = await customerManager.createCustomer(createCustomer)
