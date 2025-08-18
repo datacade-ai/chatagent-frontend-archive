@@ -28,7 +28,7 @@ class ConversationService {
 
     private async sendNotificationToChannel(message: string, channel:ConversationChannel, conversationId: string) {
         const conversationAdapter = ConversationChannelFactory.create(channel)
-        conversationAdapter.sendNotificationToChannel(message, conversationId)
+        await conversationAdapter.sendNotificationToChannel(message, conversationId)
     }
 
     async summarizeConversation(conversationId: string) {
