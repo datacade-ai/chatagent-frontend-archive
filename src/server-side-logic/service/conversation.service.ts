@@ -28,7 +28,7 @@ class ConversationService {
 
     private async sendNotificationToChannel(message: string, channel:ConversationChannel, conversationId: string) {
         const conversationAdapter = ConversationChannelFactory.create(channel)
-        conversationAdapter.sendNotificationToChannel(message, conversationId)
+        await conversationAdapter.sendNotificationToChannel(message, conversationId)
     }
 
     async summarizeConversation(conversationId: string) {
@@ -297,16 +297,12 @@ class ConversationService {
     }
 
     async closeOpenConversation() {
-        console.log("closing open conversation service")
         const conversationManager = getConversationManager(true);
         const openConversations = await conversationManager.getOpenConversations()
         const now = new Date()
         const promises:Promise<SendEventOutput<{id:string}>>[] = []
-        
-        console.log("openConversations-->",openConversations.length)
-        
+                
         for (const conversation of openConversations) {
-
 
             try {
                 if (!conversation.conversation_details || conversation.conversation_details.length === 0 ) continue
@@ -322,8 +318,6 @@ class ConversationService {
                     (lastMessage.sender_type === SenderDetailType.AI || lastMessage.sender_type === SenderDetailType.HUMAN)
                 ) {
         
-                    console.log("closing conversation-->",conversation.id)
-
                     promises.push( inngest.send({
                         name: 'conversation/close',
                         data: {
@@ -333,7 +327,6 @@ class ConversationService {
                 }
 
             } catch (error) {
-                console.error(`Failed to process conversation ${conversation.id}:`, error)
                 continue
             }
         }
