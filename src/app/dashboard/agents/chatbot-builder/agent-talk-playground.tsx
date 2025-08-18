@@ -16,6 +16,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { clientApi } from "@/app/api/axiosWrapper";
 
 interface Message {
   content: string;
@@ -56,6 +57,7 @@ type MarkdownComponentProps = {
   children?: React.ReactNode;
   [key: string]: any;
 };
+
 
 export default function AgentTalkPlayground({
   agentId: initialAgentId = "",
@@ -137,22 +139,18 @@ export default function AgentTalkPlayground({
         }
       } else {
         // Send message to existing conversation
-        response = await fetch('/api/conversation/public/send-message', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
+        response = await clientApi.post('/api/conversation/public/send-message', {
             conversationId,
-            message: currentMessage
-          }),
-        });
+            message: currentMessage,
+            conversationChannel: ConversationChannel.PLAYGROUND
+          }
+        );
 
-        if (!response.ok) {
+        if (response.status !== 200) {
           throw new Error(`Failed to send message: ${response.statusText}`);
         }
 
-        data = await response.json();
+        data = response.data as ConversationResponse;
         
         // Add AI response to messages
         if (data.message) {
@@ -160,7 +158,11 @@ export default function AgentTalkPlayground({
         }
       }
     } catch (err: any) {
-      setError(err.message || "Failed to communicate with agent");
+      if (err?.name === 'AbortError') {
+        setError("Request timed out after 5 minutes");
+      } else {
+        setError(err?.message || "Failed to communicate with agent");
+      }
       // Remove the user message if there was an error
       setMessages(prev => prev.slice(0, -1));
       // Restore the user message to the input field
