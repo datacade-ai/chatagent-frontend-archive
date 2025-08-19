@@ -385,9 +385,11 @@ class ConversationService {
 
         const { channel } = conversation
 
+        const followUpMessageResponse = await fastApiRestApiService.getFollowUpMessages(conversationId) as { followUpMessage: string }
+        const followUpMessage = followUpMessageResponse.followUpMessage
         await Promise.all([
             conversationManager.updateConversation(conversationId, { is_followed_up: true, is_followed_up_date: new Date() }),
-            this.sendNotificationToChannel("We're here to help you with your query. Please let us know if you need any further assistance.", channel, conversationId)
+            this.sendNotificationToChannel(followUpMessage , channel, conversationId)
         ])
     }
 }
