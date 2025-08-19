@@ -355,6 +355,7 @@ class ConversationService {
         }
 
         await Promise.all(closeConversationPromises)
+        await Promise.all(followUpConversationPromises)
 
         return {
             success: true,
