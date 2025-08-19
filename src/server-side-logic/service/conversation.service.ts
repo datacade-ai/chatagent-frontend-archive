@@ -322,6 +322,8 @@ class ConversationService {
 
                 if ( ! isFollowedUp ) {
 
+                    console.log("conversation at the cron job ->", conversation)
+
                     followUpConversationPromises.push( inngest.send({
                         name: 'conversation/follow-up',
                         data: {
