@@ -382,6 +382,8 @@ class ConversationService {
         const conversation = await conversationManager.getConversationById(conversationId)
 
         if ( ! conversation ) throw new Error("Conversation not found")
+        
+        if ( conversation.is_followed_up ) throw new Error("Conversation is already followed up")
 
         const { channel } = conversation
 
