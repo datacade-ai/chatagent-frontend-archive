@@ -72,6 +72,7 @@ class ConversationService {
     }
 
     async initiateConversation(agentId: string, organizationId: string, metadata:object,conversationAdapter: BaseConversation, customerId?: number ) {
+        console.log("initiateConversation called at", Date.now())
         let conversationStatus = ConversationStatus.AI
         const subscriptionOrganizationManagerAdmin = getSubscriptionOrganizationManager(true);
 
@@ -80,7 +81,7 @@ class ConversationService {
         if ( ! subscriptionOrganization ) throw new Error("Subscription for organization not found")
 
         const agent = await agentService.getAgentDetailsById(agentId)
-
+        console.log("details fetched in initiateConversation at", Date.now())
         const { feature_consumption, feature_capacity } = subscriptionOrganization
 
         if ( feature_consumption.conversations >= feature_capacity.conversations || ! agent.is_active ) conversationStatus = ConversationStatus.HUMAN
@@ -95,9 +96,9 @@ class ConversationService {
 
         const conversationManager = getConversationManager(true);
         const conversation = await conversationManager.createConversation(createConversation)
-
+        console.log("conversation created at", Date.now())
         const conversationDetail = await conversationAdapter.processIcomingMessages(conversation,metadata)
-
+        console.log("conversation detail processed at", Date.now())
         return {
             id: conversation.id,
             status: conversation.status,
@@ -106,13 +107,14 @@ class ConversationService {
     }
 
     async sendMessageToConversation(conversationId: string, conversationAdapter: BaseConversation, metadata:object ) {
+        console.log("sendMessageToConversation called at", Date.now())
         const conversationManager = getConversationManager(true);
         const conversation = await conversationManager.getConversationById(conversationId)
-
+        console.log("conversation fetched at", Date.now())
         if( ! conversation ) throw new Error("Conversation not found")
 
         const conversationDetail = await conversationAdapter.processIcomingMessages(conversation,metadata)
-
+        console.log("conversation detail processed at", Date.now())
         return conversationDetail;
     }
 
@@ -136,6 +138,7 @@ class ConversationService {
     }
 
     async handleWhatsappMessage( phoneNumberId: string, customerPhone: string, customerName?: string ) {  
+        console.log("handleWhatsappMessage called at", Date.now())
         let newCustomer: Customer | null = null
         const customerManager = getCustomerManager(true)
         const whatsappAccountManagerAdmin = getWhatsappAccountManager(true);
@@ -143,7 +146,7 @@ class ConversationService {
         const whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( phoneNumberId )
         const conversationManager = getConversationManager(true);
         const customer = await customerManager.getCustomerByPhoneNumberAndPhoneNumberId(customerPhone, phoneNumberId)
-
+        console.log("fetched all details from the database at", Date.now())
         if ( ! whatsappAccount ) throw new Error("Whatsapp account not  found")
 
         const { agent_id, organization_id } = whatsappAccount
@@ -161,17 +164,19 @@ class ConversationService {
             await customerManager.update({ id: customer.id }, { name: customerName })
             customer.name = customerName // Update the local object to reflect the change
         }
+        console.log("customer details updated at", Date.now())
         const customerId = newCustomer ? newCustomer.id : customer.id
         const conversation = await conversationManager.getConversationByCustomerId(customerId)
         const whatsappConversationAdapter = ConversationChannelFactory.create(ConversationChannel.WHATSAPP, { phoneNumberId, customerPhone })
         await whatsappConversationAdapter.mapIncomingPayload()
-
+        console.log("whatsapp conversation adapter mapped at", Date.now())
         if ( ! conversation ) {
             await this.initiateConversation(agent_id, organization_id,{phone_number:customerPhone}, whatsappConversationAdapter,customerId )
             return
         }
-
+        console.log("conversation initiated at", Date.now())
         await this.sendMessageToConversation(conversation.id, whatsappConversationAdapter,{phone_number:customerPhone})
+        console.log("message sent to conversation at", Date.now())
     }
 
     async handleInstagramMessage( instagramAccountId: string, senderId: string ) {
