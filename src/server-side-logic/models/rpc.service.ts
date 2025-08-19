@@ -1,11 +1,11 @@
-import { createClient } from "@/../../supabase/client";
+import { createAdminClient } from "@/../../supabase/server"
 import { SupabaseClient } from "@supabase/supabase-js";
 import { ConversationDetail } from "./conversation-detail.repository";
 
 class RpcService {
     supabase: SupabaseClient;
     constructor() {
-        this.supabase = createClient()
+        this.supabase = createAdminClient()
     }
 
     async getConversationsToClose() {
