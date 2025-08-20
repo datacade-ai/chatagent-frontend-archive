@@ -45,7 +45,10 @@ class AgentService {
 
         if( !agent ) throw new Error("Agent not found")
 
-        if( agent.human_handoff === isHandover ) throw new Error("Agent is already in the same state")
+        // If already in the same state, just return success (no need to error)
+        if( agent.human_handoff === isHandover ) {
+            return
+        }
         
         const promises: Promise<SendEventOutput<{ id: string; }>>[] = []
 
