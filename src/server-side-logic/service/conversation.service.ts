@@ -7,8 +7,7 @@ import {
     ConversationManager, 
     ConversationCloser, 
     ConversationHandoverBy,
-    getConversationManager,
-    Conversation
+    getConversationManager
 } from "../models/conversation.repository";
 import { fastApiRestApiService} from "./fast-api.rest-api.service";
 import { getWhatsappAccountManager } from "../models/whatsapp_account.repository";
@@ -23,6 +22,7 @@ import { conversationTagService } from "./conversation-tag.service";
 import { agentService } from "./agent.service";
 import { inngest } from "@/inngest/client";
 import { SendEventOutput } from "inngest/types";
+import { rpcService } from "../models/rpc.service";
 
 class ConversationService {
 
@@ -107,14 +107,16 @@ class ConversationService {
     }
 
     async sendMessageToConversation(conversationId: string, conversationAdapter: BaseConversation, metadata:object ) {
-        console.log("sendMessageToConversation called at", Date.now())
         const conversationManager = getConversationManager(true);
         const conversation = await conversationManager.getConversationById(conversationId)
-        console.log("conversation fetched at", Date.now())
         if( ! conversation ) throw new Error("Conversation not found")
 
         const conversationDetail = await conversationAdapter.processIcomingMessages(conversation,metadata)
-        console.log("conversation detail processed at", Date.now())
+        
+        if ( conversation.is_followed_up ) {
+            await conversationManager.updateConversation(conversationId, { is_followed_up: false, is_followed_up_date: null })
+        }
+
         return conversationDetail;
     }
 
@@ -240,7 +242,7 @@ class ConversationService {
         let handedoffBy:ConversationHandoverBy = ConversationHandoverBy.AI
 
         if ( apiChannel === APISource.INTERNAL ) {
-            manager = await getConversationManager(true);
+            manager = getConversationManager(true);
             handedoffBy = ConversationHandoverBy.AI
         } 
 
@@ -307,41 +309,53 @@ class ConversationService {
     }
 
     async closeOpenConversation() {
-        const conversationManager = getConversationManager(true);
-        const openConversations = await conversationManager.getOpenConversations()
-        const now = new Date()
-        const promises:Promise<SendEventOutput<{id:string}>>[] = []
+        const openConversations = await rpcService.getConversationsToClose()
+
+        const closeConversationPromises:Promise<SendEventOutput<{id:string}>>[] = []
+        const followUpConversationPromises:Promise<SendEventOutput<{id:string}>>[] = []
                 
         for (const conversation of openConversations) {
 
+            const { id, is_followed_up:isFollowedUp, is_followed_up_date:isFollowedUpDate } = conversation
+
             try {
-                if (!conversation.conversation_details || conversation.conversation_details.length === 0 ) continue
 
-                const lastMessage = conversation.conversation_details[conversation.conversation_details.length - 1]
+                if ( ! isFollowedUp ) {
 
-                const lastMessageTime = new Date( lastMessage.created_at || 0 )
-                const timeSinceLastMessage = now.getTime() - lastMessageTime.getTime()
-                const timeWindowMs = conversation.agents.max_time_to_close * 60 * 60 * 1000
+                    console.log("conversation at the cron job ->", conversation)
 
-                if (
-                    timeSinceLastMessage > timeWindowMs &&
-                    (lastMessage.sender_type === SenderDetailType.AI || lastMessage.sender_type === SenderDetailType.HUMAN)
-                ) {
-        
-                    promises.push( inngest.send({
+                    followUpConversationPromises.push( inngest.send({
+                        name: 'conversation/follow-up',
+                        data: {
+                            conversationId: id
+                        }
+                    }) )
+
+                    continue
+                }
+
+                const twentyMinutesAgoUTC = new Date(Date.now() - 1000 * 60 * 20)
+                const followedUpDate = new Date(isFollowedUpDate)
+   
+             
+                if ( isFollowedUp && followedUpDate < twentyMinutesAgoUTC ) {
+
+                    closeConversationPromises.push( inngest.send({
                         name: 'conversation/close',
                         data: {
                             conversationId: conversation.id
                         }
                     }) )
-                }
 
+                }
+            
             } catch (error) {
                 continue
             }
         }
 
-        await Promise.all(promises)
+        await Promise.all(closeConversationPromises)
+        await Promise.all(followUpConversationPromises)
 
         return {
             success: true,
@@ -364,6 +378,24 @@ class ConversationService {
     async getAiConversationsByAgentId(agentId: string) {
         const conversationManager = getConversationManager(true);
         return conversationManager.getOpenAiConversationsByAgentId(agentId)
+    }
+
+    async sendFollowUpMessageToConversation(conversationId: string) {
+        const conversationManager = getConversationManager(true);
+        const conversation = await conversationManager.getConversationById(conversationId)
+
+        if ( ! conversation ) throw new Error("Conversation not found")
+        
+        if ( conversation.is_followed_up ) throw new Error("Conversation is already followed up")
+
+        const { channel } = conversation
+
+        const followUpMessageResponse = await fastApiRestApiService.getFollowUpMessages(conversationId) as { followUpMessage: string }
+        const followUpMessage = followUpMessageResponse.followUpMessage
+        await Promise.all([
+            conversationManager.updateConversation(conversationId, { is_followed_up: true, is_followed_up_date: new Date() }),
+            this.sendNotificationToChannel(followUpMessage , channel, conversationId)
+        ])
     }
 }
 
