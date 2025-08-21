@@ -129,22 +129,44 @@ class ConversationService {
         return conversationDetail;
     }
 
-    async handleWidgetMessage(agentId: string, organizationId: string, message: WidgetMessage, conversationChannel: ConversationChannel, conversationId?: string) {
-        try {
-            const widgetConversationAdapter = ConversationChannelFactory.create( conversationChannel )
-            const widgetMessage: WidgetMessage = { ...message , organizationId }
-            await widgetConversationAdapter.mapIncomingPayload(widgetMessage)
+    async handleWidgetMessage(agentId: string, organizationId: string, message: WidgetMessage, widgetUserId: string) {
+        let customer: Customer | null = null
+        const customerManager = getCustomerManager(true)
 
-            if (!conversationId) {
-                const response = await this.initiateConversation(agentId, organizationId, {} , widgetConversationAdapter);
-                return response;
-            } else {
-                const response = await this.sendMessageToConversation(conversationId, widgetConversationAdapter,{});
-                return response;
-            }
-        } catch (error) {
-            console.error('Error handling widget message:', error);
-            throw error;
+        customer = await customerManager.getCustomerByWidgetUserId(widgetUserId)
+
+        if ( ! customer ) {
+            customer = await customerManager.createCustomer({ widget_user_id: widgetUserId })
+        }
+
+        const customerId = customer.id
+        const conversationManager = getConversationManager(true)
+        const conversation = await conversationManager.getConversationByCustomerIdAndAgentId(customerId, agentId)
+
+        const widgetConversationAdapter = ConversationChannelFactory.create( ConversationChannel.WIDGET )
+        const widgetMessage: WidgetMessage = { ...message , organizationId }
+        await widgetConversationAdapter.mapIncomingPayload(widgetMessage)
+
+        if ( ! conversation) {
+            const response = await this.initiateConversation(agentId, organizationId, {} , widgetConversationAdapter, customerId );
+            return response;
+        }
+
+        const response = await this.sendMessageToConversation(conversation.id, widgetConversationAdapter,{});
+        return response;
+    }
+
+    async handlePlaygroundConversations(agentId: string, organizationId: string, message: WidgetMessage, conversationId?: string) {
+        const widgetConversationAdapter = ConversationChannelFactory.create( ConversationChannel.PLAYGROUND )
+        const widgetMessage: WidgetMessage = { ...message , organizationId }
+        await widgetConversationAdapter.mapIncomingPayload(widgetMessage)
+
+        if (!conversationId) {
+            const response = await this.initiateConversation(agentId, organizationId, {} , widgetConversationAdapter);
+            return response;
+        } else {
+            const response = await this.sendMessageToConversation(conversationId, widgetConversationAdapter,{});
+            return response;
         }
     }
 
@@ -153,7 +175,6 @@ class ConversationService {
         let newCustomer: Customer | null = null
         const customerManager = getCustomerManager(true)
         const conversationManager = getConversationManager(true);
-
 
         const customer = await customerManager.upsertAndReturn({
             whatsapp_phone_number: customerPhone,
@@ -204,7 +225,7 @@ class ConversationService {
         }
 
         const customerId = newCustomer ? newCustomer.id : customer.id
-        const conversation = await conversationManager.getConversationByCustomerId(customerId)
+        const conversation = await conversationManager.getConversationByCustomerIdAndAgentId( customerId, agent_id )
         const instagramConversationAdapter = ConversationChannelFactory.create(ConversationChannel.INSTAGRAM, { instagramAccountId, senderId })
         await instagramConversationAdapter.mapIncomingPayload()
         
@@ -399,6 +420,15 @@ class ConversationService {
             conversationManager.updateConversation(conversationId, { is_followed_up: true, is_followed_up_date: new Date() }),
             this.sendNotificationToChannel(followUpMessage , channel, conversationId)
         ])
+    }
+
+    async getOpenConversationsByWidgetUserId(widgetUserId: string, agentId: string) {
+        const conversationManager = getConversationManager(true);
+        const conversation = await conversationManager.getOpenConversationsByWidgetUserId(widgetUserId, agentId)
+
+        if ( ! conversation ) return null
+
+        return conversation
     }
 }
 
