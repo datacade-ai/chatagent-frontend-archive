@@ -426,9 +426,16 @@ class ConversationService {
         const conversationManager = getConversationManager(true);
         const conversation = await conversationManager.getOpenConversationsByWidgetUserId(widgetUserId, agentId)
 
-        if ( ! conversation ) return null
+        if (!conversation) return null
 
-        return conversation
+        return {
+            conversationId: conversation.id,
+            conversation_details: (conversation.conversation_details || []).map(d => ({
+                message: d.message,
+                sender_type: d.sender_type,
+                created_at: d.created_at,
+            })),
+        }
     }
 }
 
