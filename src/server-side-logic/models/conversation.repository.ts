@@ -45,6 +45,8 @@ export interface Conversation {
   handoff_by: ConversationHandoverBy;
   customer: Customer; 
   sentiment: string;
+  is_followed_up: boolean;
+  is_followed_up_date: Date | null;
 }
 
 export interface CreateConversation {
