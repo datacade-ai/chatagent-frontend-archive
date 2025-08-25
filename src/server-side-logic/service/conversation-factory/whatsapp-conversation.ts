@@ -122,10 +122,12 @@ export class WhatsappConversation extends BaseConversation {
 
         const processIncomingMessagesStart = Date.now()
 
+        console.log("=== Processing incoming messages started at", processIncomingMessagesStart)
         const [conversationDetail,aiConversationDetail] = await Promise.all([
           this.processIncomingMessages(conversation),
           this.trasnferMessagesToAI(conversation, conversation.agent_id, metadata)
         ])
+        console.log("=== Processing incoming messages ended at", Date.now())
 
         const processIncomingMessagesEnd = Date.now()
         console.log("Time to process incoming messages took", processIncomingMessagesEnd - processIncomingMessagesStart, "ms")

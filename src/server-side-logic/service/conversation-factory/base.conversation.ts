@@ -73,9 +73,9 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
       if (conversation.status !== ConversationStatus.AI) return null;
       
       const conversationId = conversation.id;
-  
+      console.log("Sent messages to AI at", Date.now())
       const ai = await this.forwardMessagesToAI( agentId,this.messages, metadata, conversationId);
-  
+      console.log("AI response received at", Date.now())
       const aiDetail: ConversationDetail = {
         conversation_id: conversationId,
         message: ai.message,
@@ -86,9 +86,9 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
         cached_tokens: ai.usage?.details?.cached_tokens || 0,
         no_of_requests: ai.usage.requests
       };
-  
+      console.log("Saving and broadcasting AI response at", Date.now())
       const savedDetail = await this.saveAndBroadcast(aiDetail, ai.tools_used, ai.sources);
-
+      console.log("AI response saved and broadcasted at", Date.now())
       return savedDetail;
     }
 
