@@ -14,6 +14,7 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
     abstract processIcomingMessages(conversation:Conversation,metadata:object): Promise<ConversationDetail>;
     abstract sendMessageToChannel(detail: ConversationDetail): Promise<void>;
     abstract sendNotificationToChannel(text: string, conversationId: string): Promise<void>;
+    abstract sendHumanMessageToChannel(detail: ConversationDetail): Promise<void>;
   
     protected async saveAndBroadcast(detail: ConversationDetail, tools_used?: ToolUsed[], sources?: string[] ) {
       const conversationDetailManagerAdmin = getConversationDetailManager(true)
@@ -46,9 +47,8 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
       return fastApiRestApiService.forwardMessageToAI(agentId,messages,metadata,conversationId);
     }
 
-    async processMessages( conversation: Conversation, agentId: string, metadata:object = {} ): Promise<ConversationDetail> {
+    async processIncomingMessages( conversation: Conversation): Promise<ConversationDetail> {
       let detail:ConversationDetail | null = null
-
       const conversationId = conversation.id;  
 
       for (const m of this.messages) {
@@ -65,11 +65,17 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
         detail = await this.saveAndBroadcast(savedDetail);
 
       }
-  
-      if (conversation.status !== ConversationStatus.AI) return detail as ConversationDetail;
-  
+
+      return detail as ConversationDetail;
+    }
+
+    async trasnferMessagesToAI( conversation: Conversation, agentId: string, metadata:object = {} ) {
+      if (conversation.status !== ConversationStatus.AI) return null;
+      
+      const conversationId = conversation.id;
+      console.log("Sent messages to AI at", Date.now())
       const ai = await this.forwardMessagesToAI( agentId,this.messages, metadata, conversationId);
-  
+      console.log("AI response received at", Date.now())
       const aiDetail: ConversationDetail = {
         conversation_id: conversationId,
         message: ai.message,
@@ -80,9 +86,10 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
         cached_tokens: ai.usage?.details?.cached_tokens || 0,
         no_of_requests: ai.usage.requests
       };
-  
+      console.log("Saving and broadcasting AI response at", Date.now())
       const savedDetail = await this.saveAndBroadcast(aiDetail, ai.tools_used, ai.sources);
-
+      console.log("AI response saved and broadcasted at", Date.now())
       return savedDetail;
     }
+
   }
