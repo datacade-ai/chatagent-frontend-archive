@@ -14,6 +14,7 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
     abstract processIcomingMessages(conversation:Conversation,metadata:object): Promise<ConversationDetail>;
     abstract sendMessageToChannel(detail: ConversationDetail): Promise<void>;
     abstract sendNotificationToChannel(text: string, conversationId: string): Promise<void>;
+    abstract sendHumanMessageToChannel(detail: ConversationDetail): Promise<void>;
   
     protected async saveAndBroadcast(detail: ConversationDetail, tools_used?: ToolUsed[], sources?: string[] ) {
       const conversationDetailManagerAdmin = getConversationDetailManager(true)
@@ -46,9 +47,8 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
       return fastApiRestApiService.forwardMessageToAI(agentId,messages,metadata,conversationId);
     }
 
-    async processMessages( conversation: Conversation, agentId: string, metadata:object = {} ): Promise<ConversationDetail> {
+    async processIncomingMessages( conversation: Conversation): Promise<ConversationDetail> {
       let detail:ConversationDetail | null = null
-
       const conversationId = conversation.id;  
 
       for (const m of this.messages) {
@@ -65,8 +65,14 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
         detail = await this.saveAndBroadcast(savedDetail);
 
       }
-  
-      if (conversation.status !== ConversationStatus.AI) return detail as ConversationDetail;
+
+      return detail as ConversationDetail;
+    }
+
+    async trasnferMessagesToAI( conversation: Conversation, agentId: string, metadata:object = {} ) {
+      if (conversation.status !== ConversationStatus.AI) return null;
+      
+      const conversationId = conversation.id;
   
       const ai = await this.forwardMessagesToAI( agentId,this.messages, metadata, conversationId);
   
@@ -85,4 +91,5 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
 
       return savedDetail;
     }
+
   }

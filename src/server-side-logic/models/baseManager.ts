@@ -157,5 +157,13 @@ import { createClient, createAdminClient } from "../../../supabase/server";
       if (error) throw error
 
     }
-  }
+
+    async upsertAndReturn(entity: Partial<T>,onConflict: string = "id"): Promise<T> {
+      await this.initializeClient();
+
+      const { data, error } = await this.supabase.from(this.tablename).upsert(entity,{onConflict}).select().single();
+      if (error) throw error
+      return data as T;
+    }
+}
 
