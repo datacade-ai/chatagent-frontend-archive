@@ -121,7 +121,7 @@ class ConversationService {
         if( ! conversation ) throw new Error("Conversation not found")
 
         const conversationDetail = await conversationAdapter.processIcomingMessages(conversation,metadata)
-        
+            
         if ( conversation.is_followed_up ) {
             await conversationManager.updateConversation(conversationId, { is_followed_up: false, is_followed_up_date: null })
         }

@@ -105,8 +105,8 @@ export class InstagramConversation extends BaseConversation {
             this.trasnferMessagesToAI(conversation, conversation.agent_id)
         ])
 
-        if ( conversation.status === ConversationStatus.AI ) {
-            await this.sendMessageToChannel(conversationDetail)
+        if ( conversation.status === ConversationStatus.AI && aiConversationDetail ) {
+            await this.sendMessageToChannel( aiConversationDetail )
         }
 
         const ids = this.messages.map((message) => {

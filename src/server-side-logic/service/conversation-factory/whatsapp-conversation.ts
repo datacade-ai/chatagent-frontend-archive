@@ -132,8 +132,8 @@ export class WhatsappConversation extends BaseConversation {
         const processIncomingMessagesEnd = Date.now()
         console.log("Time to process incoming messages took", processIncomingMessagesEnd - processIncomingMessagesStart, "ms")
 
-        if ( conversation.status === ConversationStatus.AI ) {
-            await this.sendMessageToChannel(conversationDetail)
+        if ( conversation.status === ConversationStatus.AI  && aiConversationDetail ) {
+            await this.sendMessageToChannel( aiConversationDetail )
         }
 
         const ids = this.messages.map((message) => {
@@ -148,6 +148,7 @@ export class WhatsappConversation extends BaseConversation {
 
         const removeMessagesFromCacheEnd = Date.now()
         console.log("Removing messages from cache took", removeMessagesFromCacheEnd - removeMessagesFromCacheStart, "ms")
+
 
         return aiConversationDetail ? aiConversationDetail : conversationDetail
     }

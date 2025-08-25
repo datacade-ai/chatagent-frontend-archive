@@ -73,9 +73,11 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
       if (conversation.status !== ConversationStatus.AI) return null;
       
       const conversationId = conversation.id;
-      console.log("Sent messages to AI at", Date.now())
+      const aiCallStart = Date.now()
       const ai = await this.forwardMessagesToAI( agentId,this.messages, metadata, conversationId);
-      console.log("AI response received at", Date.now())
+      const aiCallEnd = Date.now()
+      console.log("AI call took", aiCallEnd - aiCallStart, "ms")
+  
       const aiDetail: ConversationDetail = {
         conversation_id: conversationId,
         message: ai.message,
