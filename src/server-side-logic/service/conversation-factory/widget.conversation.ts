@@ -78,7 +78,7 @@ export class WidgetConversation extends BaseConversation {
   }
 
   async sendHumanMessageToChannel(detail: ConversationDetail) {
-    await this.saveAndBroadcast(detail)
+    await this.saveConversationDetail(detail)
   }
 
 }

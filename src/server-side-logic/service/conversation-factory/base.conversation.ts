@@ -15,17 +15,21 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
     abstract sendMessageToChannel(detail: ConversationDetail): Promise<void>;
     abstract sendNotificationToChannel(text: string, conversationId: string): Promise<void>;
     abstract sendHumanMessageToChannel(detail: ConversationDetail): Promise<void>;
-  
-    protected async saveAndBroadcast(detail: ConversationDetail, tools_used?: ToolUsed[], sources?: string[] ) {
+
+    protected async saveConversationDetail(detail: ConversationDetail, tools_used?: ToolUsed[], sources?: string[] ) {
       const conversationDetailManagerAdmin = getConversationDetailManager(true)
       const conversationDetail = await conversationDetailManagerAdmin.createConversationDetail(detail)
-      await supabaseChannels.sendMessageToChannels( detail.conversation_id, conversationDetail, SupabaseEvent.NEW_MESSAGE)
 
-  
       if (  detail.sender_type === SenderDetailType.AI && tools_used?.length ) {
         await this.createConversationDetailToolCalls( conversationDetail.id as number, tools_used, sources );
       }
 
+      return conversationDetail
+    }
+  
+    protected async saveAndBroadcast(detail: ConversationDetail, tools_used?: ToolUsed[], sources?: string[] ) {
+      const conversationDetail = await this.saveConversationDetail(detail, tools_used, sources)
+      await supabaseChannels.sendMessageToChannels( detail.conversation_id, conversationDetail, SupabaseEvent.NEW_MESSAGE)
       return conversationDetail
     }
   
