@@ -148,7 +148,8 @@ class ConversationService {
         }
     }
 
-    async handleWhatsappMessage( phoneNumberId: string, customerPhone: string, customerName?: string ) {  
+    async handleWhatsappMessage( phoneNumberId: string, customerPhone: string, customerName?: string ) {
+        console.log("=== handleWhatsappMessage started at", Date.now())
         let newCustomer: Customer | null = null
         const customerManager = getCustomerManager(true)
         const conversationManager = getConversationManager(true);
@@ -213,6 +214,7 @@ class ConversationService {
         }
 
         await this.sendMessageToConversation(conversation.id, instagramConversationAdapter,{instagram_account_id:senderId})
+        console.log("=== handleInstagramMessage ended at", Date.now())
     }
         
     async sendHumanMessageToConversation(conversationId: string, message: string) {
