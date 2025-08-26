@@ -107,6 +107,14 @@ export class ConversationManager extends BaseManager<Conversation> {
     )
   }
 
+  async getConversationByCustomerIdAndAgentId(customerId: number, agentId: string) {  
+    return this.findOne({ 
+      is_closed: false,
+      customer_id: customerId,
+      agent_id: agentId
+    })
+  }
+
   async updateConversationSummary(conversationId: string, summary: string) {
     return this.update({ id: conversationId }, { summary })
   }
@@ -118,6 +126,23 @@ export class ConversationManager extends BaseManager<Conversation> {
   async getOpenAiConversationsByAgentId(agentId: string) {
     return this.findMany({ agent_id: agentId, status: ConversationStatus.AI, is_closed: false }, ["id"], undefined, undefined, undefined, { channel: ConversationChannel.PLAYGROUND })
   }
+
+  async getOpenConversationsByWidgetUserId(widgetUserId: string, agentId: string) {
+    const client = await this.getClient()
+
+    const { data, error } = await client
+      .from('conversations')
+      .select('* , conversation_details(*), customer!inner(id,widget_user_id)')
+      .eq('is_closed', false)
+      .eq('customer.widget_user_id', widgetUserId)
+      .eq('agent_id', agentId)
+      .order('created_at', { ascending: true })
+      .maybeSingle()
+
+    if (error) return null
+    return data as Conversation
+  }
+
 }
 
 export function getConversationManager(isAdmin: boolean = false) {
