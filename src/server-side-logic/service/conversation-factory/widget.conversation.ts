@@ -57,7 +57,12 @@ export class WidgetConversation extends BaseConversation {
   }
 
   async processIcomingMessages(conversation:Conversation): Promise<ConversationDetail> {
-    return this.processMessages(conversation, conversation.agent_id)
+    const [conversationDetail,aiConversationDetail] = await Promise.all([
+      this.processIncomingMessages(conversation),
+      this.trasnferMessagesToAI(conversation, conversation.agent_id)
+    ])
+
+    return aiConversationDetail ? aiConversationDetail : conversationDetail
   }
   
   async sendMessageToChannel(detail: ConversationDetail) {
@@ -71,5 +76,9 @@ export class WidgetConversation extends BaseConversation {
       SupabaseEvent.NOTIFICATION
     );
   }
- 
+
+  async sendHumanMessageToChannel(detail: ConversationDetail) {
+    await this.saveConversationDetail(detail)
+  }
+
 }

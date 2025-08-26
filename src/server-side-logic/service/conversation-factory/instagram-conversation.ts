@@ -100,10 +100,13 @@ export class InstagramConversation extends BaseConversation {
     async processIcomingMessages(conversation:Conversation): Promise<ConversationDetail> {
         if (!this.instagramAccount) throw new Error("Instagram account not found");
         
-        const conversationDetail = await this.processMessages(conversation, conversation.agent_id)
+        const [conversationDetail,aiConversationDetail] = await Promise.all([
+            this.processIncomingMessages(conversation),
+            this.trasnferMessagesToAI(conversation, conversation.agent_id)
+        ])
 
-        if ( conversation.status === ConversationStatus.AI ) {
-            await this.sendMessageToChannel(conversationDetail)
+        if ( conversation.status === ConversationStatus.AI && aiConversationDetail ) {
+            await this.sendMessageToChannel( aiConversationDetail )
         }
 
         const ids = this.messages.map((message) => {
@@ -112,7 +115,7 @@ export class InstagramConversation extends BaseConversation {
         })
 
         await this.removeMessagesFromCache(this.instagramAccountId, this.senderId, ids)
-        return conversationDetail
+        return aiConversationDetail ? aiConversationDetail : conversationDetail
     }
   
     async sendNotificationToChannel( text: string, conversationId: string ) {
@@ -129,5 +132,12 @@ export class InstagramConversation extends BaseConversation {
             text: text,
             accessToken: this.instagramAccount.access_token,
         })
+    }
+
+    async sendHumanMessageToChannel(detail: ConversationDetail) {
+        await Promise.all([
+            this.sendMessageToChannel(detail),
+            this.saveConversationDetail(detail)
+        ])
     }
 }
