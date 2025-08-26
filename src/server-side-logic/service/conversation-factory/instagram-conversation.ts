@@ -137,7 +137,7 @@ export class InstagramConversation extends BaseConversation {
     async sendHumanMessageToChannel(detail: ConversationDetail) {
         await Promise.all([
             this.sendMessageToChannel(detail),
-            this.saveConversationDetail(detail)
+            this.saveAndBroadcast(detail)
         ])
     }
 }
