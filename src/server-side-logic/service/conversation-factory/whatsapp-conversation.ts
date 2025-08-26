@@ -36,7 +36,6 @@ export class WhatsappConversation extends BaseConversation {
         await redis.set(`whatsapp:${phoneNumberId}:${customerPhone}`, JSON.stringify(filteredMessages))
     }
 
-
     async mapIncomingPayload(): Promise<void> {
         const whatsappAccountManagerAdmin = getWhatsappAccountManager(true);
         
@@ -102,12 +101,13 @@ export class WhatsappConversation extends BaseConversation {
     }
 
     async processIcomingMessages(conversation:Conversation,metadata:object): Promise<ConversationDetail> {
+        const processIcomingMessagesStart = Date.now()
         if (!this.whatsappAccount) throw new Error("Whatsapp account not found");
 
         const { id } = this.messages[this.messages.length - 1]?.metadata as WhatsappMediaMetadata
 
         if (conversation.status === ConversationStatus.AI) {
-            await WhatsAppService.markMessageReadWithTypingIndicator({
+            void WhatsAppService.markMessageReadWithTypingIndicator({
                 accessToken: this.whatsappAccount.access_token,
                 phoneNumberId: this.whatsappAccount.phone_number_id,
                 messageId: id,
@@ -115,10 +115,24 @@ export class WhatsappConversation extends BaseConversation {
             })
         }
 
-        const conversationDetail = await this.processMessages(conversation, conversation.agent_id, metadata)
+        const markMessageReadEnd = Date.now()
+        console.log("Time to mark message read took", markMessageReadEnd - processIcomingMessagesStart, "ms")
 
-        if ( conversation.status === ConversationStatus.AI ) {
-            await this.sendMessageToChannel(conversationDetail)
+
+        const processIncomingMessagesStart = Date.now()
+
+        console.log("=== Processing incoming messages started at", processIncomingMessagesStart)
+        const [conversationDetail,aiConversationDetail] = await Promise.all([
+          this.processIncomingMessages(conversation),
+          this.trasnferMessagesToAI(conversation, conversation.agent_id, metadata)
+        ])
+        console.log("=== Processing incoming messages ended at", Date.now())
+
+        const processIncomingMessagesEnd = Date.now()
+        console.log("Time to process incoming messages took", processIncomingMessagesEnd - processIncomingMessagesStart, "ms")
+
+        if ( conversation.status === ConversationStatus.AI  && aiConversationDetail ) {
+            await this.sendMessageToChannel( aiConversationDetail )
         }
 
         const ids = this.messages.map((message) => {
@@ -126,8 +140,16 @@ export class WhatsappConversation extends BaseConversation {
             return whatsappMetadata.id
         })
 
+        const removeMessagesFromCacheStart = Date.now()
+        console.log("Removing messages from cache started at", removeMessagesFromCacheStart)
+
         await this.removeMessagesFromCache(this.phoneNumberId, this.customerPhone, ids)
-        return conversationDetail
+
+        const removeMessagesFromCacheEnd = Date.now()
+        console.log("Removing messages from cache took", removeMessagesFromCacheEnd - removeMessagesFromCacheStart, "ms")
+
+
+        return aiConversationDetail ? aiConversationDetail : conversationDetail
     }
   
     async sendNotificationToChannel( text: string, conversationId: string ) {
@@ -144,5 +166,12 @@ export class WhatsappConversation extends BaseConversation {
             accessToken: this.whatsappAccount.access_token,
             phoneNumberId: this.whatsappAccount.phone_number_id,
         })
+    }
+
+    async sendHumanMessageToChannel(detail: ConversationDetail) {
+        await Promise.all([
+            this.sendMessageToChannel(detail),
+            this.saveAndBroadcast(detail)
+        ])
     }
 }
