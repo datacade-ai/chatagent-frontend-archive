@@ -165,5 +165,11 @@ import { createClient, createAdminClient } from "../../../supabase/server";
       if (error) throw error
       return data as T;
     }
+
+    async getClient() {
+      await this.initializeClient()
+      return this.supabase
+    }
+    
 }
 

@@ -36,7 +36,6 @@ export class WhatsappConversation extends BaseConversation {
         await redis.set(`whatsapp:${phoneNumberId}:${customerPhone}`, JSON.stringify(filteredMessages))
     }
 
-
     async mapIncomingPayload(): Promise<void> {
         const whatsappAccountManagerAdmin = getWhatsappAccountManager(true);
         
@@ -172,7 +171,7 @@ export class WhatsappConversation extends BaseConversation {
     async sendHumanMessageToChannel(detail: ConversationDetail) {
         await Promise.all([
             this.sendMessageToChannel(detail),
-            this.saveConversationDetail(detail)
+            this.saveAndBroadcast(detail)
         ])
     }
 }
