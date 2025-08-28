@@ -16,7 +16,7 @@ import { ConversationDetailToolCall } from "../../models/conversation_detail_too
     abstract sendNotificationToChannel(text: string, conversationId: string): Promise<void>;
     abstract sendHumanMessageToChannel(detail: ConversationDetail): Promise<void>;
 
-    protected async saveConversationDetail(detail: ConversationDetail, tools_used?: ToolUsed[], sources?: string[] ) {
+    async saveConversationDetail(detail: ConversationDetail, tools_used?: ToolUsed[], sources?: string[] ) {
       const conversationDetailManagerAdmin = getConversationDetailManager(true)
       const conversationDetail = await conversationDetailManagerAdmin.createConversationDetail(detail)
 
