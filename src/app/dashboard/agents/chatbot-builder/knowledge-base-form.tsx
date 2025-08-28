@@ -13,6 +13,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CheckCircle2 } from "lucide-react";
+import { defaultStyles, FileIcon } from "react-file-icon";
 
 // Test Notification Window Component
 
@@ -26,7 +27,6 @@ function InlineURLStatus({ userId, agentId, urls }: { userId: string | null; age
   // Initialize pending status for all URLs
   useEffect(() => {
     if (urls.length > 0) {
-      console.log('Initializing Inline URL Status with URLs:', urls);
       const initialStatus = new Map();
       urls.forEach(url => {
         initialStatus.set(url, { status: 'pending' });
@@ -39,25 +39,17 @@ function InlineURLStatus({ userId, agentId, urls }: { userId: string | null; age
   useEffect(() => {
     if (!userId || urls.length === 0) return;
 
-    console.log('Setting up Inline URL Status for URLs:', urls, 'Agent ID:', agentId);
-
     const supabase = createClient();
     const channel = supabase.channel(`notification-${userId}`);
 
     const subscription = channel
       .on('broadcast', { event: '*' }, (payload) => {
-        console.log('Inline URL Status notification received:', payload);
-
         // Check if this is a notification event
         if (payload.event === 'notification' && payload.payload) {
-          console.log('payload.payload', payload.payload);
           const { url, message, name, agent_id } = payload.payload;
-
-          console.log('Processing inline notification for URL:', url, 'Agent ID:', agent_id, 'Current Agent ID:', agentId);
 
           // Check if this notification is for our current agent and URL
           if (url && agent_id === agentId && urls.includes(url)) {
-            console.log('Updating inline status for URL:', url);
             setProcessingStatus(prev => {
               const newStatus = new Map(prev);
               newStatus.set(url, {
@@ -71,7 +63,6 @@ function InlineURLStatus({ userId, agentId, urls }: { userId: string | null; age
         }
       })
       .subscribe((status) => {
-        console.log('Inline URL Status subscription status:', status);
         setIsListening(status === 'SUBSCRIBED');
 
         // When subscription is successful, mark all URLs as processing
@@ -292,11 +283,9 @@ export default function KnowledgeBaseForm({
   }, [uploadSuccess, knowledgeBaseId, uploadedContent, uploadStats]);
 
   const fetchAgentAndKnowledgeBases = async () => {
-    console.log("fetching agent and knowledge bases");
     
     try {
       const supabase = createClient();
-      console.log('User: ', await supabase.auth.getUser());
 
       // Fetch associated knowledge bases
       const { data: knowledgeBasesData, error: kbError } = await supabase
@@ -311,7 +300,6 @@ export default function KnowledgeBaseForm({
       if (kbError) throw kbError;
 
       setCurrentKnowledgeBases(knowledgeBasesData || []);
-      console.log("knowledgeBasesData fetched", knowledgeBasesData);
 
     } catch (err) {
       console.error("Error fetching data:", err);
@@ -360,7 +348,6 @@ export default function KnowledgeBaseForm({
   };
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
-    console.log('event.target.files', event.target.files);
     if (event.target.files) {
       if (event.target.files.length < 2) {
         // Single file selected - check if it's a duplicate
@@ -980,7 +967,6 @@ export default function KnowledgeBaseForm({
       setRetrainAgentButton(false);
       
       // Show toast notification after successful API call
-      console.log("Agent retraining started");
     } catch (error: any) {
       console.error('Error retraining agent:', error);
       toast.error("Failed to start agent retraining", {
@@ -1564,18 +1550,23 @@ export default function KnowledgeBaseForm({
                   {currentKnowledgeBases && currentKnowledgeBases.length > 0 ? (
                     <div className="space-y-3">
                       {(() => {
-                        // Categorize knowledge bases by type (robust detection)
+                        // Categorize knowledge bases by type (simplified)
                         const isWebsite = (name: string) => (
                           (name.includes('http_') || name.includes('https_')) && name.includes('.html')
                         );
-                        const isText = (name: string) => {
+                        const isTKB = (name: string) => {
                           const lower = name.toLowerCase();
-                          return lower.includes('.txt') || lower.trim() === 'text knowledge base';
+                          return lower.trim() === 'text knowledge base';
                         };
+                        
                         const websites = currentKnowledgeBases.filter((kb: any) => isWebsite(kb.name));
-                        const texts = currentKnowledgeBases.filter((kb: any) => isText(kb.name));
-                        const others = currentKnowledgeBases.filter((kb: any) => !isWebsite(kb.name) && !isText(kb.name));
-
+                        const tkbs = currentKnowledgeBases.filter((kb: any) => isTKB(kb.name));
+                        const files = currentKnowledgeBases.filter((kb: any) => 
+                          !isWebsite(kb.name) && !isTKB(kb.name)
+                        );
+                        
+                        
+                        
                         return (
                           <>
                             {websites.length > 0 && (
@@ -1584,16 +1575,16 @@ export default function KnowledgeBaseForm({
                                 <span className="text-sm">{websites.length} Website{websites.length !== 1 ? 's' : ''}</span>
                               </div>
                             )}
-                            {others.length > 0 && (
+                            {tkbs.length > 0 && (
                               <div className="flex items-center gap-2">
-                                <FileText className="h-4 w-4 text-green-500" />
-                                <span className="text-sm">{others.length} File{others.length !== 1 ? 's' : ''}</span>
+                                <FileText className="h-4 w-4 text-orange-500" />
+                                <span className="text-sm">{tkbs.length} Text Knowledge Base{tkbs.length !== 1 ? 's' : ''}</span>
                               </div>
                             )}
-                            {texts.length > 0 && (
+                            {files.length > 0 && (
                               <div className="flex items-center gap-2">
-                                <AlignLeft className="h-4 w-4 text-orange-500" />
-                                <span className="text-sm">{texts.length} Text File{texts.length !== 1 ? 's' : ''}</span>
+                                <FileText className="h-4 w-4 text-green-500" />
+                                <span className="text-sm">{files.length} File{files.length !== 1 ? 's' : ''}</span>
                               </div>
                             )}
                             <div className="border-t pt-2 mt-3">

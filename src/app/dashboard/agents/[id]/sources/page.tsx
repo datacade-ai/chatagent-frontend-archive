@@ -36,26 +36,26 @@ const formatWebsiteName = (fileName: string): string => {
   if ((fileName.includes('http_') || fileName.includes('https_')) && fileName.includes('.html')) {
     // Remove the UUID prefix (everything before the first slash)
     const withoutUUID = fileName.includes('/') ? fileName.split('/').slice(1).join('/') : fileName;
-    
+
     // Remove the protocol prefix (http_ or https_)
     let cleanName = withoutUUID.replace(/^https?_/, '');
-    
+
     // Remove the .html extension
     cleanName = cleanName.replace(/\.html$/, '');
-    
+
     // Split by underscores to rebuild the URL structure
     const parts = cleanName.split('_');
-    
+
     if (parts.length > 0) {
       // First part is the domain
       const domain = parts[0];
-      
+
       // Rest are path segments
       const pathSegments = parts.slice(1);
-      
+
       // Join path segments with forward slashes
       const path = pathSegments.join('/');
-      
+
       // For special cases like Google Docs with very long IDs, truncate
       if (domain.includes('docs.google.com') && path.length > 50) {
         const pathParts = path.split('/');
@@ -63,13 +63,13 @@ const formatWebsiteName = (fileName: string): string => {
           return `${domain}/${pathParts[0]}/${pathParts[1]}/...`;
         }
       }
-      
+
       return path ? `${domain}/${path}` : domain;
     }
-    
+
     return cleanName;
   }
-  
+
   // For uploaded files with format: UUID/hash:filename.extension
   if (fileName.includes('/') && fileName.includes(':')) {
     const parts = fileName.split('/');
@@ -82,7 +82,7 @@ const formatWebsiteName = (fileName: string): string => {
       }
     }
   }
-  
+
   // For other files, return the original name
   return fileName;
 };
@@ -179,7 +179,7 @@ const getFileIcon = (fileName: string) => {
   }
   // Since we're now using UUIDs for names, show a generic file icon
   return (
-    <div className="h-6 w-6 text-blue-500">
+    <div className="h-6 w-6 text-orange-500">
       <FileText className="h-6 w-6" />
     </div>
   );
@@ -191,36 +191,36 @@ const formatRelativeTime = (dateString: string): string => {
   const now = new Date();
   const diffTime = Math.abs(now.getTime() - date.getTime());
   const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-  
+
   // Check if it's today
   if (date.toDateString() === now.toDateString()) {
     return 'Today';
   }
-  
+
   // Check if it's yesterday
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
   if (date.toDateString() === yesterday.toDateString()) {
     return 'Yesterday';
   }
-  
+
   // Less than a week
   if (diffDays < 7) {
     return `${diffDays} day${diffDays !== 1 ? 's' : ''} ago`;
   }
-  
+
   // Less than a month
   if (diffDays < 30) {
     const diffWeeks = Math.floor(diffDays / 7);
     return `${diffWeeks} week${diffWeeks !== 1 ? 's' : ''} ago`;
   }
-  
+
   // Less than a year
   if (diffDays < 365) {
     const diffMonths = Math.floor(diffDays / 30);
     return `${diffMonths} month${diffMonths !== 1 ? 's' : ''} ago`;
   }
-  
+
   // More than a year
   const diffYears = Math.floor(diffDays / 365);
   return `${diffYears} year${diffYears !== 1 ? 's' : ''} ago`;
@@ -229,7 +229,7 @@ const formatRelativeTime = (dateString: string): string => {
 // Now, update the card component across all tabs
 // const KnowledgeBaseCard = ({ kb, onRemove, deletingId }: { kb: KnowledgeBase, onRemove: (id: string, name: string) => void, deletingId: string | null }) => {
 //   const isDeleting = deletingId === kb.id;
-  
+
 //   return (
 //     <motion.div
 //       key={kb.id}
@@ -241,7 +241,7 @@ const formatRelativeTime = (dateString: string): string => {
 //         <div className="p-5 flex items-center justify-between">
 //           <div className="flex justify-center items-center gap-3">
 //             {getFileIcon(kb.name)} 
-            
+
 //             <div>
 //               <TooltipProvider>
 //                 <Tooltip>
@@ -304,17 +304,17 @@ export default function SourcesPage() {
 
   // Function to map between form input types and tab values
   const mapInputMethodToTab = (method: string) => {
-    switch(method) {
+    switch (method) {
       case "files": return "files";
       case "text": return "text";
       case "website": return "url";
       default: return "all";
     }
   };
-  
+
   // Function to map tab values to form input types
   const mapTabToInputMethod = (tab: string) => {
-    switch(tab) {
+    switch (tab) {
       case "files": return "files";
       case "text": return "text";
       case "url": return "website";
@@ -332,19 +332,19 @@ export default function SourcesPage() {
     // Only fetch if forced or if we haven't fetched recently
     const now = Date.now();
     const shouldFetch = forceRefresh || now - lastUpdateTime > 5000 || isLoading;
-    
+
     if (!shouldFetch && agent) return;
-    
+
     if (forceRefresh || isLoading) {
       setIsLoading(true);
     }
-    
+
     setError(null);
     try {
       const supabase = createClient();
       const { data: authData } = await supabase.auth.getUser();
       setUserId(authData?.user?.id ?? null);
-      
+
       // Fetch agent details
       const { data: agentData, error: agentError } = await supabase
         .from("agents")
@@ -363,14 +363,14 @@ export default function SourcesPage() {
         .eq("agent_id", agentId);
 
       if (kbError) throw kbError;
-
-      setCurrentKnowledgeBases(knowledgeBasesData);
       
+      setCurrentKnowledgeBases(knowledgeBasesData);
+
       setAgent({
         ...agentData,
         knowledge_bases: knowledgeBasesData
       });
-      
+
     } catch (err) {
       console.error("Error fetching data:", err);
       setError("Failed to load agent and knowledge bases");
@@ -454,7 +454,7 @@ export default function SourcesPage() {
     try {
       const supabase = createClient();
       console.log('User: ', await supabase.auth.getUser());
-      
+
       // Optimistic: add a temporary placeholder to table while fetching
       setAgent(prev => prev ? {
         ...prev,
@@ -467,7 +467,7 @@ export default function SourcesPage() {
         ...prev,
         { id: knowledgeBaseId, name: 'Processing...', created_at: new Date().toISOString(), status: 'processing' } as any,
       ]);
-      
+
       // Only fetch the new knowledge base instead of all data
       const { data: newKnowledgeBase, error: kbError } = await supabase
         .from("knowledge_bases")
@@ -487,10 +487,10 @@ export default function SourcesPage() {
         ...prev,
         knowledge_bases: prev.knowledge_bases.map(kb => kb.id === knowledgeBaseId ? newKnowledgeBase as any : kb)
       } : null);
-      
+
       setCurrentKnowledgeBases(prev => prev.map(kb => kb.id === knowledgeBaseId ? newKnowledgeBase as any : kb));
       setShowKnowledgeBaseForm(true);
-      
+
       // Use timestamp for efficient updates (force refresh)
       setLastUpdateTime(Date.now());
     } catch (err) {
@@ -500,11 +500,11 @@ export default function SourcesPage() {
   };
 
   const handleRemoveKnowledgeBase = async (knowledgeBaseId: string, name: string) => {
-  setDeleting(true)
+    setDeleting(true)
     try {
       // Set the ID of the knowledge base being deleted
       setDeletingKnowledgeBaseId(knowledgeBaseId);
-      
+
       const supabase = createClient();
       console.log('User: ', await supabase.auth.getUser());
 
@@ -531,7 +531,7 @@ export default function SourcesPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ id: knowledgeBaseId, agent_id: agentId, name: name}),
+        body: JSON.stringify({ id: knowledgeBaseId, agent_id: agentId, name: name }),
       });
 
       if (!response.ok) {
@@ -549,7 +549,7 @@ export default function SourcesPage() {
 
       // After everything is done, reset the deleting state
       setDeletingKnowledgeBaseId(null);
-      
+
       // Use timestamp for efficient updates
       setLastUpdateTime(Date.now());
 
@@ -558,7 +558,7 @@ export default function SourcesPage() {
       setError("Failed to remove knowledge base");
       // Make sure to reset the deleting state on error too
       setDeletingKnowledgeBaseId(null);
-    }finally{
+    } finally {
       setDeleting(false);
     }
   };
@@ -613,7 +613,7 @@ export default function SourcesPage() {
                   onUploadSuccess={handleUploadSuccess}
                   onKnowledgeBaseUploaded={handleKnowledgeBaseUploaded}
                   savedState={null}
-                  onStateChange={() => {}}
+                  onStateChange={() => { }}
                   isSourcesPage={true}
                   agentId={agentId}
                   activeInputMethod={mapTabToInputMethod(activeTab)}
@@ -624,15 +624,15 @@ export default function SourcesPage() {
             )}
           </AnimatePresence>
         </div>
-        
-      
+
+
       </div>
 
       <div className="flex-col">
         <div className="flex items-center justify-between mb-4">
           <h6 className="font-bold">Current Knowledge Bases for <span className="text-primary">{agent?.name}</span></h6>
         </div>
-        
+
         <div className="rounded-md border">
           <Table>
             <TableHeader>
@@ -665,10 +665,10 @@ export default function SourcesPage() {
                             <div className="flex items-center">{getFileIcon(kb.name)}</div>
                           </TooltipTrigger>
                           <TooltipContent>
-                            <p className="max-w-xs break-words">{kb.name.slice(kb.name.lastIndexOf('.') + 1)}</p>
+                            <p className="w-fit break-words">{kb.name.slice(kb.name.lastIndexOf('.') + 1)}</p>
                           </TooltipContent>
                         </Tooltip>
-                        
+
                       </TooltipProvider>
                     </TableCell>
                     <TableCell className="max-w-[200px] truncate p-2 text-left">
@@ -678,37 +678,37 @@ export default function SourcesPage() {
                             <span>{formatWebsiteName(kb.name)}</span>
                           </TooltipTrigger>
                           <TooltipContent>
-                            <p className="max-w-xs break-words">{formatWebsiteName(kb.name)}</p>
+                            <p className="w-fit break-words">{formatWebsiteName(kb.name)}</p>
                           </TooltipContent>
                         </Tooltip>
                       </TooltipProvider>
                     </TableCell>
-                    
+
                     <TableCell className="text-center p-2">{formatRelativeTime(kb.created_at)}</TableCell>
                     <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                    <TableCell className="flex justify-center content-center">
-                      {kb.status !== 'completed' ? (
-                        <div className=" border-orange-500 border-2 rounded-full h-6 bg-orange-100 px-1 flex items-center justify-center">
-                          <h3 className="text-xs text-orange-600 ">Processing</h3>
-                        </div>
-                      ) : (
-                        <div className=" border-green-500 border-2 rounded-full h-6 bg-green-100 px-1 flex items-center justify-center">
-                          <h3 className="text-xs text-green-600 ">Completed</h3>
-                        </div>
-                      )}
-                    </TableCell>
-                    </TooltipTrigger>
-                          <TooltipContent>
-                            <p className="max-w-xs break-words">{kb.status === 'completed' ? 'Completed' : 'Processing, may take a while to complete'}</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                    <TableCell className="text-center p-2">
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <TableCell className="flex justify-center content-center">
+                            {kb.status !== 'completed' ? (
+                              <div className=" border-orange-500 border-2 rounded-full h-6 bg-orange-100 px-1 flex items-center justify-center">
+                                <h3 className="text-xs text-orange-600 ">Processing</h3>
+                              </div>
+                            ) : (
+                              <div className=" border-green-500 border-2 rounded-full h-6 bg-green-100 px-1 flex items-center justify-center">
+                                <h3 className="text-xs text-green-600 ">Completed</h3>
+                              </div>
+                            )}
+                          </TableCell>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p className="max-w-xs break-words">{kb.status === 'completed' ? 'Completed' : 'Processing, may take a while to complete'}</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <TableCell className="text-center p-2">
                             <Button
                               variant="ghost"
                               size="icon"
@@ -722,13 +722,13 @@ export default function SourcesPage() {
                                 <Trash2 className="h-4 w-4" />
                               )}
                             </Button>
-                    </TableCell>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <p>{isDeleting || deleting ? "Deleting..." : (isCompleted ? "Remove knowledge base" : "Deletion disabled until complete")}</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
+                          </TableCell>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p>{isDeleting || deleting ? "Deleting..." : (isCompleted ? "Remove knowledge base" : "Deletion disabled until complete")}</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
                   </TableRow>
                 );
               })}
