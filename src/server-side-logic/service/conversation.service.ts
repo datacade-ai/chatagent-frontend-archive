@@ -26,9 +26,18 @@ import { rpcService } from "../models/rpc.service";
 
 class ConversationService {
 
-    private async sendNotificationToChannel(message: string, channel:ConversationChannel, conversationId: string) {
+    private async sendNotificationToChannel(message: string, channel:ConversationChannel, conversationId: string,organizationId:string) {
         const conversationAdapter = ConversationChannelFactory.create(channel)
-        await conversationAdapter.sendNotificationToChannel(message, conversationId)
+        const conversationDetail: ConversationDetail = {
+            conversation_id: conversationId,
+            message: message,
+            sender_type: SenderDetailType.AI,
+            organization_id: organizationId,
+        }
+        await Promise.all([
+            conversationAdapter.sendNotificationToChannel(message, conversationId),
+            conversationAdapter.saveConversationDetail(conversationDetail)
+        ])
     }
 
     async summarizeConversation(conversationId: string) {
@@ -279,15 +288,15 @@ class ConversationService {
 
         if( ! conversation ) throw new Error("Conversation not found")
 
-        const { status, channel } = conversation
+        const { status, channel, organization_id } = conversation
 
         if (status !== ConversationStatus.AI) throw new Error("Conversation is not an AI conversation")
         
         const summary = await this.summarizeConversation(conversationId)
         await Promise.all([
             manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary: summary.summary, sentiment: summary.sentiment, handoff_by: handedoffBy, handoff_at: new Date()  }),
-            this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId),
-            ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, conversation.organization_id))
+            this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, organization_id),
+            ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, organization_id))
         ])
 
         return conversation
@@ -316,15 +325,15 @@ class ConversationService {
 
         if( ! conversation ) throw new Error("Conversation not found")
 
-        const { is_closed, channel } = conversation
+        const { is_closed, channel, organization_id } = conversation
 
         if ( is_closed === isClosed) throw new Error(`Conversation is already ${ isClosed ? "open" : "closed" }`)
        
         const summary = await this.summarizeConversation(conversationId)
         await Promise.all([
             manager.updateConversation(conversationId, { is_closed: isClosed, summary: summary.summary, sentiment: summary.sentiment, closed_by: closedBy, closed_at: new Date() }),
-            this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open"}`, channel, conversationId ),
-            ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, conversation.organization_id))
+            this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open"}`, channel, conversationId, organization_id ),
+            ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, organization_id))
         ])
 
         if ( ! isClosed ) return conversation
@@ -393,9 +402,9 @@ class ConversationService {
 
         if ( ! conversation ) throw new Error("Conversation not found")
 
-        const { channel } = conversation
+        const { channel, organization_id } = conversation
 
-        await this.sendNotificationToChannel(message, channel, conversationId)
+        await this.sendNotificationToChannel(message, channel, conversationId, organization_id)
     }
 
 
@@ -412,13 +421,13 @@ class ConversationService {
         
         if ( conversation.is_followed_up ) throw new Error("Conversation is already followed up")
 
-        const { channel } = conversation
+        const { channel, organization_id } = conversation
 
         const followUpMessageResponse = await fastApiRestApiService.getFollowUpMessages(conversationId) as { followUpMessage: string }
         const followUpMessage = followUpMessageResponse.followUpMessage
         await Promise.all([
             conversationManager.updateConversation(conversationId, { is_followed_up: true, is_followed_up_date: new Date() }),
-            this.sendNotificationToChannel(followUpMessage , channel, conversationId)
+            this.sendNotificationToChannel(followUpMessage , channel, conversationId, organization_id)
         ])
     }
 
