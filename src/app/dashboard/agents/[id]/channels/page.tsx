@@ -20,6 +20,7 @@ import { createClient } from "../../../../../../supabase/client";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { WhatsAppConnectModal } from "@/components/WhatsAppConnectModal";
 import { InstagramConnectModal } from "@/components/InstagramConnectModal";
+import { MessengerConnectModal } from "@/components/MessengerConnectModal";
 
 interface CommunicationChannel {
   id: string;
@@ -96,7 +97,7 @@ function ChannelCard({ channel, onClick, agentId }: ChannelCardProps) {
                         : "bg-amber-50 text-amber-600 border-amber-200 hover:bg-amber-50 hover:text-amber-600"
                     )}
                   >
-                    {(channel.name === "Messenger" || channel.name === "Email") ? 'coming soon' : channel.enabled ? "Connected" : "Not connected"}
+                    {( channel.name === "Email") ? 'coming soon' : channel.enabled ? "Connected" : "Not connected"}
                   </Badge>
                 }
               </div>
@@ -191,7 +192,7 @@ function ChannelInfoModal({ isOpen, onClose, channel, onDisconnect, isDisconnect
             </div>
           ))}
 
-          
+
         </div>
 
         <DialogFooter className="flex gap-2">
@@ -246,17 +247,19 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
   const [connectedWhatsAppAccount, setConnectedWhatsAppAccount] = useState<any>(null);
   const [isInstagramModalOpen, setIsInstagramModalOpen] = useState(false);
   const [connectedInstagramAccount, setConnectedInstagramAccount] = useState<any>(null);
+  const [isMessengerModalOpen, setIsMessengerModalOpen] = useState(false);
+  const [connectedMessengerAccount, setConnectedMessengerAccount] = useState<any>(null);
 
   // New state for channel info modal
   const [isChannelInfoModalOpen, setIsChannelInfoModalOpen] = useState(false);
   const [selectedChannelForInfo, setSelectedChannelForInfo] = useState<CommunicationChannel | null>(null);
 
-  
+
   const searchParams = useSearchParams();
 
   useEffect(() => {
     const hookError = searchParams.get('error');
-  
+
     const windowError = typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('error')
       : null;
@@ -291,10 +294,10 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
 
       return () => clearTimeout(timeoutId);
     }
-  // Run on mount and when pathname changes (e.g., navigating between agents)
+    // Run on mount and when pathname changes (e.g., navigating between agents)
   }, [pathname, router]);
 
- 
+
 
   async function checkWhatsAppInstagramConnection() {
     const supabase = createClient();
@@ -432,8 +435,12 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
     setIsWhatsAppModalOpen(true);
   };
 
-  const handleInstagramConnect = () => {
-    setIsInstagramModalOpen(true);
+    const handleInstagramConnect = () => {
+      setIsInstagramModalOpen(true);
+    };
+
+  const handleMessengerConnect = () => {
+    setIsMessengerModalOpen(true);
   };
 
   const handleCardClick = (channel: CommunicationChannel) => {
@@ -450,9 +457,7 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
       } else if (channel.id === "instagram") {
         handleInstagramConnect();
       } else if (channel.id === "facebook") {
-        sonnerToast("Coming Soon", {
-          description: "Facebook Messenger integration is coming soon!",
-        });
+        handleMessengerConnect();
       } else {
         sonnerToast("Channel Configuration", {
           description: `${channel.name} configuration coming soon!`,
@@ -517,11 +522,10 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
       status: connectedChannels.facebook ? "connected" : "disconnected",
       features: ["Instant responses", "Rich cards", "Persistent menu"],
       isLoading: loadingStates.facebook,
-      onConnect: () => handleConnect('facebook'),
+      onConnect: handleMessengerConnect,
       onDisconnect: () => handleDisconnect('facebook'),
       isAvailable: false // Coming soon
     },
-
     {
       id: "email",
       name: "Email",
@@ -569,9 +573,6 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
   ];
 
   const connectedChannelsData = communicationChannels.filter(c => c.status === 'connected');
-  const totalActiveFeatures = communicationChannels
-    .filter(c => c.status === 'connected')
-    .reduce((sum, c) => sum + c.features.length, 0);
 
   return (
     <div className="container mt-6 mx-auto space-y-6">
@@ -665,6 +666,13 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
       <InstagramConnectModal
         isOpen={isInstagramModalOpen}
         onClose={() => setIsInstagramModalOpen(false)}
+        currentAgentId={agentId}
+      />
+
+      {/* Messenger Connect Modal */}
+      <MessengerConnectModal
+        isOpen={isMessengerModalOpen}
+        onClose={() => setIsMessengerModalOpen(false)}
         currentAgentId={agentId}
       />
 
