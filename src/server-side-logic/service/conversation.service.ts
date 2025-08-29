@@ -273,17 +273,19 @@ class ConversationService {
     async changeStatusToHuman(conversationId: string, apiChannel:APISource ) {
         let manager:ConversationManager = getConversationManager();
         let handedoffBy:ConversationHandoverBy = ConversationHandoverBy.AI
+        let sendNotificationToChannel:boolean = true
 
         if ( apiChannel === APISource.INTERNAL ) {
             manager = getConversationManager(true);
             handedoffBy = ConversationHandoverBy.AI
+            sendNotificationToChannel = false
         } 
 
         else if ( apiChannel === APISource.USER ) {
             manager = getConversationManager();
             handedoffBy = ConversationHandoverBy.HUMAN
         }
-
+        
         const conversation = await manager.getConversationById(conversationId) 
 
         if( ! conversation ) throw new Error("Conversation not found")
@@ -295,7 +297,7 @@ class ConversationService {
         const summary = await this.summarizeConversation(conversationId)
         await Promise.all([
             manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary: summary.summary, sentiment: summary.sentiment, handoff_by: handedoffBy, handoff_at: new Date()  }),
-            this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, organization_id),
+            ...(sendNotificationToChannel ? [this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, organization_id)] : []),
             ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, organization_id))
         ])
 
@@ -305,10 +307,12 @@ class ConversationService {
     async changeConversationResolution(conversationId: string, isClosed: boolean, apiChannel: APISource ) {
         let manager:ConversationManager = getConversationManager();
         let closedBy:ConversationCloser = ConversationCloser.AI
+        let sendNotificationToChannel:boolean = true
 
         if ( apiChannel === APISource.INTERNAL ) {
             manager = getConversationManager(true);
             closedBy = ConversationCloser.AI
+            sendNotificationToChannel = false
         } 
 
         else if ( apiChannel === APISource.USER ) {
@@ -332,7 +336,7 @@ class ConversationService {
         const summary = await this.summarizeConversation(conversationId)
         await Promise.all([
             manager.updateConversation(conversationId, { is_closed: isClosed, summary: summary.summary, sentiment: summary.sentiment, closed_by: closedBy, closed_at: new Date() }),
-            this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open"}`, channel, conversationId, organization_id ),
+            ...( sendNotificationToChannel ? [ this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open" }`, channel, conversationId, organization_id )] : [] ),
             ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, organization_id))
         ])
 
