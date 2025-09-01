@@ -3,6 +3,7 @@ import { BaseConversation } from "./base.conversation";
 import { WhatsappConversation } from "./whatsapp-conversation";
 import { WidgetConversation } from "./widget.conversation";
 import { InstagramConversation } from "./instagram-conversation";
+import { MessengerConversation } from "./messenger-conversation.service";
 
 export class ConversationChannelFactory {
   static create(channel: ConversationChannel, necsessaryData?: unknown): BaseConversation {
@@ -33,6 +34,21 @@ export class ConversationChannelFactory {
         }
 
         return new InstagramConversation(necsessaryData as { instagramAccountId: string, senderId: string });
+      
+      case ConversationChannel.MESSENGER:
+       
+      if (necsessaryData) {
+        
+          const { messengerPageId, senderId } = necsessaryData as { messengerPageId: string, senderId: string };
+          
+          if (!messengerPageId || !senderId) {
+            throw new Error("Messenger page ID and sender ID are required");
+          }
+
+        }
+        
+        return new MessengerConversation(necsessaryData as { messengerPageId: string, senderId: string });
+
 
       default:
         throw new Error(`Unsupported channel ${channel}`);
