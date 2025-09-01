@@ -295,6 +295,66 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
 
       return () => clearTimeout(timeoutId);
     }
+    
+    if (error === 'multiple_pages_not_allowed') {
+      sonnerToast.error("Multiple Pages Not Allowed", {
+        description:
+          "You have multiple Facebook pages. Currently, only single page connection is supported. Please contact support if you need to connect multiple pages.",
+      });
+      // Fallback toast system
+      shadToast({
+        title: "Multiple Pages Not Allowed",
+        description:
+          "You have multiple Facebook pages. Currently, only single page connection is supported. Please contact support if you need to connect multiple pages.",
+        variant: "destructive",
+      });
+
+      // Delay URL cleanup slightly to ensure toast renders before navigation
+      const timeoutId = setTimeout(() => {
+        const currentParams = typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search)
+          : new URLSearchParams(searchParams.toString());
+        const params = currentParams;
+        params.delete('error');
+        const newQuery = params.toString();
+        if (typeof window !== 'undefined') {
+          const newUrl = newQuery ? `${pathname}?${newQuery}` : pathname;
+          window.history.replaceState(null, '', newUrl);
+        }
+      }, 100);
+
+      return () => clearTimeout(timeoutId);
+    }
+    
+    if (error === 'multiple_businesses_not_allowed') {
+      sonnerToast.error("Multiple Businesses Not Allowed", {
+        description:
+          "You have multiple Facebook businesses. Currently, only single business connection is supported. Please contact support if you need to connect multiple businesses.",
+      });
+      // Fallback toast system
+      shadToast({
+        title: "Multiple Businesses Not Allowed",
+        description:
+          "You have multiple Facebook businesses. Currently, only single business connection is supported. Please contact support if you need to connect multiple businesses.",
+        variant: "destructive",
+      });
+
+      // Delay URL cleanup slightly to ensure toast renders before navigation
+      const timeoutId = setTimeout(() => {
+        const currentParams = typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search)
+          : new URLSearchParams(searchParams.toString());
+        const params = currentParams;
+        params.delete('error');
+        const newQuery = params.toString();
+        if (typeof window !== 'undefined') {
+          const newUrl = newQuery ? `${pathname}?${newQuery}` : pathname;
+          window.history.replaceState(null, '', newUrl);
+        }
+      }, 100);
+
+      return () => clearTimeout(timeoutId);
+    }
     // Run on mount and when pathname changes (e.g., navigating between agents)
   }, [pathname, router]);
 
