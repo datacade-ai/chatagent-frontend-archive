@@ -39,6 +39,7 @@ interface CommunicationChannel {
   isAvailable?: boolean;
   whatsappData?: any;
   instagramData?: any;
+  messengerData?: any;
 }
 
 interface ChannelCardProps {
@@ -311,6 +312,11 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
       .select('*')
       .eq('agent_id', agentId)
       .single();
+    const { data: messengerData, error: messengerError } = await supabase
+      .from('messenger_accounts')
+      .select('*')
+      .eq('agent_id', agentId)
+      .single();
 
     if (!error && data) {
       setConnectedWhatsAppAccount(data);
@@ -319,6 +325,10 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
     if (!instagramError) {
       setConnectedInstagramAccount(instagramData);
       setConnectedChannels(prev => ({ ...prev, instagram: instagramData?.agent_id === agentId }));
+    }
+    if (!messengerError) {
+      setConnectedMessengerAccount(messengerData);
+      setConnectedChannels(prev => ({ ...prev, facebook: messengerData?.agent_id === agentId }));
     }
   }
 
@@ -524,7 +534,8 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
       isLoading: loadingStates.facebook,
       onConnect: handleMessengerConnect,
       onDisconnect: () => handleDisconnect('facebook'),
-      isAvailable: false // Coming soon
+      isAvailable: true,
+      messengerData: connectedMessengerAccount
     },
     {
       id: "email",
