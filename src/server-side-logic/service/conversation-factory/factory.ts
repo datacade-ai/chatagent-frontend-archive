@@ -10,14 +10,14 @@ export class ConversationChannelFactory {
 
       case ConversationChannel.WHATSAPP:
 
-        if(necsessaryData) {
+        if (necsessaryData) {
           const { phoneNumberId, customerPhone } = necsessaryData as { phoneNumberId: string, customerPhone: string };
-          if ( ! phoneNumberId || ! customerPhone ) {
+          if (!phoneNumberId || !customerPhone) {
             throw new Error("Phone number and customer phone are required");
           }
         }
-        
-        return new WhatsappConversation( necsessaryData as { phoneNumberId: string, customerPhone: string } );
+
+        return new WhatsappConversation(necsessaryData as { phoneNumberId: string, customerPhone: string });
 
       case ConversationChannel.WIDGET:
       case ConversationChannel.PLAYGROUND:
@@ -25,9 +25,9 @@ export class ConversationChannelFactory {
 
       case ConversationChannel.INSTAGRAM:
 
-        if(necsessaryData) {
+        if (necsessaryData) {
           const { instagramAccountId, senderId } = necsessaryData as { instagramAccountId: string, senderId: string };
-          if ( ! instagramAccountId || ! senderId ) {
+          if (!instagramAccountId || !senderId) {
             throw new Error("Instagram account and sender ID are required");
           }
         }

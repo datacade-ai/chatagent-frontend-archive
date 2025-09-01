@@ -12,7 +12,8 @@ export enum ConversationChannel {
   WIDGET = "widget",
   WHATSAPP = "whatsapp",
   PLAYGROUND = "playground",
-  INSTAGRAM = "instagram"
+  INSTAGRAM = "instagram",
+  MESSENGER = "messenger"
 }
 
 export enum ConversationCloser {

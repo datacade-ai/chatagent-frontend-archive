@@ -96,7 +96,7 @@ import { createClient, createAdminClient } from "../../../supabase/server";
             if (error) throw error
 
             return data as T[]
-      }
+    }
 
     async createOne(entity: Partial<T>): Promise<T> {
       await this.initializeClient()
@@ -170,6 +170,5 @@ import { createClient, createAdminClient } from "../../../supabase/server";
       await this.initializeClient()
       return this.supabase
     }
-    
 }
 
