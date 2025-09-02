@@ -68,8 +68,8 @@ export default function AgentActivity({ params }: AgentActivityProps) {
   const [error, setError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [channelFilter, setChannelFilter] = useState<string[]>([]);
-  const [statusFilter, setStatusFilter] = useState<string[]>([]);
-  const [handlerFilter, setHandlerFilter] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string[]>(['open']);
+  const [handlerFilter, setHandlerFilter] = useState<string[]>(['human']);
   const [dateRange, setDateRange] = useState<{from: Date | undefined, to: Date | undefined}>({
     from: undefined,
     to: undefined
@@ -195,7 +195,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
 
       // Handler filter (AI/human)
       if (activeFilters.handlers && activeFilters.handlers.length > 0) {
-        const handlerStatuses = activeFilters.handlers.map(h => h.toUpperCase());
+        const handlerStatuses = activeFilters.handlers.map(h => h=='human'? h.toLowerCase():h.toUpperCase());
         countQuery = countQuery.in('status', handlerStatuses);
         dataQuery = dataQuery.in('status', handlerStatuses);
       }
@@ -443,7 +443,12 @@ export default function AgentActivity({ params }: AgentActivityProps) {
       subscription = { conversations: conversationsSubscription, details: conversationDetailsSubscription };
     };
 
-    fetchTickets(0, false);
+    fetchTickets(0, false, {
+      channels: [],
+      statuses: ['open'],
+      handlers: ['human'],
+      dateRange: { from: undefined, to: undefined }
+    });
     const subscriptionPromise = setupSubscription();
 
     // Cleanup subscription when component unmounts
@@ -489,7 +494,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
     setDateRange({ from: undefined, to: undefined });
     resetPagination();
     
-    // Refetch data without filters
+    // Refetch data without filters (show all)
     fetchTickets(0, false, {
       channels: [],
       statuses: [],
@@ -676,12 +681,19 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                       variant="outline"
                       size="sm"
                       onClick={() => setShowFilters(!showFilters)}
-                      className="text-xs"
+                      className="text-xs relative"
                     >
                       <Filter className="h-4 w-4 mr-1" />
-                      Filters{
-                        showFilters ? <ChevronUp className="h-4 w-4 ml-1" /> : <ChevronDown className="h-4 w-4 ml-1" />
-                      }
+                      Filters
+                      {(() => {
+                        const activeFilterCount = selectedChannels.length + statusFilter.length + handlerFilter.length + (dateRange.from ? 1 : 0);
+                        return activeFilterCount > 0 ? (
+                          <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full px-1.5 py-0.5 min-w-[18px] h-[18px] flex items-center justify-center font-medium">
+                            {activeFilterCount}
+                          </span>
+                        ) : null;
+                      })()}
+                      {showFilters ? <ChevronUp className="h-4 w-4 ml-1" /> : <ChevronDown className="h-4 w-4 ml-1" />}
                     </Button>
                   </div>
                 </div>
