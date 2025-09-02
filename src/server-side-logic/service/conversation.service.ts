@@ -23,6 +23,7 @@ import { agentService } from "./agent.service";
 import { inngest } from "@/inngest/client";
 import { SendEventOutput } from "inngest/types";
 import { rpcService } from "../models/rpc.service";
+import { NotificationType, supabaseChannels } from "../models/supabase.channels";
 
 class ConversationService {
 
@@ -290,15 +291,16 @@ class ConversationService {
 
         if( ! conversation ) throw new Error("Conversation not found")
 
-        const { status, channel, organization_id } = conversation
+        const { status, channel, organization_id, agent_id } = conversation
 
         if (status !== ConversationStatus.AI) throw new Error("Conversation is not an AI conversation")
         
         const summary = await this.summarizeConversation(conversationId)
         await Promise.all([
             manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary: summary.summary, sentiment: summary.sentiment, handoff_by: handedoffBy, handoff_at: new Date()  }),
-            ...(sendNotificationToChannel ? [this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, organization_id)] : []),
-            ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, organization_id))
+            ...( sendNotificationToChannel ? [this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, organization_id)] : []),
+            ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, organization_id)),
+            ...( !sendNotificationToChannel ? [ supabaseChannels.sendOrganizationMessage(organization_id, conversationId, NotificationType.HUMAN_HANDOFF, agent_id )] : [])
         ])
 
         return conversation
