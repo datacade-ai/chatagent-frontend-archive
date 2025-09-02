@@ -40,6 +40,7 @@ interface CommunicationChannel {
   whatsappData?: any;
   instagramData?: any;
   messengerData?: any;
+  pageName?: string;
 }
 
 interface ChannelCardProps {
@@ -126,6 +127,7 @@ interface ChannelInfoModalProps {
 }
 
 function ChannelInfoModal({ isOpen, onClose, channel, onDisconnect, isDisconnecting }: ChannelInfoModalProps) {
+  console.log('channel', channel);
   if (!channel) return null;
 
   const getChannelInfo = () => {
@@ -145,6 +147,14 @@ function ChannelInfoModal({ isOpen, onClose, channel, onDisconnect, isDisconnect
           { label: "Account ID", value: channel.instagramData.instagram_user_id }
         ]
       };
+    } else if (channel.id === "facebook" && channel.messengerData) {
+      return {
+        title: "Facebook Page",
+        details: [
+          { label: "Page ID", value: channel.messengerData.messenger_page_id },
+          { label: "Page Name", value: channel.pageName }
+        ]
+      };
     } else {
       return {
         title: `${channel.name} Connection`,
@@ -158,6 +168,7 @@ function ChannelInfoModal({ isOpen, onClose, channel, onDisconnect, isDisconnect
   };
 
   const info = getChannelInfo();
+  console.log('info', info);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -376,6 +387,7 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
       .from('messenger_accounts')
       .select('*')
       .eq('agent_id', agentId)
+      .eq('is_deleted', false)
       .single();
 
     if (!error && data) {
@@ -483,6 +495,26 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
 
         setConnectedChannels(prev => ({ ...prev, [channel]: false }));
         setConnectedInstagramAccount(null);
+        sonnerToast.success("Channel Disconnected", {
+          description: `${channel.charAt(0).toUpperCase() + channel.slice(1)} has been disconnected successfully.`,
+        });
+      }
+      if (channel === 'facebook') {
+
+        fetch('/api/messenger/protected/delete', {
+          method: 'DELETE',
+          body: JSON.stringify({
+            accessToken: connectedMessengerAccount.access_token,
+            messengerAccountId: connectedMessengerAccount.messenger_page_id
+          })
+        })
+        // const messengerAccount = await supabase.from('messenger_accounts').select('*').eq('agent_id', agentId).eq('is_deleted', false).single();
+        // await supabase.from('messenger_accounts').update({
+        //   is_deleted: true
+        // }).eq('id', messengerAccount.data.id)
+
+        setConnectedChannels(prev => ({ ...prev, [channel]: false }));
+        setConnectedMessengerAccount(null);
         sonnerToast.success("Channel Disconnected", {
           description: `${channel.charAt(0).toUpperCase() + channel.slice(1)} has been disconnected successfully.`,
         });
@@ -595,7 +627,8 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
       onConnect: handleMessengerConnect,
       onDisconnect: () => handleDisconnect('facebook'),
       isAvailable: true,
-      messengerData: connectedMessengerAccount
+      messengerData: connectedMessengerAccount,
+      pageName: connectedMessengerAccount?.page_name
     },
     {
       id: "email",
