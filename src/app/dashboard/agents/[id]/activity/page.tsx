@@ -89,7 +89,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
   const [selectedChannels, setSelectedChannels] = useState<string[]>([]);
 
   // Define all available channels (static list to prevent disappearing when filtered)
-  const availableChannels = ['widget', 'whatsapp', 'instagram', 'playground'];
+  const availableChannels = ['widget', 'whatsapp', 'instagram', 'playground', 'messenger'];
 
   // Fetch tickets function with pagination
   const fetchTickets = async (
@@ -777,6 +777,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                  channel === 'whatsapp' ? 'WhatsApp' : 
                                  channel === 'instagram' ? 'Instagram' : 
                                  channel === 'playground' ? 'Playground' : 
+                                 channel === 'messenger' ? 'Messenger' :
                                  channel}
                               </Label>
                             </div>
