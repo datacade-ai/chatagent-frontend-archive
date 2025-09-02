@@ -7,9 +7,8 @@ import { getRedisClient } from "@/utils/redis.client";
 import { ConversationStatus } from "../../models/conversation.repository";
 import { getMessengerAccountManager, MessengerAccount } from "../../models/messenger.repository";
 import { MessengerRestService, SendMessageParams } from "../messenger-rest.service";
-import { WhatsAppService } from "../whatsapp-rest.service";
 import { MessengerMetadata } from "../fast-api.rest-api.service";
-
+import { uploadMedia } from "@/utils/utils";
 
 export class MessengerConversation extends BaseConversation {
     private messengerPageId: string;
@@ -53,19 +52,19 @@ export class MessengerConversation extends BaseConversation {
 
         for (const msg of messages) {
             const { messageType, text, mediaId, mimeType, messageId } = msg;
-            const { access_token: accessToken, organization_id: organizationId } = account;
+            const { organization_id: organizationId } = account;
 
             if ( messageType === MessageType.TEXT && text ) {
                 this.messages.push({
                     channel: this.channel,
                     messageType: mREDACTED,
                     text: msg.text || "",
-                    metadata: { id: messageId, messengerPageId: this.messengerPageId },
-                    });
+                    metadata: { id: messageId }
+                });
             }
 
             else if ( [ MessageType.IMAGE, MessageType.AUDIO ].includes(messageType) && mediaId && this.messengerPageId ) {
-                const media = await WhatsAppService.uploadMedia({ mediaId,accessToken, organizationId, mediaType: messageType })
+                const media = await uploadMedia({ mediaId,organizationId, mediaType: messageType })
                 this.messages.push({
                     channel: this.channel,
                     messageType: messageType,
@@ -73,10 +72,8 @@ export class MessengerConversation extends BaseConversation {
                     metadata: {
                         id: messageId,
                         mediaId,
-                        messengerPageId: this.messengerPageId,
-                        fileUrl: media.data?.fullPath,
-                        media_path: media.data?.fullPath,
-                        mime_type: mimeType || ""
+                        mime_type: mimeType || "",
+                        fileUrl: media.data?.fullPath
                     }
                 })
             }
@@ -87,9 +84,9 @@ export class MessengerConversation extends BaseConversation {
       const conversationManager = getConversationManager(true);
       const messengerAccountManagerAdmin = getMessengerAccountManager(true);
       
-      if (! this.messengerAccount){
+      if (! this.messengerAccount ){
         const conversation = await conversationManager.getConversationWithCustomerDetails(detail.conversation_id)
-        this.messengerAccount = await messengerAccountManagerAdmin.getMessengerAccountByMessengerPageId( conversation.customer.messenger_user_id )
+        this.messengerAccount = await messengerAccountManagerAdmin.getMessengerAccountByAgentId( conversation.agent_id )
         this.senderId = conversation.customer.messenger_user_id
       }
   
@@ -106,6 +103,21 @@ export class MessengerConversation extends BaseConversation {
     async processIcomingMessages(conversation:Conversation,metadata:object): Promise<ConversationDetail> {        
         if (!this.messengerAccount) throw new Error("Messenger account not found");
 
+        if (conversation.status === ConversationStatus.AI) {
+
+            await MessengerRestService.markMessageAsRead({
+                recipientId: this.senderId,
+                accessToken: this.messengerAccount.access_token,
+                pageId: this.messengerPageId
+            })
+
+            await MessengerRestService.typingOn({
+                recipientId: this.senderId,
+                accessToken: this.messengerAccount.access_token,
+                pageId: this.messengerPageId
+            })
+        }
+
         const [conversationDetail,aiConversationDetail] = await Promise.all([
           this.processIncomingMessages(conversation),
           this.trasnferMessagesToAI(conversation, conversation.agent_id, metadata)
@@ -113,6 +125,11 @@ export class MessengerConversation extends BaseConversation {
 
         if ( conversation.status === ConversationStatus.AI  && aiConversationDetail ) {
             await this.sendMessageToChannel( aiConversationDetail )
+            await MessengerRestService.typingOff({
+                recipientId: this.senderId,
+                accessToken: this.messengerAccount.access_token,
+                pageId: this.messengerPageId
+            })
         }
 
         const ids = this.messages.map((message) => {
@@ -130,7 +147,7 @@ export class MessengerConversation extends BaseConversation {
         const messengerAccountManagerAdmin = getMessengerAccountManager(true);
 
         const conversation = await conversationManager.getConversationWithCustomerDetails(conversationId)
-        this.messengerAccount = await messengerAccountManagerAdmin.getMessengerAccountByMessengerPageId( conversation.customer.messenger_user_id )
+        this.messengerAccount = await messengerAccountManagerAdmin.getMessengerAccountByAgentId( conversation.agent_id )
         this.senderId = conversation.customer.messenger_user_id
 
         await MessengerRestService.sendMessage({

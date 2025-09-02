@@ -21,7 +21,11 @@ class MessengerAccountManager extends BaseManager<MessengerAccount> {
   async getMessengerAccountByMessengerPageId(messenger_page_id: string){
     return this.findOne({ messenger_page_id: messenger_page_id, is_deleted: false })
   }
- 
+
+  async getMessengerAccountByAgentId(agent_id: string){
+    return this.findOne({ agent_id: agent_id, is_deleted: false })
+  }
+
 }
 
 export function getMessengerAccountManager(isAdmin: boolean = false) {
