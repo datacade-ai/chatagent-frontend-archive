@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { createClient } from "../../../../../../supabase/client";
 import ChatView from "@/components/ChatView";
 import ChatList from "@/components/ChatList";
@@ -60,7 +61,18 @@ interface AgentActivityProps {
   };
 }
 
+/**
+ * Agent Activity Page - Manages conversations for a specific agent
+ * 
+ * Features:
+ * - Displays list of conversations with filtering and pagination
+ * - Real-time updates via Supabase subscriptions
+ * - Chat interface for selected conversations
+ * - URL parameter support: ?conversationId=<id> to pre-select a conversation
+ * - Tag management for conversations
+ */
 export default function AgentActivity({ params }: AgentActivityProps) {
+  const searchParams = useSearchParams();
   const [tickets, setTickets] = useState<Conversation[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<Conversation | null>(null);
   const [loading, setLoading] = useState(true);
@@ -90,6 +102,9 @@ export default function AgentActivity({ params }: AgentActivityProps) {
 
   // Define all available channels (static list to prevent disappearing when filtered)
   const availableChannels = ['widget', 'whatsapp', 'instagram', 'playground'];
+
+  // Get conversationId from URL parameters
+  const conversationIdFromUrl = searchParams.get('conversationId');
 
   // Fetch tickets function with pagination
   const fetchTickets = async (
@@ -464,6 +479,125 @@ export default function AgentActivity({ params }: AgentActivityProps) {
       }
     };
   }, [organizationId, agentId]);
+
+  // Effect to pre-select conversation from URL parameter
+  useEffect(() => {
+    if (conversationIdFromUrl && tickets.length > 0) {
+      const targetConversation = tickets.find(ticket => ticket.id === conversationIdFromUrl);
+      if (targetConversation) {
+        console.log('Pre-selecting conversation from URL:', conversationIdFromUrl);
+        setSelectedTicket(targetConversation);
+        // Keep chat list visible for consistent UX
+        setShowChatList(true);
+        
+        // Add a temporary highlight class to the selected conversation
+        setTimeout(() => {
+          const conversationElement = document.querySelector(`[data-conversation-id="${conversationIdFromUrl}"]`);
+          if (conversationElement) {
+            // Add highlight class
+            conversationElement.classList.add('bg-blue-50', 'border-l-4', 'border-blue-500');
+            
+            // Scroll into view
+            conversationElement.scrollIntoView({ 
+              behavior: 'smooth', 
+              block: 'center' 
+            });
+            
+            // Remove highlight after 3 seconds
+            setTimeout(() => {
+              conversationElement.classList.remove('bg-blue-50', 'border-l-4', 'border-blue-500');
+            }, 3000);
+          }
+        }, 100);
+      } else {
+        // If conversation is not in current tickets, fetch it specifically
+        fetchSpecificConversation(conversationIdFromUrl);
+      }
+    }
+  }, [conversationIdFromUrl, tickets]);
+
+  // Effect to handle conversationId when tickets are not yet loaded
+  useEffect(() => {
+    if (conversationIdFromUrl && !loading && tickets.length === 0) {
+      // If we have a conversationId but no tickets loaded, fetch the specific conversation
+      fetchSpecificConversation(conversationIdFromUrl);
+    }
+  }, [conversationIdFromUrl, loading, tickets.length]);
+
+  // Function to fetch a specific conversation by ID
+  const fetchSpecificConversation = async (conversationId: string) => {
+    if (!organizationId) return;
+    
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("conversations")
+        .select(`
+          *,
+          customer:customer_id(
+            whatsapp_phone_number,
+            name
+          ),
+          latest_message:conversation_details!conversation_id(
+            message,
+            sender_type,
+            created_at
+          ),
+          sentiment,
+          conversation_tags:conversation_tags!conversation_id(
+            id,
+            tag_name,
+            subtags
+          )
+        `)
+        .eq("id", conversationId)
+        .eq("organization_id", organizationId)
+        .eq("agent_id", agentId)
+        .order('created_at', { foreignTable: 'conversation_details', ascending: false })
+        .limit(1, { foreignTable: 'conversation_details' })
+        .single();
+
+      if (error) {
+        console.error("Error fetching specific conversation:", error);
+        return;
+      }
+
+      if (data) {
+        const latestMessage = data.latest_message?.[0];
+        const conversationWithTimestamp = {
+          ...data,
+          last_message: truncateMessage(latestMessage?.message || ''),
+          latest_message_timestamp: latestMessage?.created_at || data.updated_at || data.created_at
+        };
+        
+        console.log('Fetched specific conversation from URL:', conversationId);
+        setSelectedTicket(conversationWithTimestamp);
+        setShowChatList(true);
+        
+        // Add a temporary highlight class to the selected conversation
+        setTimeout(() => {
+          const conversationElement = document.querySelector(`[data-conversation-id="${conversationId}"]`);
+          if (conversationElement) {
+            // Add highlight class
+            conversationElement.classList.add('bg-blue-50', 'border-l-4', 'border-blue-500');
+            
+            // Scroll into view
+            conversationElement.scrollIntoView({ 
+              behavior: 'smooth', 
+              block: 'center' 
+            });
+            
+            // Remove highlight after 3 seconds
+            setTimeout(() => {
+              conversationElement.classList.remove('bg-blue-50', 'border-l-4', 'border-blue-500');
+            }, 3000);
+          }
+        }, 100);
+      }
+    } catch (err) {
+      console.error("Error fetching specific conversation:", err);
+    }
+  };
 
   // Updated filter function - now just passes through since filtering is done at DB level
   const filteredTickets = tickets
