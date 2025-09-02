@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { createClient } from "../../../../../../supabase/client";
 import ChatView from "@/components/ChatView";
 import ChatList from "@/components/ChatList";
@@ -9,7 +10,7 @@ import DashboardLayout from "@/components/dashboard-layout";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
-import { X, Filter } from "lucide-react";
+import { X, Filter, ChevronUp, ChevronDown   } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -60,7 +61,18 @@ interface AgentActivityProps {
   };
 }
 
+/**
+ * Agent Activity Page - Manages conversations for a specific agent
+ * 
+ * Features:
+ * - Displays list of conversations with filtering and pagination
+ * - Real-time updates via Supabase subscriptions
+ * - Chat interface for selected conversations
+ * - URL parameter support: ?conversationId=<id> to pre-select a conversation
+ * - Tag management for conversations
+ */
 export default function AgentActivity({ params }: AgentActivityProps) {
+  const searchParams = useSearchParams();
   const [tickets, setTickets] = useState<Conversation[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<Conversation | null>(null);
   const [loading, setLoading] = useState(true);
@@ -68,8 +80,8 @@ export default function AgentActivity({ params }: AgentActivityProps) {
   const [error, setError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [channelFilter, setChannelFilter] = useState<string[]>([]);
-  const [statusFilter, setStatusFilter] = useState<string[]>([]);
-  const [handlerFilter, setHandlerFilter] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string[]>(['open']);
+  const [handlerFilter, setHandlerFilter] = useState<string[]>(['human']);
   const [dateRange, setDateRange] = useState<{from: Date | undefined, to: Date | undefined}>({
     from: undefined,
     to: undefined
@@ -88,11 +100,23 @@ export default function AgentActivity({ params }: AgentActivityProps) {
   // Filter states
   const [selectedChannels, setSelectedChannels] = useState<string[]>([]);
 
-  // Extract all available channels for filter options
-  const availableChannels = Array.from(new Set(tickets.map(ticket => ticket.channel || 'unknown')));
+  // Define all available channels (static list to prevent disappearing when filtered)
+  const availableChannels = ['widget', 'whatsapp', 'instagram', 'playground'];
+
+  // Get conversationId from URL parameters
+  const conversationIdFromUrl = searchParams.get('conversationId');
 
   // Fetch tickets function with pagination
-  const fetchTickets = async (page: number = 0, append: boolean = false) => {
+  const fetchTickets = async (
+    page: number = 0, 
+    append: boolean = false,
+    filters?: {
+      channels?: string[];
+      statuses?: string[];
+      handlers?: string[];
+      dateRange?: { from: Date | undefined; to: Date | undefined };
+    }
+  ) => {
     const supabase = createClient();
     try {
       if (page === 0) {
@@ -128,21 +152,14 @@ export default function AgentActivity({ params }: AgentActivityProps) {
       const orgId = userData?.organization_id;
       setOrganizationId(orgId);
 
-      // First, get the total count
-      const { count, error: countError } = await supabase
+      // Build the base query
+      let countQuery = supabase
         .from("conversations")
         .select("*", { count: 'exact', head: true })
         .eq("organization_id", orgId)
         .eq("agent_id", agentId);
 
-      if (countError) {
-        console.error("Error fetching count:", countError);
-      } else {
-        setTotalCount(count || 0);
-      }
-
-      // Fetch conversations for the specific agent with proper sorting by latest message
-      const { data, error: conversationsError } = await supabase
+      let dataQuery = supabase
         .from("conversations")
         .select(`
           *,
@@ -163,7 +180,69 @@ export default function AgentActivity({ params }: AgentActivityProps) {
           )
         `)
         .eq("organization_id", orgId)
-        .eq("agent_id", agentId)
+        .eq("agent_id", agentId);
+
+      // Apply filters
+      const activeFilters = filters || {
+        channels: selectedChannels,
+        statuses: statusFilter,
+        handlers: handlerFilter,
+        dateRange: dateRange
+      };
+
+      // Channel filter
+      if (activeFilters.channels && activeFilters.channels.length > 0) {
+        countQuery = countQuery.in('channel', activeFilters.channels);
+        dataQuery = dataQuery.in('channel', activeFilters.channels);
+      }
+
+      // Status filter (open/closed)
+      if (activeFilters.statuses && activeFilters.statuses.length > 0) {
+        if (activeFilters.statuses.includes('open') && !activeFilters.statuses.includes('closed')) {
+          countQuery = countQuery.eq('is_closed', false);
+          dataQuery = dataQuery.eq('is_closed', false);
+        } else if (activeFilters.statuses.includes('closed') && !activeFilters.statuses.includes('open')) {
+          countQuery = countQuery.eq('is_closed', true);
+          dataQuery = dataQuery.eq('is_closed', true);
+        }
+        // If both are selected, no filter is applied (show all)
+      }
+
+      // Handler filter (AI/human)
+      if (activeFilters.handlers && activeFilters.handlers.length > 0) {
+        const handlerStatuses = activeFilters.handlers.map(h => h=='human'? h.toLowerCase():h.toUpperCase());
+        countQuery = countQuery.in('status', handlerStatuses);
+        dataQuery = dataQuery.in('status', handlerStatuses);
+      }
+
+      // Date range filter
+      if (activeFilters.dateRange?.from || activeFilters.dateRange?.to) {
+        if (activeFilters.dateRange.from) {
+          const startDate = activeFilters.dateRange.from.toISOString();
+          countQuery = countQuery.gte('created_at', startDate);
+          dataQuery = dataQuery.gte('created_at', startDate);
+        }
+        
+        if (activeFilters.dateRange.to) {
+          const endDate = new Date(activeFilters.dateRange.to);
+          endDate.setHours(23, 59, 59, 999);
+          const endDateString = endDate.toISOString();
+          countQuery = countQuery.lte('created_at', endDateString);
+          dataQuery = dataQuery.lte('created_at', endDateString);
+        }
+      }
+
+      // Get the total count with filters applied
+      const { count, error: countError } = await countQuery;
+
+      if (countError) {
+        console.error("Error fetching count:", countError);
+      } else {
+        setTotalCount(count || 0);
+      }
+
+      // Fetch conversations with filters and pagination
+      const { data, error: conversationsError } = await dataQuery
         .order('created_at', { ascending: false })
         .order('created_at', { foreignTable: 'conversation_details', ascending: false })
         .limit(1, { foreignTable: 'conversation_details' })
@@ -212,7 +291,12 @@ export default function AgentActivity({ params }: AgentActivityProps) {
   // Load more conversations
   const loadMoreConversations = async () => {
     if (!loadingMore && hasMore && organizationId) {
-      await fetchTickets(currentPage + 1, true);
+      await fetchTickets(currentPage + 1, true, {
+        channels: selectedChannels,
+        statuses: statusFilter,
+        handlers: handlerFilter,
+        dateRange: dateRange
+      });
     }
   };
 
@@ -374,7 +458,12 @@ export default function AgentActivity({ params }: AgentActivityProps) {
       subscription = { conversations: conversationsSubscription, details: conversationDetailsSubscription };
     };
 
-    fetchTickets(0, false);
+    fetchTickets(0, false, {
+      channels: [],
+      statuses: ['open'],
+      handlers: ['human'],
+      dateRange: { from: undefined, to: undefined }
+    });
     const subscriptionPromise = setupSubscription();
 
     // Cleanup subscription when component unmounts
@@ -391,45 +480,129 @@ export default function AgentActivity({ params }: AgentActivityProps) {
     };
   }, [organizationId, agentId]);
 
-  // Updated filter function
+  // Effect to pre-select conversation from URL parameter
+  useEffect(() => {
+    if (conversationIdFromUrl && tickets.length > 0) {
+      const targetConversation = tickets.find(ticket => ticket.id === conversationIdFromUrl);
+      if (targetConversation) {
+        console.log('Pre-selecting conversation from URL:', conversationIdFromUrl);
+        setSelectedTicket(targetConversation);
+        // Keep chat list visible for consistent UX
+        setShowChatList(true);
+        
+        // Add a temporary highlight class to the selected conversation
+        setTimeout(() => {
+          const conversationElement = document.querySelector(`[data-conversation-id="${conversationIdFromUrl}"]`);
+          if (conversationElement) {
+            // Add highlight class
+            conversationElement.classList.add('bg-blue-50', 'border-l-4', 'border-blue-500');
+            
+            // Scroll into view
+            conversationElement.scrollIntoView({ 
+              behavior: 'smooth', 
+              block: 'center' 
+            });
+            
+            // Remove highlight after 3 seconds
+            setTimeout(() => {
+              conversationElement.classList.remove('bg-blue-50', 'border-l-4', 'border-blue-500');
+            }, 3000);
+          }
+        }, 100);
+      } else {
+        // If conversation is not in current tickets, fetch it specifically
+        fetchSpecificConversation(conversationIdFromUrl);
+      }
+    }
+  }, [conversationIdFromUrl, tickets]);
+
+  // Effect to handle conversationId when tickets are not yet loaded
+  useEffect(() => {
+    if (conversationIdFromUrl && !loading && tickets.length === 0) {
+      // If we have a conversationId but no tickets loaded, fetch the specific conversation
+      fetchSpecificConversation(conversationIdFromUrl);
+    }
+  }, [conversationIdFromUrl, loading, tickets.length]);
+
+  // Function to fetch a specific conversation by ID
+  const fetchSpecificConversation = async (conversationId: string) => {
+    if (!organizationId) return;
+    
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("conversations")
+        .select(`
+          *,
+          customer:customer_id(
+            whatsapp_phone_number,
+            name
+          ),
+          latest_message:conversation_details!conversation_id(
+            message,
+            sender_type,
+            created_at
+          ),
+          sentiment,
+          conversation_tags:conversation_tags!conversation_id(
+            id,
+            tag_name,
+            subtags
+          )
+        `)
+        .eq("id", conversationId)
+        .eq("organization_id", organizationId)
+        .eq("agent_id", agentId)
+        .order('created_at', { foreignTable: 'conversation_details', ascending: false })
+        .limit(1, { foreignTable: 'conversation_details' })
+        .single();
+
+      if (error) {
+        console.error("Error fetching specific conversation:", error);
+        return;
+      }
+
+      if (data) {
+        const latestMessage = data.latest_message?.[0];
+        const conversationWithTimestamp = {
+          ...data,
+          last_message: truncateMessage(latestMessage?.message || ''),
+          latest_message_timestamp: latestMessage?.created_at || data.updated_at || data.created_at
+        };
+        
+        console.log('Fetched specific conversation from URL:', conversationId);
+        setSelectedTicket(conversationWithTimestamp);
+        setShowChatList(true);
+        
+        // Add a temporary highlight class to the selected conversation
+        setTimeout(() => {
+          const conversationElement = document.querySelector(`[data-conversation-id="${conversationId}"]`);
+          if (conversationElement) {
+            // Add highlight class
+            conversationElement.classList.add('bg-blue-50', 'border-l-4', 'border-blue-500');
+            
+            // Scroll into view
+            conversationElement.scrollIntoView({ 
+              behavior: 'smooth', 
+              block: 'center' 
+            });
+            
+            // Remove highlight after 3 seconds
+            setTimeout(() => {
+              conversationElement.classList.remove('bg-blue-50', 'border-l-4', 'border-blue-500');
+            }, 3000);
+          }
+        }, 100);
+      }
+    } catch (err) {
+      console.error("Error fetching specific conversation:", err);
+    }
+  };
+
+  // Updated filter function - now just passes through since filtering is done at DB level
   const filteredTickets = tickets
     .filter((ticket) => {
-      // Channel filter
-      if (selectedChannels.length > 0 && !selectedChannels.includes(ticket.channel || 'unknown')) {
-        return false;
-      }
-      
-      // Status filter (open/closed)
-      if (statusFilter.length > 0) {
-        const ticketStatus = ticket.is_closed ? 'closed' : 'open';
-        if (!statusFilter.includes(ticketStatus)) {
-          return false;
-        }
-      }
-      
-      // Handler filter (AI/human)
-      if (handlerFilter.length > 0 && !handlerFilter.includes(ticket.status.toLowerCase())) {
-        return false;
-      }
-      
-      // Date range filter
-      if (dateRange.from || dateRange.to) {
-        const ticketDate = new Date(ticket.latest_message_timestamp || ticket.updated_at || ticket.created_at || 0);
-        
-        if (dateRange.from && ticketDate < dateRange.from) {
-          return false;
-        }
-        
-        if (dateRange.to) {
-          const endDate = new Date(dateRange.to);
-          endDate.setHours(23, 59, 59, 999); // End of the selected day
-          if (ticketDate > endDate) {
-            return false;
-          }
-        }
-      }
-      
-      // Original tab filter
+      // Original tab filter (keeping this for backward compatibility)
       if (activeTab === "all") return true;
       if (activeTab === "open") return !ticket.is_closed;
       if (activeTab === "closed") return ticket.is_closed;
@@ -453,6 +626,15 @@ export default function AgentActivity({ params }: AgentActivityProps) {
     setStatusFilter([]);
     setHandlerFilter([]);
     setDateRange({ from: undefined, to: undefined });
+    resetPagination();
+    
+    // Refetch data without filters (show all)
+    fetchTickets(0, false, {
+      channels: [],
+      statuses: [],
+      handlers: [],
+      dateRange: { from: undefined, to: undefined }
+    });
   };
 
   // Reset pagination when filters change
@@ -462,32 +644,56 @@ export default function AgentActivity({ params }: AgentActivityProps) {
     setTickets([]);
   };
 
-  // Toggle filter selection
+  // Toggle filter selection with data refetch
   const toggleChannel = (channel: string) => {
-    setSelectedChannels(prev => 
-      prev.includes(channel) 
-        ? prev.filter(c => c !== channel)
-        : [...prev, channel]
-    );
+    const newChannels = selectedChannels.includes(channel) 
+      ? selectedChannels.filter(c => c !== channel)
+      : [...selectedChannels, channel];
+    
+    setSelectedChannels(newChannels);
     resetPagination();
+    
+    // Refetch data with new filters
+    fetchTickets(0, false, {
+      channels: newChannels,
+      statuses: statusFilter,
+      handlers: handlerFilter,
+      dateRange: dateRange
+    });
   };
 
   const toggleStatus = (status: string) => {
-    setStatusFilter(prev => 
-      prev.includes(status) 
-        ? prev.filter(s => s !== status)
-        : [...prev, status]
-    );
+    const newStatuses = statusFilter.includes(status) 
+      ? statusFilter.filter(s => s !== status)
+      : [...statusFilter, status];
+    
+    setStatusFilter(newStatuses);
     resetPagination();
+    
+    // Refetch data with new filters
+    fetchTickets(0, false, {
+      channels: selectedChannels,
+      statuses: newStatuses,
+      handlers: handlerFilter,
+      dateRange: dateRange
+    });
   };
 
   const toggleHandler = (handler: string) => {
-    setHandlerFilter(prev => 
-      prev.includes(handler) 
-        ? prev.filter(h => h !== handler)
-        : [...prev, handler]
-    );
+    const newHandlers = handlerFilter.includes(handler) 
+      ? handlerFilter.filter(h => h !== handler)
+      : [...handlerFilter, handler];
+    
+    setHandlerFilter(newHandlers);
     resetPagination();
+    
+    // Refetch data with new filters
+    fetchTickets(0, false, {
+      channels: selectedChannels,
+      statuses: statusFilter,
+      handlers: newHandlers,
+      dateRange: dateRange
+    });
   };
 
   // Function to group conversations by date
@@ -609,10 +815,19 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                       variant="outline"
                       size="sm"
                       onClick={() => setShowFilters(!showFilters)}
-                      className="text-xs"
+                      className="text-xs relative"
                     >
                       <Filter className="h-4 w-4 mr-1" />
                       Filters
+                      {(() => {
+                        const activeFilterCount = selectedChannels.length + statusFilter.length + handlerFilter.length + (dateRange.from ? 1 : 0);
+                        return activeFilterCount > 0 ? (
+                          <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full px-1.5 py-0.5 min-w-[18px] h-[18px] flex items-center justify-center font-medium">
+                            {activeFilterCount}
+                          </span>
+                        ) : null;
+                      })()}
+                      {showFilters ? <ChevronUp className="h-4 w-4 ml-1" /> : <ChevronDown className="h-4 w-4 ml-1" />}
                     </Button>
                   </div>
                 </div>
@@ -637,7 +852,11 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                       <div className="flex flex-wrap gap-2 mb-4">
                         {selectedChannels.map(channel => (
                           <Badge key={channel} variant="secondary" className="py-1">
-                            {channel === 'widget' ? 'Live Chat' : channel === 'whatsapp' ? 'WhatsApp' : channel}
+                            {channel === 'widget' ? 'Live Chat' : 
+                             channel === 'whatsapp' ? 'WhatsApp' : 
+                             channel === 'instagram' ? 'Instagram' : 
+                             channel === 'playground' ? 'Playground' : 
+                             channel}
                             <X 
                               className="ml-1 h-3 w-3 cursor-pointer" 
                               onClick={() => toggleChannel(channel)}
@@ -667,7 +886,16 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                             {format(dateRange.from, 'PP')} {dateRange.to && `- ${format(dateRange.to, 'PP')}`}
                             <X 
                               className="ml-1 h-3 w-3 cursor-pointer" 
-                              onClick={() => setDateRange({ from: undefined, to: undefined })}
+                              onClick={() => {
+                                setDateRange({ from: undefined, to: undefined });
+                                resetPagination();
+                                fetchTickets(0, false, {
+                                  channels: selectedChannels,
+                                  statuses: statusFilter,
+                                  handlers: handlerFilter,
+                                  dateRange: { from: undefined, to: undefined }
+                                });
+                              }}
                             />
                           </Badge>
                         )}
@@ -693,6 +921,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                               >
                                 {channel === 'widget' ? 'Live Chat' : 
                                  channel === 'whatsapp' ? 'WhatsApp' : 
+                                 channel === 'instagram' ? 'Instagram' : 
                                  channel === 'playground' ? 'Playground' : 
                                  channel}
                               </Label>

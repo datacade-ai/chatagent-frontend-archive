@@ -7,6 +7,11 @@ export enum SupabaseEvent {
     NOTIFICATION = "notification",
 }
 
+export enum NotificationType {
+    CLOSED_CONVERSATION = "closed-conversation",
+    HUMAN_HANDOFF = "human-handoff",
+}
+
 export interface Notification {
     message: string;
 }
@@ -18,7 +23,6 @@ class SupabaseChannels {
     }
 
     async sendMessageToChannels( conversationId: string, payload: ConversationDetail | Notification, event: SupabaseEvent ) {
-
         await this.supabase
         .channel(`conversation-messages-${conversationId}`, {
           config: { broadcast: { self: false } },
@@ -27,6 +31,22 @@ class SupabaseChannels {
           type: "broadcast",
           event,
           payload
+        });
+    }
+
+    async sendOrganizationMessage(organizationId:string, conversationId:string, notificationType:NotificationType, agentId:string){
+        await this.supabase
+        .channel(`organization-${organizationId}`, {
+          config: { broadcast: { self: false } },
+        })
+        .send({
+          type: "broadcast",
+          event:SupabaseEvent.NOTIFICATION,
+          payload: {
+            notificationType,
+            conversationId,
+            agentId
+          }
         });
     }
 }
