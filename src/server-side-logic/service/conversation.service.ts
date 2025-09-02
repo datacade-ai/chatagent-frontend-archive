@@ -11,7 +11,7 @@ import {
 } from "../models/conversation.repository";
 import { fastApiRestApiService} from "./fast-api.rest-api.service";
 import { getWhatsappAccountManager } from "../models/whatsapp_account.repository";
-import { CreateInstagramCustomer, CreateWhatsappCustomer, Customer, getCustomerManager } from "../models/customer.repository";
+import { CreateInstagramCustomer, Customer, getCustomerManager } from "../models/customer.repository";
 import { APISource } from "@/enum/api.channel.enum";
 import { getSubscriptionOrganizationManager } from "../models/subscription_organization.repository";
 import { BaseConversation } from "./conversation-factory/base.conversation";
@@ -217,21 +217,19 @@ class ConversationService {
     async handleMessengerMessage( messengerPageId: string, senderId: string ) {
         const customerManager = getCustomerManager(true)
         const conversationManager = getConversationManager(true);
+        const messengerAccountManagerAdmin = getMessengerAccountManager(true);
 
         const customer = await customerManager.upsertAndReturn({
             messenger_user_id: senderId,
         },"messenger_user_id")
 
-
-        const conversation = await conversationManager.getConversationByCustomerId(customer.id)
+        const messengerAccount = await messengerAccountManagerAdmin.getMessengerAccountByMessengerPageId( messengerPageId )
+        const conversation = await conversationManager.getConversationByCustomerIdAndAgentId(customer.id, messengerAccount.agent_id)
         const  messengerConversationAdapter = ConversationChannelFactory.create(ConversationChannel.MESSENGER, { messengerPageId, senderId })
 
         await messengerConversationAdapter.mapIncomingPayload()
 
         if ( ! conversation ) {
-            const messengerAccountManagerAdmin = getMessengerAccountManager(true);
-            const messengerAccount = await messengerAccountManagerAdmin.getMessengerAccountByMessengerPageId( messengerPageId )
-
             if ( ! messengerAccount ) throw new Error("Messenger account not found")
 
             const { agent_id, organization_id } = messengerAccount
