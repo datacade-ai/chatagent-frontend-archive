@@ -11,7 +11,7 @@ import {
 } from "../models/conversation.repository";
 import { fastApiRestApiService} from "./fast-api.rest-api.service";
 import { getWhatsappAccountManager } from "../models/whatsapp_account.repository";
-import { CreateInstagramCustomer, CreateWhatsappCustomer, Customer, getCustomerManager } from "../models/customer.repository";
+import { CreateInstagramCustomer, Customer, getCustomerManager } from "../models/customer.repository";
 import { APISource } from "@/enum/api.channel.enum";
 import { getSubscriptionOrganizationManager } from "../models/subscription_organization.repository";
 import { BaseConversation } from "./conversation-factory/base.conversation";
@@ -23,6 +23,7 @@ import { agentService } from "./agent.service";
 import { inngest } from "@/inngest/client";
 import { SendEventOutput } from "inngest/types";
 import { rpcService } from "../models/rpc.service";
+import { getMessengerAccountManager } from "../models/messenger.repository";
 import { NotificationType, supabaseChannels } from "../models/supabase.channels";
 
 class ConversationService {
@@ -212,6 +213,33 @@ class ConversationService {
         }
         
         await this.sendMessageToConversation(conversation.id, whatsappConversationAdapter,{phone_number:customerPhone})
+    }
+
+    async handleMessengerMessage( messengerPageId: string, senderId: string ) {
+        const customerManager = getCustomerManager(true)
+        const conversationManager = getConversationManager(true);
+        const messengerAccountManagerAdmin = getMessengerAccountManager(true);
+
+        const customer = await customerManager.upsertAndReturn({
+            messenger_user_id: senderId,
+        },"messenger_user_id")
+
+        const messengerAccount = await messengerAccountManagerAdmin.getMessengerAccountByMessengerPageId( messengerPageId )
+        const conversation = await conversationManager.getConversationByCustomerIdAndAgentId(customer.id, messengerAccount.agent_id)
+        const  messengerConversationAdapter = ConversationChannelFactory.create(ConversationChannel.MESSENGER, { messengerPageId, senderId })
+
+        await messengerConversationAdapter.mapIncomingPayload()
+
+        if ( ! conversation ) {
+            if ( ! messengerAccount ) throw new Error("Messenger account not found")
+
+            const { agent_id, organization_id } = messengerAccount
+            await this.initiateConversation(agent_id, organization_id,{messenger_user_id:senderId}, messengerConversationAdapter,customer.id )
+           
+            return
+        }
+        
+        await this.sendMessageToConversation(conversation.id, messengerConversationAdapter, { messenger_user_id:senderId })
     }
 
     async handleInstagramMessage( instagramAccountId: string, senderId: string ) {

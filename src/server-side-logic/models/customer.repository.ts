@@ -7,6 +7,7 @@ export interface Customer {
   whatsapp_phone_number_id: string;
   instagram_account_id: string;
   widget_user_id: string;
+  messenger_user_id: string;
 }
 
 export interface CreateWhatsappCustomer {
@@ -21,6 +22,10 @@ export interface CreateInstagramCustomer {
 
 export interface CreateWidgetCustomer {
   widget_user_id: string;
+}
+
+export interface CreateMessengerCustomer {
+  messenger_user_id: string;
 }
 
 class CustomerManager extends BaseManager<Customer> {
@@ -38,14 +43,21 @@ class CustomerManager extends BaseManager<Customer> {
     return this.findOne({ instagram_account_id: instagram_account_id })
   }
 
-  async createCustomer(customer: CreateWhatsappCustomer | CreateInstagramCustomer | CreateWidgetCustomer ){
+  async createCustomer(customer: CreateWhatsappCustomer | CreateInstagramCustomer | CreateWidgetCustomer | CreateMessengerCustomer ){
     return this.createOne( customer )
   }
 
-  async getCustomerByWidgetUserId(widget_user_id: string){
-    return this.findOne({ widget_user_id: widget_user_id })
+  async getCustomerByWidgetUserId(widgetUserId: string){
+    return this.findOne({ widget_user_id: widgetUserId })
   }
   
+  async getCustomerByMessengerUserId(messengerUserId: string){
+    return this.findOne({ messenger_user_id: messengerUserId })
+  }
+  
+  async getCustomerByMessengerAccountId( messengerUserId: string ){
+    return this.findOne({ messenger_user_id: messengerUserId })
+  }
 }
 
 export function getCustomerManager(isAdmin: boolean = false) {
