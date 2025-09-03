@@ -34,7 +34,7 @@ class SupabaseChannels {
         });
     }
 
-    async sendOrganizationMessage(organizationId:string, conversationId:string, notificationType:NotificationType){
+    async sendOrganizationMessage(organizationId:string, conversationId:string, notificationType:NotificationType, agentId:string){
         await this.supabase
         .channel(`organization-${organizationId}`, {
           config: { broadcast: { self: false } },
@@ -44,7 +44,8 @@ class SupabaseChannels {
           event:SupabaseEvent.NOTIFICATION,
           payload: {
             notificationType,
-            conversationId
+            conversationId,
+            agentId
           }
         });
     }
