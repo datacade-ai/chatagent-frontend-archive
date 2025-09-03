@@ -101,7 +101,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
   const [selectedChannels, setSelectedChannels] = useState<string[]>([]);
 
   // Define all available channels (static list to prevent disappearing when filtered)
-  const availableChannels = ['widget', 'whatsapp', 'instagram', 'playground'];
+  const availableChannels = ['widget', 'whatsapp', 'instagram', 'playground', 'messenger'];
 
   // Get conversationId from URL parameters
   const conversationIdFromUrl = searchParams.get('conversationId');
@@ -923,6 +923,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
                                  channel === 'whatsapp' ? 'WhatsApp' : 
                                  channel === 'instagram' ? 'Instagram' : 
                                  channel === 'playground' ? 'Playground' : 
+                                 channel === 'messenger' ? 'Messenger' :
                                  channel}
                               </Label>
                             </div>

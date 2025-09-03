@@ -3,6 +3,7 @@ import { BaseConversation } from "./base.conversation";
 import { WhatsappConversation } from "./whatsapp-conversation";
 import { WidgetConversation } from "./widget.conversation";
 import { InstagramConversation } from "./instagram-conversation";
+import { MessengerConversation } from "./messenger-conversation.service";
 
 export class ConversationChannelFactory {
   static create(channel: ConversationChannel, necsessaryData?: unknown): BaseConversation {
@@ -10,14 +11,14 @@ export class ConversationChannelFactory {
 
       case ConversationChannel.WHATSAPP:
 
-        if(necsessaryData) {
+        if (necsessaryData) {
           const { phoneNumberId, customerPhone } = necsessaryData as { phoneNumberId: string, customerPhone: string };
-          if ( ! phoneNumberId || ! customerPhone ) {
+          if (!phoneNumberId || !customerPhone) {
             throw new Error("Phone number and customer phone are required");
           }
         }
-        
-        return new WhatsappConversation( necsessaryData as { phoneNumberId: string, customerPhone: string } );
+
+        return new WhatsappConversation(necsessaryData as { phoneNumberId: string, customerPhone: string });
 
       case ConversationChannel.WIDGET:
       case ConversationChannel.PLAYGROUND:
@@ -25,14 +26,29 @@ export class ConversationChannelFactory {
 
       case ConversationChannel.INSTAGRAM:
 
-        if(necsessaryData) {
+        if (necsessaryData) {
           const { instagramAccountId, senderId } = necsessaryData as { instagramAccountId: string, senderId: string };
-          if ( ! instagramAccountId || ! senderId ) {
+          if (!instagramAccountId || !senderId) {
             throw new Error("Instagram account and sender ID are required");
           }
         }
 
         return new InstagramConversation(necsessaryData as { instagramAccountId: string, senderId: string });
+      
+      case ConversationChannel.MESSENGER:
+       
+      if (necsessaryData) {
+        
+          const { messengerPageId, senderId } = necsessaryData as { messengerPageId: string, senderId: string };
+          
+          if (!messengerPageId || !senderId) {
+            throw new Error("Messenger page ID and sender ID are required");
+          }
+
+        }
+        
+        return new MessengerConversation(necsessaryData as { messengerPageId: string, senderId: string });
+
 
       default:
         throw new Error(`Unsupported channel ${channel}`);
