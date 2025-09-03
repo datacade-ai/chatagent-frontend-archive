@@ -7,6 +7,7 @@ import { ConversationStatus } from "../../models/conversation.repository";
 import { InstagramAccount, getInstagramAccountManager } from "@/server-side-logic/models/instagram-account.repository";
 import { InstagramWebhookMessage } from "@/server-side-logic/interface/intsagram.message.interface";
 import { InstagramService } from "../instagram-rest.service";
+import { uploadMedia } from "@/utils/utils";
 
 export class InstagramConversation extends BaseConversation {
     private instagramAccountId: string;
@@ -60,7 +61,7 @@ export class InstagramConversation extends BaseConversation {
             }
 
             else if ( [ MessageType.IMAGE, MessageType.AUDIO ].includes(messageType) && mediaId && this.instagramAccountId ) {
-                const media = await InstagramService.uploadMedia({ mediaId, organizationId, mediaType: messageType })
+                const media = await uploadMedia({ mediaId, organizationId, mediaType: messageType })
                 this.messages.push({
                     channel: this.channel,
                     messageType: messageType,

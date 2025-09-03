@@ -20,6 +20,7 @@ import { createClient } from "../../../../../../supabase/client";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { WhatsAppConnectModal } from "@/components/WhatsAppConnectModal";
 import { InstagramConnectModal } from "@/components/InstagramConnectModal";
+import { MessengerConnectModal } from "@/components/MessengerConnectModal";
 
 interface CommunicationChannel {
   id: string;
@@ -38,6 +39,8 @@ interface CommunicationChannel {
   isAvailable?: boolean;
   whatsappData?: any;
   instagramData?: any;
+  messengerData?: any;
+  pageName?: string;
 }
 
 interface ChannelCardProps {
@@ -96,7 +99,7 @@ function ChannelCard({ channel, onClick, agentId }: ChannelCardProps) {
                         : "bg-amber-50 text-amber-600 border-amber-200 hover:bg-amber-50 hover:text-amber-600"
                     )}
                   >
-                    {(channel.name === "Messenger" || channel.name === "Email") ? 'coming soon' : channel.enabled ? "Connected" : "Not connected"}
+                    {( channel.name === "Email") ? 'coming soon' : channel.enabled ? "Connected" : "Not connected"}
                   </Badge>
                 }
               </div>
@@ -124,6 +127,7 @@ interface ChannelInfoModalProps {
 }
 
 function ChannelInfoModal({ isOpen, onClose, channel, onDisconnect, isDisconnecting }: ChannelInfoModalProps) {
+  console.log('channel', channel);
   if (!channel) return null;
 
   const getChannelInfo = () => {
@@ -143,6 +147,14 @@ function ChannelInfoModal({ isOpen, onClose, channel, onDisconnect, isDisconnect
           { label: "Account ID", value: channel.instagramData.instagram_user_id }
         ]
       };
+    } else if (channel.id === "facebook" && channel.messengerData) {
+      return {
+        title: "Facebook Page",
+        details: [
+          { label: "Page ID", value: channel.messengerData.messenger_page_id },
+          { label: "Page Name", value: channel.pageName }
+        ]
+      };
     } else {
       return {
         title: `${channel.name} Connection`,
@@ -156,6 +168,7 @@ function ChannelInfoModal({ isOpen, onClose, channel, onDisconnect, isDisconnect
   };
 
   const info = getChannelInfo();
+  console.log('info', info);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -191,7 +204,7 @@ function ChannelInfoModal({ isOpen, onClose, channel, onDisconnect, isDisconnect
             </div>
           ))}
 
-          
+
         </div>
 
         <DialogFooter className="flex gap-2">
@@ -246,17 +259,19 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
   const [connectedWhatsAppAccount, setConnectedWhatsAppAccount] = useState<any>(null);
   const [isInstagramModalOpen, setIsInstagramModalOpen] = useState(false);
   const [connectedInstagramAccount, setConnectedInstagramAccount] = useState<any>(null);
+  const [isMessengerModalOpen, setIsMessengerModalOpen] = useState(false);
+  const [connectedMessengerAccount, setConnectedMessengerAccount] = useState<any>(null);
 
   // New state for channel info modal
   const [isChannelInfoModalOpen, setIsChannelInfoModalOpen] = useState(false);
   const [selectedChannelForInfo, setSelectedChannelForInfo] = useState<CommunicationChannel | null>(null);
 
-  
+
   const searchParams = useSearchParams();
 
   useEffect(() => {
     const hookError = searchParams.get('error');
-  
+
     const windowError = typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('error')
       : null;
@@ -291,10 +306,70 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
 
       return () => clearTimeout(timeoutId);
     }
-  // Run on mount and when pathname changes (e.g., navigating between agents)
+    
+    if (error === 'multiple_pages_not_allowed') {
+      sonnerToast.error("Multiple Pages Not Allowed", {
+        description:
+          "You have multiple Facebook pages. Currently, only single page connection is supported. Please contact support if you need to connect multiple pages.",
+      });
+      // Fallback toast system
+      shadToast({
+        title: "Multiple Pages Not Allowed",
+        description:
+          "You have multiple Facebook pages. Currently, only single page connection is supported. Please contact support if you need to connect multiple pages.",
+        variant: "destructive",
+      });
+
+      // Delay URL cleanup slightly to ensure toast renders before navigation
+      const timeoutId = setTimeout(() => {
+        const currentParams = typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search)
+          : new URLSearchParams(searchParams.toString());
+        const params = currentParams;
+        params.delete('error');
+        const newQuery = params.toString();
+        if (typeof window !== 'undefined') {
+          const newUrl = newQuery ? `${pathname}?${newQuery}` : pathname;
+          window.history.replaceState(null, '', newUrl);
+        }
+      }, 100);
+
+      return () => clearTimeout(timeoutId);
+    }
+    
+    if (error === 'multiple_businesses_not_allowed') {
+      sonnerToast.error("Multiple Businesses Not Allowed", {
+        description:
+          "You have multiple Facebook businesses. Currently, only single business connection is supported. Please contact support if you need to connect multiple businesses.",
+      });
+      // Fallback toast system
+      shadToast({
+        title: "Multiple Businesses Not Allowed",
+        description:
+          "You have multiple Facebook businesses. Currently, only single business connection is supported. Please contact support if you need to connect multiple businesses.",
+        variant: "destructive",
+      });
+
+      // Delay URL cleanup slightly to ensure toast renders before navigation
+      const timeoutId = setTimeout(() => {
+        const currentParams = typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search)
+          : new URLSearchParams(searchParams.toString());
+        const params = currentParams;
+        params.delete('error');
+        const newQuery = params.toString();
+        if (typeof window !== 'undefined') {
+          const newUrl = newQuery ? `${pathname}?${newQuery}` : pathname;
+          window.history.replaceState(null, '', newUrl);
+        }
+      }, 100);
+
+      return () => clearTimeout(timeoutId);
+    }
+    // Run on mount and when pathname changes (e.g., navigating between agents)
   }, [pathname, router]);
 
- 
+
 
   async function checkWhatsAppInstagramConnection() {
     const supabase = createClient();
@@ -308,6 +383,12 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
       .select('*')
       .eq('agent_id', agentId)
       .single();
+    const { data: messengerData, error: messengerError } = await supabase
+      .from('messenger_accounts')
+      .select('*')
+      .eq('agent_id', agentId)
+      .eq('is_deleted', false)
+      .single();
 
     if (!error && data) {
       setConnectedWhatsAppAccount(data);
@@ -316,6 +397,10 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
     if (!instagramError) {
       setConnectedInstagramAccount(instagramData);
       setConnectedChannels(prev => ({ ...prev, instagram: instagramData?.agent_id === agentId }));
+    }
+    if (!messengerError) {
+      setConnectedMessengerAccount(messengerData);
+      setConnectedChannels(prev => ({ ...prev, facebook: messengerData?.agent_id === agentId }));
     }
   }
 
@@ -414,6 +499,26 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
           description: `${channel.charAt(0).toUpperCase() + channel.slice(1)} has been disconnected successfully.`,
         });
       }
+      if (channel === 'facebook') {
+
+        fetch('/api/messenger/protected/delete', {
+          method: 'DELETE',
+          body: JSON.stringify({
+            accessToken: connectedMessengerAccount.access_token,
+            messengerAccountId: connectedMessengerAccount.messenger_page_id
+          })
+        })
+        // const messengerAccount = await supabase.from('messenger_accounts').select('*').eq('agent_id', agentId).eq('is_deleted', false).single();
+        // await supabase.from('messenger_accounts').update({
+        //   is_deleted: true
+        // }).eq('id', messengerAccount.data.id)
+
+        setConnectedChannels(prev => ({ ...prev, [channel]: false }));
+        setConnectedMessengerAccount(null);
+        sonnerToast.success("Channel Disconnected", {
+          description: `${channel.charAt(0).toUpperCase() + channel.slice(1)} has been disconnected successfully.`,
+        });
+      }
 
       setIsChannelInfoModalOpen(false);
       setSelectedChannelForInfo(null);
@@ -432,8 +537,12 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
     setIsWhatsAppModalOpen(true);
   };
 
-  const handleInstagramConnect = () => {
-    setIsInstagramModalOpen(true);
+    const handleInstagramConnect = () => {
+      setIsInstagramModalOpen(true);
+    };
+
+  const handleMessengerConnect = () => {
+    setIsMessengerModalOpen(true);
   };
 
   const handleCardClick = (channel: CommunicationChannel) => {
@@ -450,9 +559,7 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
       } else if (channel.id === "instagram") {
         handleInstagramConnect();
       } else if (channel.id === "facebook") {
-        sonnerToast("Coming Soon", {
-          description: "Facebook Messenger integration is coming soon!",
-        });
+        handleMessengerConnect();
       } else {
         sonnerToast("Channel Configuration", {
           description: `${channel.name} configuration coming soon!`,
@@ -517,11 +624,12 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
       status: connectedChannels.facebook ? "connected" : "disconnected",
       features: ["Instant responses", "Rich cards", "Persistent menu"],
       isLoading: loadingStates.facebook,
-      onConnect: () => handleConnect('facebook'),
+      onConnect: handleMessengerConnect,
       onDisconnect: () => handleDisconnect('facebook'),
-      isAvailable: false // Coming soon
+      isAvailable: true,
+      messengerData: connectedMessengerAccount,
+      pageName: connectedMessengerAccount?.page_name
     },
-
     {
       id: "email",
       name: "Email",
@@ -569,9 +677,6 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
   ];
 
   const connectedChannelsData = communicationChannels.filter(c => c.status === 'connected');
-  const totalActiveFeatures = communicationChannels
-    .filter(c => c.status === 'connected')
-    .reduce((sum, c) => sum + c.features.length, 0);
 
   return (
     <div className="container mt-6 mx-auto space-y-6">
@@ -665,6 +770,13 @@ export default function CommunicationChannels({ params }: AgentChannelsProps) {
       <InstagramConnectModal
         isOpen={isInstagramModalOpen}
         onClose={() => setIsInstagramModalOpen(false)}
+        currentAgentId={agentId}
+      />
+
+      {/* Messenger Connect Modal */}
+      <MessengerConnectModal
+        isOpen={isMessengerModalOpen}
+        onClose={() => setIsMessengerModalOpen(false)}
         currentAgentId={agentId}
       />
 
