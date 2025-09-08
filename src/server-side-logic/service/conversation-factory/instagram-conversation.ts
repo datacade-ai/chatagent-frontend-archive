@@ -8,6 +8,7 @@ import { InstagramAccount, getInstagramAccountManager } from "@/server-side-logi
 import { InstagramWebhookMessage } from "@/server-side-logic/interface/intsagram.message.interface";
 import { InstagramService } from "../instagram-rest.service";
 import { uploadMedia } from "@/utils/utils";
+import { waitUntil } from "@vercel/functions";
 
 export class InstagramConversation extends BaseConversation {
     private instagramAccountId: string;
@@ -101,10 +102,8 @@ export class InstagramConversation extends BaseConversation {
     async processIcomingMessages(conversation:Conversation): Promise<ConversationDetail> {
         if (!this.instagramAccount) throw new Error("Instagram account not found");
         
-        const [conversationDetail,aiConversationDetail] = await Promise.all([
-            this.processIncomingMessages(conversation),
-            this.trasnferMessagesToAI(conversation, conversation.agent_id)
-        ])
+        waitUntil(this.processIncomingMessages(conversation))
+        const aiConversationDetail = await this.trasnferMessagesToAI(conversation, conversation.agent_id) as ConversationDetail
 
         if ( conversation.status === ConversationStatus.AI && aiConversationDetail ) {
             await this.sendMessageToChannel( aiConversationDetail )
@@ -116,7 +115,7 @@ export class InstagramConversation extends BaseConversation {
         })
 
         await this.removeMessagesFromCache(this.instagramAccountId, this.senderId, ids)
-        return aiConversationDetail ? aiConversationDetail : conversationDetail
+        return aiConversationDetail
     }
   
     async sendNotificationToChannel( text: string, conversationId: string ) {

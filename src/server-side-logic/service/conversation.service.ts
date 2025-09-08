@@ -250,6 +250,7 @@ class ConversationService {
         let newCustomer: Customer | null = null
         const customerManager = getCustomerManager(true)
         const instagramAccountManagerAdmin = getInstagramAccountManager(true);    
+        const start = Date.now()
 
         const instagramAccount = await instagramAccountManagerAdmin.getInstagramAccountByAccountId( instagramAccountId )  
         const customer = await customerManager.getCustomerByInstagramAccountId(senderId)
@@ -277,7 +278,7 @@ class ConversationService {
         }
 
         await this.sendMessageToConversation(conversation.id, instagramConversationAdapter,{instagram_account_id:senderId})
-        console.log("=== handleInstagramMessage ended at", Date.now())
+        console.log("=== handleInstagramMessage ended at", Date.now() - start, "ms")
     }
         
     async sendHumanMessageToConversation(conversationId: string, message: string) {
