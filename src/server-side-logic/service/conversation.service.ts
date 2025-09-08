@@ -129,6 +129,7 @@ class ConversationService {
     async sendMessageToConversation(conversationId: string, conversationAdapter: BaseConversation, metadata:object ) {
         const conversationManager = getConversationManager(true);
         const conversation = await conversationManager.getConversationById(conversationId)
+        
         if( ! conversation ) throw new Error("Conversation not found")
 
         const conversationDetail = await conversationAdapter.processIcomingMessages(conversation,metadata)
@@ -249,12 +250,16 @@ class ConversationService {
     async handleInstagramMessage( instagramAccountId: string, senderId: string ) {
         let newCustomer: Customer | null = null
         const customerManager = getCustomerManager(true)
-        const instagramAccountManagerAdmin = getInstagramAccountManager(true);    
+        const instagramAccountManagerAdmin = getInstagramAccountManager(true);  
+        const conversationManager = getConversationManager(true);
+
         const start = Date.now()
 
         const instagramAccount = await instagramAccountManagerAdmin.getInstagramAccountByAccountId( instagramAccountId )  
         const customer = await customerManager.getCustomerByInstagramAccountId(senderId)
-        const conversationManager = getConversationManager(true);
+
+        console.log("intsagram and customer found at", Date.now() - start, "ms")
+
         if ( ! instagramAccount ) throw new Error("Instagram account not found")
 
         const { agent_id, organization_id } = instagramAccount

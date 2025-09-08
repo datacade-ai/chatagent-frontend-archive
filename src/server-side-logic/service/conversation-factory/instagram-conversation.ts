@@ -103,6 +103,7 @@ export class InstagramConversation extends BaseConversation {
         if (!this.instagramAccount) throw new Error("Instagram account not found");
         
         waitUntil(this.processIncomingMessages(conversation))
+
         const aiConversationDetail = await this.trasnferMessagesToAI(conversation, conversation.agent_id) as ConversationDetail
 
         if ( conversation.status === ConversationStatus.AI && aiConversationDetail ) {
@@ -114,7 +115,8 @@ export class InstagramConversation extends BaseConversation {
             return instagramMetadata.id
         })
 
-        await this.removeMessagesFromCache(this.instagramAccountId, this.senderId, ids)
+        waitUntil(this.removeMessagesFromCache(this.instagramAccountId, this.senderId, ids))
+        
         return aiConversationDetail
     }
   
