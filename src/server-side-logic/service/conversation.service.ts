@@ -168,6 +168,8 @@ class ConversationService {
     }
 
     async handlePlaygroundConversations(agentId: string, organizationId: string, message: WidgetMessage, conversationId?: string) {
+        const conversationStartedAt = Date.now()
+
         const widgetConversationAdapter = ConversationChannelFactory.create( ConversationChannel.PLAYGROUND )
         const widgetMessage: WidgetMessage = { ...message , organizationId }
         await widgetConversationAdapter.mapIncomingPayload(widgetMessage)
@@ -177,6 +179,8 @@ class ConversationService {
             return response;
         } else {
             const response = await this.sendMessageToConversation(conversationId, widgetConversationAdapter,{});
+            const conversationEndedAt = Date.now()
+            console.log("conversation ended at", conversationEndedAt - conversationStartedAt, "ms")
             return response;
         }
     }

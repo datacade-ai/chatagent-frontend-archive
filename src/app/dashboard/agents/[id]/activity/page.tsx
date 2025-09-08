@@ -98,7 +98,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
   const [totalCount, setTotalCount] = useState(0);
   
   // Filter states
-  const [selectedChannels, setSelectedChannels] = useState<string[]>([]);
+  const [selectedChannels, setSelectedChannels] = useState<string[]>(['whatsapp', 'instagram', 'widget', 'messenger']);
 
   // Define all available channels (static list to prevent disappearing when filtered)
   const availableChannels = ['widget', 'whatsapp', 'instagram', 'playground', 'messenger'];
@@ -459,7 +459,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
     };
 
     fetchTickets(0, false, {
-      channels: [],
+      channels: ['whatsapp', 'instagram', 'widget', 'facebook'],
       statuses: ['open'],
       handlers: ['human'],
       dateRange: { from: undefined, to: undefined }
