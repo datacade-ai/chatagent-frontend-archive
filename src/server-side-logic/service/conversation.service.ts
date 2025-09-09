@@ -246,52 +246,97 @@ class ConversationService {
         await this.sendMessageToConversation(conversation, messengerConversationAdapter, { messenger_user_id:senderId })
     }
 
+    // async handleInstagramMessage( instagramAccountId: string, senderId: string ) {
+    //     let newCustomer: Customer | null = null
+    //     const customerManager = getCustomerManager(true)
+    //     const instagramAccountManagerAdmin = getInstagramAccountManager(true);  
+    //     const conversationManager = getConversationManager(true);
+
+    //     const start = Date.now()
+
+    //     const [instagramAccount, customer] = await Promise.all([
+    //         instagramAccountManagerAdmin.getInstagramAccountByAccountId( instagramAccountId ),
+    //         customerManager.getCustomerByInstagramAccountId(senderId)
+    //     ])
+
+    //     const instagramAccountEnd = Date.now()
+    //     console.log("intsagram and customer found at", instagramAccountEnd - start, "ms")
+
+    //     if ( ! instagramAccount ) throw new Error("Instagram account not found")
+
+    //     const { agent_id, organization_id } = instagramAccount
+
+    //     if ( ! customer ) {
+    //         const createCustomer: CreateInstagramCustomer = {
+    //             instagram_account_id: senderId
+    //         }
+
+    //         newCustomer = await customerManager.createCustomer(createCustomer)
+    //     }
+
+    //     const customerId = newCustomer ? newCustomer.id : customer.id
+    //     const conversation = await conversationManager.getConversationByCustomerIdAndAgentId( customerId, agent_id )
+
+    //     const customerEnd = Date.now()
+    //     console.log("customer found at", customerEnd - instagramAccountEnd, "ms")
+        
+    //     const instagramConversationAdapter = ConversationChannelFactory.create(ConversationChannel.INSTAGRAM, { instagramAccount, senderId })
+    //     await instagramConversationAdapter.mapIncomingPayload()
+        
+    //     const instagramConversationAdapterEnd = Date.now()
+    //     console.log("instagram conversation adapter mapped at", instagramConversationAdapterEnd - customerEnd, "ms")
+
+    //     if ( ! conversation ) {
+    //         await this.initiateConversation(agent_id, organization_id, { instagram_account_id:senderId }, instagramConversationAdapter,customerId )
+    //         return
+    //     }
+
+    //     await this.sendMessageToConversation(conversation, instagramConversationAdapter,{ instagram_account_id:senderId })
+    //     console.log("=== handleInstagramMessage ended at", Date.now() - start, "ms")
+    // }
+
     async handleInstagramMessage( instagramAccountId: string, senderId: string ) {
-        let newCustomer: Customer | null = null
         const customerManager = getCustomerManager(true)
         const instagramAccountManagerAdmin = getInstagramAccountManager(true);  
-        const conversationManager = getConversationManager(true);
-
+    
         const start = Date.now()
 
-        const [instagramAccount, customer] = await Promise.all([
-            instagramAccountManagerAdmin.getInstagramAccountByAccountId( instagramAccountId ),
-            customerManager.getCustomerByInstagramAccountId(senderId)
-        ])
+        const instagramAccount = await instagramAccountManagerAdmin.getInstagramAccountByAccountId( instagramAccountId )
 
         const instagramAccountEnd = Date.now()
-        console.log("intsagram and customer found at", instagramAccountEnd - start, "ms")
+        console.log("instagram account found at", instagramAccountEnd - start, "ms")
 
         if ( ! instagramAccount ) throw new Error("Instagram account not found")
 
         const { agent_id, organization_id } = instagramAccount
 
-        if ( ! customer ) {
-            const createCustomer: CreateInstagramCustomer = {
-                instagram_account_id: senderId
-            }
+        const customerWithOpenConversationStart = Date.now()
+        const joined = await customerManager.getCustomerWithOpenConversationByInstagramId(senderId, agent_id)
+        console.log("joined->", joined)
+        const customerWithOpenConversationEnd = Date.now()
+        console.log("customer with open conversation found at", customerWithOpenConversationEnd - customerWithOpenConversationStart, "ms")
 
-            newCustomer = await customerManager.createCustomer(createCustomer)
-        }
-
-        const customerId = newCustomer ? newCustomer.id : customer.id
-        const conversation = await conversationManager.getConversationByCustomerIdAndAgentId( customerId, agent_id )
-
-        const customerEnd = Date.now()
-        console.log("customer found at", customerEnd - instagramAccountEnd, "ms")
-        
         const instagramConversationAdapter = ConversationChannelFactory.create(ConversationChannel.INSTAGRAM, { instagramAccount, senderId })
         await instagramConversationAdapter.mapIncomingPayload()
-        
-        const instagramConversationAdapterEnd = Date.now()
-        console.log("instagram conversation adapter mapped at", instagramConversationAdapterEnd - customerEnd, "ms")
 
-        if ( ! conversation ) {
-            await this.initiateConversation(agent_id, organization_id, { instagram_account_id:senderId }, instagramConversationAdapter,customerId )
+        if (!joined) {
+            const customer = await customerManager.upsertAndReturn(
+                { instagram_account_id: senderId },
+                "instagram_account_id"
+            )
+            await this.initiateConversation(agent_id, organization_id, { instagram_account_id:senderId }, instagramConversationAdapter, customer.id )
             return
         }
 
-        await this.sendMessageToConversation(conversation, instagramConversationAdapter,{ instagram_account_id:senderId })
+        const customerId = joined.id
+        const openConv = (joined.conversations && joined.conversations[0]) || null
+
+        if (! openConv ) {
+            await this.initiateConversation(agent_id, organization_id, { instagram_account_id:senderId }, instagramConversationAdapter, customerId )
+            return
+        }
+
+        await this.sendMessageToConversation(openConv, instagramConversationAdapter,{ instagram_account_id:senderId })
         console.log("=== handleInstagramMessage ended at", Date.now() - start, "ms")
     }
         

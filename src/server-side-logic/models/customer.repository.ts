@@ -1,4 +1,5 @@
 import { BaseManager } from './baseManager';
+import { Conversation } from './conversation.repository';
 
 export interface Customer {
   id: number;
@@ -27,7 +28,11 @@ export interface CreateWidgetCustomer {
 export interface CreateMessengerCustomer {
   messenger_user_id: string;
 }
-
+export interface CustomerWithOpenConversation {
+  id: number;
+  instagram_account_id: string;
+  conversations: Conversation[];
+}
 class CustomerManager extends BaseManager<Customer> {
   tablename = 'customer';
 
@@ -58,6 +63,22 @@ class CustomerManager extends BaseManager<Customer> {
   async getCustomerByMessengerAccountId( messengerUserId: string ){
     return this.findOne({ messenger_user_id: messengerUserId })
   }
+  
+  async getCustomerWithOpenConversationByInstagramId(instagramUserId: string, agentId: string) {
+    const client = await this.getClient()
+
+    const { data, error } = await client
+      .from('customer')
+      .select('id, instagram_account_id, conversations:conversations!left(id, agent_id, is_closed)')
+      .eq('instagram_account_id', instagramUserId)
+      .eq('conversations.agent_id', agentId)
+      .eq('conversations.is_closed', false)
+      .maybeSingle()
+
+    if (error) return null
+    return data as unknown as CustomerWithOpenConversation
+  }
+  
 }
 
 export function getCustomerManager(isAdmin: boolean = false) {
