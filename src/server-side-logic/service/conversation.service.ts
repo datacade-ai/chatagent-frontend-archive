@@ -115,7 +115,16 @@ class ConversationService {
         const conversationCreatedEnd = Date.now()
         console.log("conversation created took", conversationCreatedEnd - createConversationStart, "ms")
 
-        const conversationDetail = await conversationAdapter.processIcomingMessages(conversation,metadata)
+        // Format phone number if present in metadata
+        const formattedMetadata = { ...metadata } as any;
+        if (formattedMetadata.phone_number) {
+            formattedMetadata.phone_number = await conversationAdapter.formatPhoneNumberForAgent(
+                formattedMetadata.phone_number,
+                agentId
+            );
+        }
+
+        const conversationDetail = await conversationAdapter.processIcomingMessages(conversation, formattedMetadata)
 
         const conversationDetailProcessedEnd = Date.now()
         console.log("conversation detail processed took", conversationDetailProcessedEnd - conversationCreatedEnd, "ms")
@@ -131,8 +140,17 @@ class ConversationService {
         const conversation = await conversationManager.getConversationById(conversationId)
         if( ! conversation ) throw new Error("Conversation not found")
 
-        const conversationDetail = await conversationAdapter.processIcomingMessages(conversation,metadata)
-            
+        // Format phone number if present in metadata
+        const formattedMetadata = { ...metadata } as any;
+        if (formattedMetadata.phone_number) {
+            formattedMetadata.phone_number = await conversationAdapter.formatPhoneNumberForAgent(
+                formattedMetadata.phone_number,
+                conversation.agent_id
+            );
+        }
+
+        const conversationDetail = await conversationAdapter.processIcomingMessages(conversation, formattedMetadata)
+
         if ( conversation.is_followed_up ) {
             await conversationManager.updateConversation(conversationId, { is_followed_up: false, is_followed_up_date: null })
         }
@@ -212,11 +230,18 @@ class ConversationService {
              const whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( phoneNumberId )
             if ( ! whatsappAccount ) throw new Error("Whatsapp account not found")
             const { agent_id, organization_id } = whatsappAccount
-            await this.initiateConversation(agent_id, organization_id,{phone_number:customerPhone}, whatsappConversationAdapter,customer.id )
+
+            // Format phone number using agent's configuration
+            const formattedPhoneNumber = await whatsappConversationAdapter.formatPhoneNumberForAgent(customerPhone, agent_id)
+
+            await this.initiateConversation(agent_id, organization_id,{phone_number: formattedPhoneNumber}, whatsappConversationAdapter,customer.id )
             return
         }
-        
-        await this.sendMessageToConversation(conversation.id, whatsappConversationAdapter,{phone_number:customerPhone})
+
+        // Format phone number for existing conversation
+        const formattedPhoneNumber = await whatsappConversationAdapter.formatPhoneNumberForAgent(customerPhone, conversation.agent_id)
+
+        await this.sendMessageToConversation(conversation.id, whatsappConversationAdapter,{phone_number: formattedPhoneNumber})
     }
 
     async handleMessengerMessage( messengerPageId: string, senderId: string ) {
