@@ -4,6 +4,7 @@ import { WhatsappConversation } from "./whatsapp-conversation";
 import { WidgetConversation } from "./widget.conversation";
 import { InstagramConversation } from "./instagram-conversation";
 import { MessengerConversation } from "./messenger-conversation.service";
+import { InstagramAccount } from "@/server-side-logic/models/instagram-account.repository";
 
 export class ConversationChannelFactory {
   static create(channel: ConversationChannel, necsessaryData?: unknown): BaseConversation {
@@ -27,13 +28,15 @@ export class ConversationChannelFactory {
       case ConversationChannel.INSTAGRAM:
 
         if (necsessaryData) {
-          const { instagramAccountId, senderId } = necsessaryData as { instagramAccountId: string, senderId: string };
-          if (!instagramAccountId || !senderId) {
+          const { instagramAccount, senderId } = necsessaryData as { instagramAccount: InstagramAccount, senderId: string };
+          
+          if (! instagramAccount || !senderId) {
             throw new Error("Instagram account and sender ID are required");
           }
+          
         }
 
-        return new InstagramConversation(necsessaryData as { instagramAccountId: string, senderId: string });
+        return new InstagramConversation( necsessaryData as { instagramAccount: InstagramAccount, senderId: string });
       
       case ConversationChannel.MESSENGER:
        

@@ -13,13 +13,17 @@ import { waitUntil } from "@vercel/functions";
 export class InstagramConversation extends BaseConversation {
     private instagramAccountId: string;
     private senderId: string;
-    private instagramAccount: InstagramAccount | null = null;
+    private instagramAccount: InstagramAccount;
     messages: Message[] = [];
 
-    constructor( necsessaryData?: { instagramAccountId: string, senderId: string } ) {
+    constructor( necsessaryData: { instagramAccount: InstagramAccount, senderId: string } ) {
       super(ConversationChannel.INSTAGRAM);
-      this.instagramAccountId = necsessaryData?.instagramAccountId || "";
-      this.senderId = necsessaryData?.senderId || "";
+
+      if (! necsessaryData.instagramAccount || ! necsessaryData.senderId ) throw new Error("Instagram account and sender ID are required");
+
+      this.senderId = necsessaryData.senderId
+      this.instagramAccount = necsessaryData.instagramAccount
+      this.instagramAccountId = necsessaryData.instagramAccount.instagram_user_id
     }
 
     private async getMessagesFromRedis() {
@@ -38,19 +42,14 @@ export class InstagramConversation extends BaseConversation {
     }
   
     async mapIncomingPayload(): Promise<void> {
-        const instagramAccountManagerAdmin = getInstagramAccountManager(true);
-        const account = await instagramAccountManagerAdmin.getInstagramAccountByAccountId( this.instagramAccountId );
-        if (!account) throw new Error("Instagram account not found");
-
-        this.instagramAccount = account;
-
         const messages = await this.getMessagesFromRedis();
 
         if (! messages.length ) throw new Error( "No messages found" ); 
 
         for (const msg of messages) {
+
             const { messageType, text, mediaId, mimeType, messageId } = msg;
-            const { organization_id: organizationId } = account;
+            const { organization_id: organizationId } = this.instagramAccount;
 
             if ( messageType === MessageType.TEXT && text ) {
                 this.messages.push({
@@ -62,7 +61,7 @@ export class InstagramConversation extends BaseConversation {
             }
 
             else if ( [ MessageType.IMAGE, MessageType.AUDIO ].includes(messageType) && mediaId && this.instagramAccountId ) {
-                const media = await uploadMedia({ mediaId, organizationId, mediaType: messageType })
+                waitUntil(uploadMedia({ mediaId, organizationId, mediaType: messageType }))
                 this.messages.push({
                     channel: this.channel,
                     messageType: messageType,
@@ -70,8 +69,7 @@ export class InstagramConversation extends BaseConversation {
                     metadata: {
                         id: messageId,
                         mediaId,
-                        mime_type: mimeType as string,
-                        fileUrl: media.data?.fullPath,
+                        mime_type: mimeType as string
                     }
                 })
             }

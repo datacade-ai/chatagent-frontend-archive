@@ -7,7 +7,8 @@ import {
     ConversationManager, 
     ConversationCloser, 
     ConversationHandoverBy,
-    getConversationManager
+    getConversationManager,
+    Conversation
 } from "../models/conversation.repository";
 import { fastApiRestApiService} from "./fast-api.rest-api.service";
 import { getWhatsappAccountManager } from "../models/whatsapp_account.repository";
@@ -126,20 +127,12 @@ class ConversationService {
         }
     }
 
-    async sendMessageToConversation(conversationId: string, conversationAdapter: BaseConversation, metadata:object ) {
-        const sendMessageToConversationStart = Date.now()
-        const conversationManager = getConversationManager(true);
-        const conversation = await conversationManager.getConversationById(conversationId)
-
-        const conversationEnd = Date.now()
-        console.log("conversation found at send message to conversation", conversationEnd - sendMessageToConversationStart, "ms")
-
-        if( ! conversation ) throw new Error("Conversation not found")
-
+    async sendMessageToConversation(conversation: Conversation, conversationAdapter: BaseConversation, metadata:object ) {
         const conversationDetail = await conversationAdapter.processIcomingMessages(conversation,metadata)
             
         if ( conversation.is_followed_up ) {
-            await conversationManager.updateConversation(conversationId, { is_followed_up: false, is_followed_up_date: null })
+            const conversationManager = getConversationManager(true);
+            await conversationManager.updateConversation(conversation.id, { is_followed_up: false, is_followed_up_date: null })
         }
 
         return conversationDetail;
@@ -168,7 +161,7 @@ class ConversationService {
             return response;
         }
 
-        const response = await this.sendMessageToConversation(conversation.id, widgetConversationAdapter,{});
+        const response = await this.sendMessageToConversation(conversation, widgetConversationAdapter,{});
         return response;
     }
 
@@ -182,12 +175,14 @@ class ConversationService {
         if (!conversationId) {
             const response = await this.initiateConversation(agentId, organizationId, {} , widgetConversationAdapter);
             return response;
-        } else {
-            const response = await this.sendMessageToConversation(conversationId, widgetConversationAdapter,{});
-            const conversationEndedAt = Date.now()
-            console.log("conversation ended at", conversationEndedAt - conversationStartedAt, "ms")
-            return response;
-        }
+        } 
+
+        const conversationManager = getConversationManager(true);
+        const conversation = await conversationManager.getConversationById(conversationId)
+        const response = await this.sendMessageToConversation(conversation, widgetConversationAdapter,{});
+        const conversationEndedAt = Date.now()
+        console.log("conversation ended at", conversationEndedAt - conversationStartedAt, "ms")
+        return response;
     }
 
     async handleWhatsappMessage( phoneNumberId: string, customerPhone: string, customerName?: string ) {
@@ -221,7 +216,7 @@ class ConversationService {
             return
         }
         
-        await this.sendMessageToConversation(conversation.id, whatsappConversationAdapter,{phone_number:customerPhone})
+        await this.sendMessageToConversation(conversation, whatsappConversationAdapter,{phone_number:customerPhone})
     }
 
     async handleMessengerMessage( messengerPageId: string, senderId: string ) {
@@ -248,7 +243,7 @@ class ConversationService {
             return
         }
         
-        await this.sendMessageToConversation(conversation.id, messengerConversationAdapter, { messenger_user_id:senderId })
+        await this.sendMessageToConversation(conversation, messengerConversationAdapter, { messenger_user_id:senderId })
     }
 
     async handleInstagramMessage( instagramAccountId: string, senderId: string ) {
@@ -259,8 +254,10 @@ class ConversationService {
 
         const start = Date.now()
 
-        const instagramAccount = await instagramAccountManagerAdmin.getInstagramAccountByAccountId( instagramAccountId )  
-        const customer = await customerManager.getCustomerByInstagramAccountId(senderId)
+        const [instagramAccount, customer] = await Promise.all([
+            instagramAccountManagerAdmin.getInstagramAccountByAccountId( instagramAccountId ),
+            customerManager.getCustomerByInstagramAccountId(senderId)
+        ])
 
         const instagramAccountEnd = Date.now()
         console.log("intsagram and customer found at", instagramAccountEnd - start, "ms")
@@ -283,18 +280,18 @@ class ConversationService {
         const customerEnd = Date.now()
         console.log("customer found at", customerEnd - instagramAccountEnd, "ms")
         
-        const instagramConversationAdapter = ConversationChannelFactory.create(ConversationChannel.INSTAGRAM, { instagramAccountId, senderId })
+        const instagramConversationAdapter = ConversationChannelFactory.create(ConversationChannel.INSTAGRAM, { instagramAccount, senderId })
         await instagramConversationAdapter.mapIncomingPayload()
         
         const instagramConversationAdapterEnd = Date.now()
         console.log("instagram conversation adapter mapped at", instagramConversationAdapterEnd - customerEnd, "ms")
 
         if ( ! conversation ) {
-            await this.initiateConversation(agent_id, organization_id, {instagram_account_id:senderId}, instagramConversationAdapter,customerId )
+            await this.initiateConversation(agent_id, organization_id, { instagram_account_id:senderId }, instagramConversationAdapter,customerId )
             return
         }
 
-        await this.sendMessageToConversation(conversation.id, instagramConversationAdapter,{instagram_account_id:senderId})
+        await this.sendMessageToConversation(conversation, instagramConversationAdapter,{ instagram_account_id:senderId })
         console.log("=== handleInstagramMessage ended at", Date.now() - start, "ms")
     }
         
