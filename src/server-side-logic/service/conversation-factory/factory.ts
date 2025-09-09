@@ -5,6 +5,7 @@ import { WidgetConversation } from "./widget.conversation";
 import { InstagramConversation } from "./instagram-conversation";
 import { MessengerConversation } from "./messenger-conversation.service";
 import { InstagramAccount } from "@/server-side-logic/models/instagram-account.repository";
+import { WhatsappAccount } from "@/server-side-logic/models/whatsapp_account.repository";
 
 export class ConversationChannelFactory {
   static create(channel: ConversationChannel, necsessaryData?: unknown): BaseConversation {
@@ -13,13 +14,13 @@ export class ConversationChannelFactory {
       case ConversationChannel.WHATSAPP:
 
         if (necsessaryData) {
-          const { phoneNumberId, customerPhone } = necsessaryData as { phoneNumberId: string, customerPhone: string };
-          if (!phoneNumberId || !customerPhone) {
-            throw new Error("Phone number and customer phone are required");
+          const { whatsappAccount, customerPhone } = necsessaryData as { whatsappAccount: WhatsappAccount, customerPhone: string };
+          if (! whatsappAccount || !customerPhone) {
+            throw new Error("Whatsapp account and customer phone are required");
           }
         }
 
-        return new WhatsappConversation(necsessaryData as { phoneNumberId: string, customerPhone: string });
+        return new WhatsappConversation(necsessaryData as { whatsappAccount: WhatsappAccount, customerPhone: string });
 
       case ConversationChannel.WIDGET:
       case ConversationChannel.PLAYGROUND:

@@ -3,6 +3,7 @@ import { SupabaseClient } from "@supabase/supabase-js";
 import { InstagramAccount } from "./instagram-account.repository";
 import { Customer } from "./customer.repository";
 import { Conversation } from "./conversation.repository";
+import { WhatsappAccount } from "./whatsapp_account.repository";
 
 class RpcService {
     supabase: SupabaseClient;
@@ -20,6 +21,12 @@ class RpcService {
         const { data, error } = await this.supabase.rpc('get_ig_context', { p_instagram_user_id: instagramUserId, p_sender_id: senderId })
         if (error) throw error
         return data[0] as unknown as { instagram_account: InstagramAccount, customer:Customer , conversation:Conversation }
+    }
+
+    async getWhatsappConversationDetail(phoneNumberId: string, customerPhone: string) {
+        const { data, error } = await this.supabase.rpc('get_wa_context', { p_phone_number_id: phoneNumberId, p_customer_phone: customerPhone })
+        if (error) throw error
+        return data[0] as unknown as { whatsapp_account: WhatsappAccount, customer:Customer , conversation:Conversation }
     }
 }
 

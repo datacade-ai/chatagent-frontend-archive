@@ -96,10 +96,8 @@ import { waitUntil } from "@vercel/functions";
         no_of_requests: ai.usage.requests
       };
 
-      console.log("Saving and broadcasting AI response at", Date.now())
       waitUntil(this.saveAndBroadcast(aiDetail, ai.tools_used, ai.sources));
-      console.log("AI response saved and broadcasted at", Date.now())
+      
       return aiDetail;
     }
-
   }

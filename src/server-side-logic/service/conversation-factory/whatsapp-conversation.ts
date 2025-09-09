@@ -8,17 +8,21 @@ import { WhatsappWebhookMessage } from "../../interface/whatsapp.message.interfa
 import { getRedisClient } from "@/utils/redis.client";
 import { ConversationStatus } from "../../models/conversation.repository";
 import { WhatsappMediaMetadata } from "../fast-api.rest-api.service";
+import { waitUntil } from "@vercel/functions";
 
 export class WhatsappConversation extends BaseConversation {
-    private phoneNumberId: string;
-    private customerPhone: string;
+    private phoneNumberId?: string;
+    private customerPhone?: string;
     private whatsappAccount: WhatsappAccount | null = null;
     messages: Message[] = [];
 
-    constructor( necsessaryData?: { phoneNumberId: string, customerPhone: string } ) {
+    constructor( necsessaryData?: { whatsappAccount: WhatsappAccount, customerPhone: string } ) {
       super(ConversationChannel.WHATSAPP);
-      this.phoneNumberId = necsessaryData?.phoneNumberId || "";
-      this.customerPhone = necsessaryData?.customerPhone || "";
+      if (necsessaryData) {
+        this.whatsappAccount = necsessaryData.whatsappAccount;
+        this.phoneNumberId = necsessaryData.whatsappAccount.phone_number_id;
+        this.customerPhone = necsessaryData.customerPhone;
+      }
     }
 
     private async getMessagesFromRedis() {
@@ -37,12 +41,7 @@ export class WhatsappConversation extends BaseConversation {
     }
 
     async mapIncomingPayload(): Promise<void> {
-        const whatsappAccountManagerAdmin = getWhatsappAccountManager(true);
-        
-        const account = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( this.phoneNumberId );
-
-        if (!account) throw new Error("Whatsapp account not found");
-        this.whatsappAccount = account;
+        if (!this.whatsappAccount) throw new Error("Whatsapp account not found");
 
         const messages = await this.getMessagesFromRedis();
 
@@ -50,7 +49,7 @@ export class WhatsappConversation extends BaseConversation {
 
         for (const msg of messages) {
             const { messageType, text, mediaId, mimeType, messageId } = msg;
-            const { access_token: accessToken, organization_id: organizationId } = account;
+            const { access_token: accessToken, organization_id: organizationId } = this.whatsappAccount;
 
             if ( messageType === MessageType.TEXT && text ) {
                 this.messages.push({
@@ -62,7 +61,7 @@ export class WhatsappConversation extends BaseConversation {
             }
 
             else if ( [ MessageType.IMAGE, MessageType.AUDIO ].includes(messageType) && mediaId && this.phoneNumberId ) {
-                const media = await WhatsAppService.uploadMedia({ mediaId,accessToken, organizationId, mediaType: messageType })
+                waitUntil(WhatsAppService.uploadMedia({ mediaId,accessToken, organizationId, mediaType: messageType }))
                 this.messages.push({
                     channel: this.channel,
                     messageType: messageType,
@@ -71,8 +70,6 @@ export class WhatsappConversation extends BaseConversation {
                         id: messageId,
                         mediaId,
                         phoneNumberId: this.phoneNumberId,
-                        fileUrl: media.data?.fullPath,
-                        media_path: media.data?.fullPath,
                         mime_type: mimeType
                     }
                 })
@@ -84,7 +81,7 @@ export class WhatsappConversation extends BaseConversation {
       const conversationManager = getConversationManager(true);
       const whatsappAccountManagerAdmin = getWhatsappAccountManager(true);
       
-      if (! this.whatsappAccount){
+      if (! this.whatsappAccount || ! this.customerPhone ) {
         const conversation = await conversationManager.getConversationWithCustomerDetails(detail.conversation_id)
         this.whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( conversation.customer.whatsapp_phone_number_id )
         this.customerPhone = conversation.customer.whatsapp_phone_number
@@ -101,35 +98,22 @@ export class WhatsappConversation extends BaseConversation {
     }
 
     async processIcomingMessages(conversation:Conversation,metadata:object): Promise<ConversationDetail> {
-        const processIcomingMessagesStart = Date.now()
-        if (!this.whatsappAccount) throw new Error("Whatsapp account not found");
+        if (!this.whatsappAccount || !this.customerPhone || !this.phoneNumberId ) throw new Error("Whatsapp account, customer phone and phone number id are required");
 
         const { id } = this.messages[this.messages.length - 1]?.metadata as WhatsappMediaMetadata
 
         if (conversation.status === ConversationStatus.AI) {
-            void WhatsAppService.markMessageReadWithTypingIndicator({
+
+            waitUntil(WhatsAppService.markMessageReadWithTypingIndicator({
                 accessToken: this.whatsappAccount.access_token,
                 phoneNumberId: this.whatsappAccount.phone_number_id,
                 messageId: id,
                 typingIndicatorType: 'text'
-            })
+            }))
         }
 
-        const markMessageReadEnd = Date.now()
-        console.log("Time to mark message read took", markMessageReadEnd - processIcomingMessagesStart, "ms")
-
-
-        const processIncomingMessagesStart = Date.now()
-
-        console.log("=== Processing incoming messages started at", processIncomingMessagesStart)
-        const [conversationDetail,aiConversationDetail] = await Promise.all([
-          this.processIncomingMessages(conversation),
-          this.trasnferMessagesToAI(conversation, conversation.agent_id, metadata)
-        ])
-        console.log("=== Processing incoming messages ended at", Date.now())
-
-        const processIncomingMessagesEnd = Date.now()
-        console.log("Time to process incoming messages took", processIncomingMessagesEnd - processIncomingMessagesStart, "ms")
+        waitUntil(this.processIncomingMessages(conversation))
+        const aiConversationDetail = await this.trasnferMessagesToAI(conversation, conversation.agent_id, metadata)
 
         if ( conversation.status === ConversationStatus.AI  && aiConversationDetail ) {
             await this.sendMessageToChannel( aiConversationDetail )
@@ -140,16 +124,9 @@ export class WhatsappConversation extends BaseConversation {
             return whatsappMetadata.id
         })
 
-        const removeMessagesFromCacheStart = Date.now()
-        console.log("Removing messages from cache started at", removeMessagesFromCacheStart)
-
-        await this.removeMessagesFromCache(this.phoneNumberId, this.customerPhone, ids)
-
-        const removeMessagesFromCacheEnd = Date.now()
-        console.log("Removing messages from cache took", removeMessagesFromCacheEnd - removeMessagesFromCacheStart, "ms")
-
-
-        return aiConversationDetail ? aiConversationDetail : conversationDetail
+        waitUntil(this.removeMessagesFromCache( this.phoneNumberId, this.customerPhone, ids))
+    
+        return aiConversationDetail as ConversationDetail
     }
   
     async sendNotificationToChannel( text: string, conversationId: string ) {
