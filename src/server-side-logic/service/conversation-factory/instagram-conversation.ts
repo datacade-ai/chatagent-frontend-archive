@@ -82,10 +82,13 @@ export class InstagramConversation extends BaseConversation {
       const instagramAccountManagerAdmin = getInstagramAccountManager(true)
 
       if (! this.instagramAccount){
+        const instagramAccountManagerAdminStart = Date.now()
         const conversationManager = getConversationManager(true);
         const conversation = await conversationManager.getConversationWithCustomerDetails( detail.conversation_id )
         this.instagramAccount = await instagramAccountManagerAdmin.getInstagramAccountByAgentId( conversation.agent_id )
         this.senderId = conversation.customer.instagram_account_id
+        const instagramAccountManagerAdminEnd = Date.now()
+        console.log("instagram account manager admin found at", instagramAccountManagerAdminEnd - instagramAccountManagerAdminStart, "ms")
       }
   
       const payload = {
@@ -94,21 +97,33 @@ export class InstagramConversation extends BaseConversation {
         text: detail.message,
         accessToken: this.instagramAccount.access_token,
       };
-
+      const instagramServiceStart = Date.now()
       await InstagramService.sendInstagramMessage(payload);
-      
+      const instagramServiceEnd = Date.now()
+      console.log("instagram service took", instagramServiceEnd - instagramServiceStart, "ms")
     }
 
     async processIcomingMessages(conversation:Conversation): Promise<ConversationDetail> {
         if (!this.instagramAccount) throw new Error("Instagram account not found");
-        
+
+        const processIncomingMessagesStart = Date.now()
         waitUntil(this.processIncomingMessages(conversation))
 
+        const processIncomingMessagesEnd = Date.now()
+        console.log("process incoming messages took", processIncomingMessagesEnd - processIncomingMessagesStart, "ms")
+
+
+        const aiConversationDetailStart = Date.now()
         const aiConversationDetail = await this.trasnferMessagesToAI(conversation, conversation.agent_id) as ConversationDetail
+
+        const aiConversationDetailEnd = Date.now()
+        console.log("ai conversation detail took", aiConversationDetailEnd - aiConversationDetailStart, "ms")
 
         if ( conversation.status === ConversationStatus.AI && aiConversationDetail ) {
             await this.sendMessageToChannel( aiConversationDetail )
         }
+
+        const idsStart = Date.now()
 
         const ids = this.messages.map((message) => {
             const instagramMetadata = message.metadata as InstagramMediaMetadata
@@ -116,7 +131,10 @@ export class InstagramConversation extends BaseConversation {
         })
 
         waitUntil(this.removeMessagesFromCache(this.instagramAccountId, this.senderId, ids))
-        
+
+        const idsEnd = Date.now()
+        console.log("ids took", idsEnd - idsStart, "ms")
+
         return aiConversationDetail
     }
   
