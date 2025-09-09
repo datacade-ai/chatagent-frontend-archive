@@ -69,7 +69,7 @@ class CustomerManager extends BaseManager<Customer> {
 
     const { data, error } = await client
       .from('customer')
-      .select('id, instagram_account_id, conversations:conversations!left(id, agent_id, is_closed)')
+      .select('id, instagram_account_id, conversations:conversations!left(*)')
       .eq('instagram_account_id', instagramUserId)
       .eq('conversations.agent_id', agentId)
       .eq('conversations.is_closed', false)
