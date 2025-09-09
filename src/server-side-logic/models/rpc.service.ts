@@ -19,7 +19,6 @@ class RpcService {
     async getInstagramConversationDetail(instagramUserId: string, senderId: string) {
         const { data, error } = await this.supabase.rpc('get_ig_context', { p_instagram_user_id: instagramUserId, p_sender_id: senderId })
         if (error) throw error
-        console.log("data->", data)
         return data[0] as unknown as { instagram_account: InstagramAccount, customer:Customer , conversation:Conversation }
     }
 }

@@ -299,9 +299,10 @@ class ConversationService {
         let newCustomer: Customer | null = null
         const customerManager = getCustomerManager(true)
         const start = Date.now()
-        const { instagram_account, customer, conversation } = await rpcService.getInstagramConversationDetail(instagramAccountId, senderId)
-
+        const data = await rpcService.getInstagramConversationDetail(instagramAccountId, senderId)
+        const { instagram_account, customer, conversation } = data
         const instagramConversationDetailEnd = Date.now()
+        console.log("data received->", data)
         console.log("instagram conversation detail found at", instagramConversationDetailEnd - start, "ms")
         
         if ( ! customer ) {
