@@ -296,47 +296,32 @@ class ConversationService {
     // }
 
     async handleInstagramMessage( instagramAccountId: string, senderId: string ) {
+        let newCustomer: Customer | null = null
         const customerManager = getCustomerManager(true)
-        const instagramAccountManagerAdmin = getInstagramAccountManager(true);  
-    
         const start = Date.now()
+        const { instagram_account, customer, conversation } = await rpcService.getInstagramConversationDetail(instagramAccountId, senderId)
 
-        const instagramAccount = await instagramAccountManagerAdmin.getInstagramAccountByAccountId( instagramAccountId )
+        const instagramConversationDetailEnd = Date.now()
+        console.log("instagram conversation detail found at", instagramConversationDetailEnd - start, "ms")
+        
+        if ( ! customer ) {
+            const createCustomer: CreateInstagramCustomer = {
+                instagram_account_id: senderId
+            }
 
-        const instagramAccountEnd = Date.now()
-        console.log("instagram account found at", instagramAccountEnd - start, "ms")
+            newCustomer = await customerManager.createCustomer(createCustomer)
+        }
 
-        if ( ! instagramAccount ) throw new Error("Instagram account not found")
-
-        const { agent_id, organization_id } = instagramAccount
-
-        const customerWithOpenConversationStart = Date.now()
-        const joined = await customerManager.getCustomerWithOpenConversationByInstagramId(senderId, agent_id)
-        console.log("joined->", joined)
-        const customerWithOpenConversationEnd = Date.now()
-        console.log("customer with open conversation found at", customerWithOpenConversationEnd - customerWithOpenConversationStart, "ms")
-
-        const instagramConversationAdapter = ConversationChannelFactory.create(ConversationChannel.INSTAGRAM, { instagramAccount, senderId })
+        const customerId = newCustomer ? newCustomer.id : customer.id
+        const instagramConversationAdapter = ConversationChannelFactory.create(ConversationChannel.INSTAGRAM, { instagramAccount: instagram_account, senderId })
         await instagramConversationAdapter.mapIncomingPayload()
 
-        if (!joined) {
-            const customer = await customerManager.upsertAndReturn(
-                { instagram_account_id: senderId },
-                "instagram_account_id"
-            )
-            await this.initiateConversation(agent_id, organization_id, { instagram_account_id:senderId }, instagramConversationAdapter, customer.id )
+        if (! conversation ) {
+            await this.initiateConversation(instagram_account.agent_id, instagram_account.organization_id, { instagram_account_id:senderId }, instagramConversationAdapter, customerId )
             return
         }
 
-        const customerId = joined.id
-        const openConv = (joined.conversations && joined.conversations[0]) || null
-
-        if (! openConv ) {
-            await this.initiateConversation(agent_id, organization_id, { instagram_account_id:senderId }, instagramConversationAdapter, customerId )
-            return
-        }
-
-        await this.sendMessageToConversation(openConv, instagramConversationAdapter,{ instagram_account_id:senderId })
+        await this.sendMessageToConversation(conversation, instagramConversationAdapter,{ instagram_account_id:senderId })
         console.log("=== handleInstagramMessage ended at", Date.now() - start, "ms")
     }
         
