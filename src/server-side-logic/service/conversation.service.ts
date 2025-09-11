@@ -218,7 +218,7 @@ class ConversationService {
         }
 
         const customerId = newCustomer ? newCustomer.id : customer.id
-        const  messengerConversationAdapter = ConversationChannelFactory.create(ConversationChannel.MESSENGER, { messengerPageId, senderId })
+        const  messengerConversationAdapter = ConversationChannelFactory.create(ConversationChannel.MESSENGER, { messengerAccount, senderId })
 
         await messengerConversationAdapter.mapIncomingPayload()
 
