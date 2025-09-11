@@ -23,7 +23,6 @@ import { agentService } from "./agent.service";
 import { inngest } from "@/inngest/client";
 import { SendEventOutput } from "inngest/types";
 import { rpcService } from "../models/rpc.service";
-import { getMessengerAccountManager } from "../models/messenger.repository";
 import { NotificationType, supabaseChannels } from "../models/supabase.channels";
 
 class ConversationService {
@@ -126,6 +125,8 @@ class ConversationService {
     }
 
     async handleWidgetMessage(agentId: string, organizationId: string, message: WidgetMessage, widgetUserId: string) {
+        const start = Date.now()
+
         let customer: Customer | null = null
         const customerManager = getCustomerManager(true)
 
@@ -149,10 +150,12 @@ class ConversationService {
         }
 
         const response = await this.sendMessageToConversation(conversation, widgetConversationAdapter,{});
+        console.log("Widget message took", Date.now() - start, "ms")
         return response;
     }
 
     async handlePlaygroundConversations(agentId: string, organizationId: string, message: WidgetMessage, conversationId?: string) {
+        const start = Date.now()
         const widgetConversationAdapter = ConversationChannelFactory.create( ConversationChannel.PLAYGROUND )
         const widgetMessage: WidgetMessage = { ...message , organizationId }
         await widgetConversationAdapter.mapIncomingPayload(widgetMessage)
@@ -166,6 +169,7 @@ class ConversationService {
         const conversation = await conversationManager.getConversationById(conversationId)
 
         const response = await this.sendMessageToConversation(conversation, widgetConversationAdapter,{});
+        console.log("Playground message took", Date.now() - start, "ms")
         return response;
     }
 
@@ -196,45 +200,46 @@ class ConversationService {
         }
 
         await this.sendMessageToConversation(conversation, whatsappConversationAdapter,{ phone_number:customerPhone })
-        console.log("=== handleWhatsappMessage ended at", Date.now() - start, "ms")
+        console.log("Whatsapp message took", Date.now() - start, "ms")
     }
 
     async handleMessengerMessage( messengerPageId: string, senderId: string ) {
+        const start = Date.now()
+        let newCustomer: Customer | null = null
         const customerManager = getCustomerManager(true)
-        const conversationManager = getConversationManager(true);
-        const messengerAccountManagerAdmin = getMessengerAccountManager(true);
+        const { messenger_account: messengerAccount, customer, conversation } = await rpcService.getMessengerConversationDetail( messengerPageId, senderId )
 
-        const customer = await customerManager.upsertAndReturn({
+        if ( ! messengerAccount ) throw new Error("Messenger account not found")
+
+        if ( ! customer ) {
+            newCustomer = await customerManager.upsertAndReturn({
             messenger_user_id: senderId,
-        },"messenger_user_id")
+             },"messenger_user_id")
+        }
 
-        const messengerAccount = await messengerAccountManagerAdmin.getMessengerAccountByMessengerPageId( messengerPageId )
-        const conversation = await conversationManager.getConversationByCustomerIdAndAgentId(customer.id, messengerAccount.agent_id)
+        const customerId = newCustomer ? newCustomer.id : customer.id
         const  messengerConversationAdapter = ConversationChannelFactory.create(ConversationChannel.MESSENGER, { messengerPageId, senderId })
 
         await messengerConversationAdapter.mapIncomingPayload()
 
         if ( ! conversation ) {
-            if ( ! messengerAccount ) throw new Error("Messenger account not found")
-
             const { agent_id, organization_id } = messengerAccount
-            await this.initiateConversation(agent_id, organization_id,{messenger_user_id:senderId}, messengerConversationAdapter,customer.id )
-           
+            
+            await this.initiateConversation(agent_id, organization_id,{messenger_user_id:senderId}, messengerConversationAdapter, customerId )
             return
         }
         
         await this.sendMessageToConversation(conversation, messengerConversationAdapter, { messenger_user_id:senderId })
+        console.log("Messenger message took", Date.now() - start, "ms")
     }
 
     async handleInstagramMessage( instagramAccountId: string, senderId: string ) {
+        const start = Date.now()
         let newCustomer: Customer | null = null
         const customerManager = getCustomerManager(true)
-        const start = Date.now()
-        const data = await rpcService.getInstagramConversationDetail(instagramAccountId, senderId)
-        const { instagram_account, customer, conversation } = data
-        const instagramConversationDetailEnd = Date.now()
-        console.log("data received->", data)
-        console.log("instagram conversation detail found at", instagramConversationDetailEnd - start, "ms")
+
+        const { instagram_account, customer, conversation } = await rpcService.getInstagramConversationDetail(instagramAccountId, senderId)
+        
         
         if ( ! customer ) {
             const createCustomer: CreateInstagramCustomer = {
@@ -254,7 +259,7 @@ class ConversationService {
         }
 
         await this.sendMessageToConversation(conversation, instagramConversationAdapter,{ instagram_account_id:senderId })
-        console.log("=== handleInstagramMessage ended at", Date.now() - start, "ms")
+        console.log("Instagram message took", Date.now() - start, "ms")
     }
         
     async sendHumanMessageToConversation(conversationId: string, message: string) {

@@ -103,21 +103,13 @@ export class InstagramConversation extends BaseConversation {
     async processIcomingMessages(conversation: Conversation): Promise<ConversationDetail> {
         if (!this.instagramAccount || !this.senderId || !this.instagramAccountId) throw new Error("Instagram account, sender ID and instagram account ID are required");
 
-        const processIncomingMessagesStart = Date.now()
         waitUntil(this.processIncomingMessages(conversation))
 
-        const processIncomingMessagesEnd = Date.now()
-        console.log("process incoming messages took", processIncomingMessagesEnd - processIncomingMessagesStart, "ms")
-
         const aiConversationDetail = await this.trasnferMessagesToAI(conversation, conversation.agent_id) as ConversationDetail
-
-        const aiConversationDetailEnd = Date.now()
       
         if (conversation.status === ConversationStatus.AI && aiConversationDetail) {
             await this.sendMessageToChannel(aiConversationDetail)
         }
-
-        const idsStart = Date.now()
 
         const ids = this.messages.map((message) => {
             const instagramMetadata = message.metadata as InstagramMediaMetadata
@@ -125,9 +117,6 @@ export class InstagramConversation extends BaseConversation {
         })
 
         waitUntil(this.removeMessagesFromCache(this.instagramAccountId, this.senderId, ids))
-
-        const idsEnd = Date.now()
-        console.log("ids took", idsEnd - idsStart, "ms")
 
         return aiConversationDetail
     }
