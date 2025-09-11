@@ -5,7 +5,7 @@ import { fastApiRestApiService, Message, ToolUsed } from "../fast-api.rest-api.s
 import { getConversationDetailToolCallManager } from "../../models/conversation_detail_tool_call.repository";
 import { ConversationDetailToolCall } from "../../models/conversation_detail_tool_call.repository";
 import { waitUntil } from "@vercel/functions";
-  
+import { randomUUID } from "crypto";
   export abstract class BaseConversation {
     constructor(public readonly channel: ConversationChannel) {}
 
@@ -22,7 +22,7 @@ import { waitUntil } from "@vercel/functions";
       const conversationDetail = await conversationDetailManagerAdmin.createConversationDetail(detail)
 
       if (  detail.sender_type === SenderDetailType.AI && tools_used?.length ) {
-        await this.createConversationDetailToolCalls( conversationDetail.id as number, tools_used, sources );
+        await this.createConversationDetailToolCalls( conversationDetail.id as string, tools_used, sources );
       }
 
       return conversationDetail
@@ -34,7 +34,7 @@ import { waitUntil } from "@vercel/functions";
       return conversationDetail
     }
   
-    private async createConversationDetailToolCalls( conversationDetailId: number,tools: ToolUsed[], sources: string[] = [] ) {
+    private async createConversationDetailToolCalls( conversationDetailId: string,tools: ToolUsed[], sources: string[] = [] ) {
       const conversationDetailToolCallManagerAdmin = getConversationDetailToolCallManager(true)
     
       const rows: ConversationDetailToolCall[] = tools.map((t) => ({
@@ -72,7 +72,6 @@ import { waitUntil } from "@vercel/functions";
       }
 
       return detail as ConversationDetail;
-      
     }
 
     async trasnferMessagesToAI( conversation: Conversation, agentId: string, metadata:object = {} ) {
@@ -86,6 +85,7 @@ import { waitUntil } from "@vercel/functions";
       console.log("AI call took", aiCallEnd - aiCallStart, "ms")
   
       const aiDetail: ConversationDetail = {
+        id: randomUUID(),
         conversation_id: conversationId,
         message: ai.message,
         sender_type: SenderDetailType.AI,
@@ -93,7 +93,8 @@ import { waitUntil } from "@vercel/functions";
         request_tokens: ai.usage.request_tokens,
         response_tokens: ai.usage.response_tokens,
         cached_tokens: ai.usage?.details?.cached_tokens || 0,
-        no_of_requests: ai.usage.requests
+        no_of_requests: ai.usage.requests,
+        created_at:new Date().toISOString()
       };
 
       waitUntil(this.saveAndBroadcast(aiDetail, ai.tools_used, ai.sources));

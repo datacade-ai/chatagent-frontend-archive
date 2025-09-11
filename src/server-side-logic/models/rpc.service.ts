@@ -28,6 +28,12 @@ class RpcService {
         if (error) throw error
         return data[0] as unknown as { whatsapp_account: WhatsappAccount, customer:Customer , conversation:Conversation }
     }
+
+    async getWidgetConversationDetail( widgetUserId: string, agentId: string) {
+        const { data, error } = await this.supabase.rpc('get_widget_context', { p_widget_user_id: widgetUserId, p_agent_id: agentId })
+        if (error) throw error
+        return data[0] as unknown as { customer:Customer , conversation:Conversation }
+    }
 }
 
 export const rpcService = new RpcService()  

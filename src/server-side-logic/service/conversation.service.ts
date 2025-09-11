@@ -11,7 +11,6 @@ import {
     Conversation
 } from "../models/conversation.repository";
 import { fastApiRestApiService} from "./fast-api.rest-api.service";
-import { getWhatsappAccountManager } from "../models/whatsapp_account.repository";
 import { CreateInstagramCustomer, Customer, getCustomerManager } from "../models/customer.repository";
 import { APISource } from "@/enum/api.channel.enum";
 import { getSubscriptionOrganizationManager } from "../models/subscription_organization.repository";
@@ -126,19 +125,19 @@ class ConversationService {
     }
 
     async handleWidgetMessage(agentId: string, organizationId: string, message: WidgetMessage, widgetUserId: string) {
+        console.log("widget user id ->", widgetUserId)
+        const start = Date.now()
+
         let customer: Customer | null = null
         const customerManager = getCustomerManager(true)
-
-        customer = await customerManager.getCustomerByWidgetUserId(widgetUserId)
-
-        if ( ! customer ) {
+        const { conversation, customer: widgetCustomer } = await rpcService.getWidgetConversationDetail(widgetUserId, agentId)
+        
+        if ( ! widgetCustomer ) {
             customer = await customerManager.createCustomer({ widget_user_id: widgetUserId })
         }
 
-        const customerId = customer.id
-        const conversationManager = getConversationManager(true)
-        const conversation = await conversationManager.getConversationByCustomerIdAndAgentId(customerId, agentId)
-
+        const customerId = widgetCustomer ? widgetCustomer.id : customer?.id
+        
         const widgetConversationAdapter = ConversationChannelFactory.create( ConversationChannel.WIDGET )
         const widgetMessage: WidgetMessage = { ...message , organizationId }
         await widgetConversationAdapter.mapIncomingPayload(widgetMessage)
@@ -149,15 +148,18 @@ class ConversationService {
         }
 
         const response = await this.sendMessageToConversation(conversation, widgetConversationAdapter,{});
+        console.log("=== handleWidgetMessage ended at", Date.now() - start, "ms")
         return response;
     }
 
     async handlePlaygroundConversations(agentId: string, organizationId: string, message: WidgetMessage, conversationId?: string) {
+        const start = Date.now()
+
         const widgetConversationAdapter = ConversationChannelFactory.create( ConversationChannel.PLAYGROUND )
         const widgetMessage: WidgetMessage = { ...message , organizationId }
         await widgetConversationAdapter.mapIncomingPayload(widgetMessage)
 
-        if (!conversationId) {
+        if ( ! conversationId ) {
             const response = await this.initiateConversation(agentId, organizationId, {} , widgetConversationAdapter);
             return response;
         } 
@@ -166,6 +168,7 @@ class ConversationService {
         const conversation = await conversationManager.getConversationById(conversationId)
 
         const response = await this.sendMessageToConversation(conversation, widgetConversationAdapter,{});
+        console.log("=== handlePlaygroundConversations ended at", Date.now() - start, "ms")
         return response;
     }
 
