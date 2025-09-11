@@ -60,7 +60,7 @@ export class MessengerConversation extends BaseConversation {
             }
 
             else if ( [ MessageType.IMAGE, MessageType.AUDIO ].includes(messageType) && mediaId && this.messengerPageId ) {
-                waitUntil(uploadMedia({ mediaId,organizationId, mediaType: messageType }))
+                const mediaUpload = await uploadMedia({ mediaId,organizationId, mediaType: messageType })
                 this.messages.push({
                     channel: this.channel,
                     messageType: messageType,
@@ -68,7 +68,8 @@ export class MessengerConversation extends BaseConversation {
                     metadata: {
                         id: messageId,
                         mediaId,
-                        mime_type: mimeType || ""
+                        mime_type: mimeType || "",
+                        fileUrl: mediaUpload?.data?.fullPath
                     }
                 })
             }

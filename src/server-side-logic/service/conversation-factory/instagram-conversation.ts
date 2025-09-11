@@ -63,7 +63,7 @@ export class InstagramConversation extends BaseConversation {
             }
 
             else if ([MessageType.IMAGE, MessageType.AUDIO].includes(messageType) && mediaId && this.instagramAccountId) {
-                waitUntil(uploadMedia({ mediaId, organizationId, mediaType: messageType }))
+                const mediaUpload = await uploadMedia({ mediaId, organizationId, mediaType: messageType })
                 this.messages.push({
                     channel: this.channel,
                     messageType: messageType,
@@ -71,7 +71,8 @@ export class InstagramConversation extends BaseConversation {
                     metadata: {
                         id: messageId,
                         mediaId,
-                        mime_type: mimeType as string
+                        mime_type: mimeType as string,
+                        fileUrl: mediaUpload?.data?.fullPath
                     }
                 })
             }
