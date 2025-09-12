@@ -87,9 +87,10 @@ export class InstagramConversation extends BaseConversation {
             const conversation = await conversationManager.getConversationWithCustomerDetails(detail.conversation_id)
             this.instagramAccount = await instagramAccountManagerAdmin.getInstagramAccountByAgentId(conversation.agent_id)
             this.senderId = conversation.customer.instagram_account_id
+
         }
 
-        if (! this.senderId || ! this.instagramAccountId) throw new Error("Sender ID and instagram account ID are required");
+        if (! this.senderId || ! this.instagramAccount ) throw new Error("Sender ID and instagram account ID are required");
 
         const payload = {
             instagramAccountId: this.instagramAccount.instagram_user_id,
