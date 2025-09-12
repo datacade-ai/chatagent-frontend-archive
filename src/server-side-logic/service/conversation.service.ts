@@ -280,7 +280,7 @@ class ConversationService {
         return createHumanConversationDetail
     }
 
-    async changeStatusToHuman(conversationId: string, apiChannel:APISource ) {
+    async changeStatusToHuman(conversationId: string, apiChannel:APISource, userId?: string ) {
         let manager:ConversationManager = getConversationManager();
         let handedoffBy:ConversationHandoverBy = ConversationHandoverBy.AI
         let sendNotificationToChannel:boolean = true
@@ -303,6 +303,23 @@ class ConversationService {
         const { status, channel, organization_id, agent_id } = conversation
 
         if (status !== ConversationStatus.AI) throw new Error("Conversation is not an AI conversation")
+        
+        let assignedUserId: string | null = null;
+        if (apiChannel === APISource.INTERNAL && handedoffBy === ConversationHandoverBy.AI) {
+            try {
+                assignedUserId = await this.findLeastLoadedUser(organization_id);
+                await this.assignConversationToUser(conversationId, assignedUserId);
+            } catch (error) {
+                console.error('Failed to assign conversation to user:', error);
+            }
+        } else if (apiChannel === APISource.USER && handedoffBy === ConversationHandoverBy.HUMAN && userId) {
+            try {
+                assignedUserId = userId;
+                await this.assignConversationToUser(conversationId, assignedUserId);
+            } catch (error) {
+                console.error('Failed to assign conversation to user:', error);
+            }
+        }
         
         const summary = await this.summarizeConversation(conversationId)
         await Promise.all([
@@ -460,6 +477,15 @@ class ConversationService {
                 created_at: d.created_at,
             })),
         }
+    }
+    private async findLeastLoadedUser(organizationId: string): Promise<string> {
+        const conversationManager = getConversationManager(true);
+        return conversationManager.findLeastLoadedUser(organizationId);
+    }
+
+    private async assignConversationToUser(conversationId: string, userId: string): Promise<void> {
+        const conversationManager = getConversationManager(true);
+        await conversationManager.assignConversationToUser(conversationId, userId);
     }
 }
 
