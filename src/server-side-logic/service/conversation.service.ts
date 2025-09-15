@@ -281,12 +281,34 @@ class ConversationService {
     }
 
     async changeStatusToHuman(conversationId: string, apiChannel:APISource, userId?: string ) {
-        // Determine handoff configuration based on API source
-        const isInternal = apiChannel === APISource.INTERNAL;
-        const manager = getConversationManager(isInternal);
-        const handedoffBy = isInternal ? ConversationHandoverBy.AI : ConversationHandoverBy.HUMAN;
-        const sendNotificationToChannel = !isInternal;
-        
+        let manager:ConversationManager = getConversationManager();
+        let handedoffBy:ConversationHandoverBy = ConversationHandoverBy.AI
+        let sendNotificationToChannel:boolean = true
+        let assignedUserId: string | null = null;
+
+        if ( apiChannel === APISource.INTERNAL ) {
+            manager = getConversationManager(true);
+            handedoffBy = ConversationHandoverBy.AI
+            sendNotificationToChannel = false
+            
+            try {
+                const conversation = await manager.getConversationById(conversationId)
+                if (!conversation) throw new Error("Conversation not found")
+                assignedUserId = await this.findLeastLoadedUser(conversation.organization_id);
+            } catch (error) {
+                console.error('Failed to find user for assignment:', error);
+            }
+        } 
+
+        else if ( apiChannel === APISource.USER ) {
+            manager = getConversationManager();
+            handedoffBy = ConversationHandoverBy.HUMAN
+            
+            if (userId) {
+                assignedUserId = userId;
+            }
+        }
+
         const conversation = await manager.getConversationById(conversationId) 
 
         if( ! conversation ) throw new Error("Conversation not found")
@@ -294,20 +316,6 @@ class ConversationService {
         const { status, channel, organization_id, agent_id } = conversation
 
         if (status !== ConversationStatus.AI) throw new Error("Conversation is not an AI conversation")
-        
-        // Determine assigned user based on handoff type
-        let assignedUserId: string | null = null;
-        try {
-            if (isInternal) {
-                // AI-initiated handoff: find least loaded user
-                assignedUserId = await this.findLeastLoadedUser(organization_id);
-            } else if (userId) {
-                // Human-initiated handoff: assign to specific user
-                assignedUserId = userId;
-            }
-        } catch (error) {
-            console.error('Failed to find user for assignment:', error);
-        }
         
         const summary = await this.summarizeConversation(conversationId)
         
