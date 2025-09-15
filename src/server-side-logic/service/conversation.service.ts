@@ -281,20 +281,11 @@ class ConversationService {
     }
 
     async changeStatusToHuman(conversationId: string, apiChannel:APISource, userId?: string ) {
-        let manager:ConversationManager = getConversationManager();
-        let handedoffBy:ConversationHandoverBy = ConversationHandoverBy.AI
-        let sendNotificationToChannel:boolean = true
-
-        if ( apiChannel === APISource.INTERNAL ) {
-            manager = getConversationManager(true);
-            handedoffBy = ConversationHandoverBy.AI
-            sendNotificationToChannel = false
-        } 
-
-        else if ( apiChannel === APISource.USER ) {
-            manager = getConversationManager();
-            handedoffBy = ConversationHandoverBy.HUMAN
-        }
+        // Determine handoff configuration based on API source
+        const isInternal = apiChannel === APISource.INTERNAL;
+        const manager = getConversationManager(isInternal);
+        const handedoffBy = isInternal ? ConversationHandoverBy.AI : ConversationHandoverBy.HUMAN;
+        const sendNotificationToChannel = !isInternal;
         
         const conversation = await manager.getConversationById(conversationId) 
 
@@ -304,30 +295,47 @@ class ConversationService {
 
         if (status !== ConversationStatus.AI) throw new Error("Conversation is not an AI conversation")
         
+        // Determine assigned user based on handoff type
         let assignedUserId: string | null = null;
-        if (apiChannel === APISource.INTERNAL && handedoffBy === ConversationHandoverBy.AI) {
-            try {
+        try {
+            if (isInternal) {
+                // AI-initiated handoff: find least loaded user
                 assignedUserId = await this.findLeastLoadedUser(organization_id);
-                await this.assignConversationToUser(conversationId, assignedUserId);
-            } catch (error) {
-                console.error('Failed to assign conversation to user:', error);
-            }
-        } else if (apiChannel === APISource.USER && handedoffBy === ConversationHandoverBy.HUMAN && userId) {
-            try {
+            } else if (userId) {
+                // Human-initiated handoff: assign to specific user
                 assignedUserId = userId;
-                await this.assignConversationToUser(conversationId, assignedUserId);
-            } catch (error) {
-                console.error('Failed to assign conversation to user:', error);
             }
+        } catch (error) {
+            console.error('Failed to find user for assignment:', error);
         }
         
         const summary = await this.summarizeConversation(conversationId)
-        await Promise.all([
-            manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary: summary.summary, sentiment: summary.sentiment, handoff_by: handedoffBy, handoff_at: new Date()  }),
+        
+        // conversation update object
+        const conversationUpdate = {
+            status: ConversationStatus.HUMAN, 
+            summary: summary.summary, 
+            sentiment: summary.sentiment, 
+            handoff_by: handedoffBy, 
+            handoff_at: new Date(),
+            ...(assignedUserId && { handed_off_to: assignedUserId })
+        }
+        
+        const operations = [
+            manager.updateConversation(conversationId, conversationUpdate),
             ...( sendNotificationToChannel ? [this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, organization_id)] : []),
             ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, organization_id)),
             ...( !sendNotificationToChannel ? [ supabaseChannels.sendOrganizationMessage(organization_id, conversationId, NotificationType.HUMAN_HANDOFF, agent_id )] : [])
-        ])
+        ]
+        
+        // Adding user count update if user is assigned
+        if (assignedUserId) {
+            const currentCount = await manager.getUserHandedOffCount(assignedUserId);
+            const newCount = currentCount + 1;
+            operations.push(manager.updateUserHandedOffCount(assignedUserId, newCount));
+        }
+        
+        await Promise.all(operations)
 
         return conversation
     }
@@ -481,11 +489,6 @@ class ConversationService {
     private async findLeastLoadedUser(organizationId: string): Promise<string> {
         const conversationManager = getConversationManager(true);
         return conversationManager.findLeastLoadedUser(organizationId);
-    }
-
-    private async assignConversationToUser(conversationId: string, userId: string): Promise<void> {
-        const conversationManager = getConversationManager(true);
-        await conversationManager.assignConversationToUser(conversationId, userId);
     }
 }
 

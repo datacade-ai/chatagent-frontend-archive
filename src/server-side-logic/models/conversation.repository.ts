@@ -78,6 +78,30 @@ export class ConversationManager extends BaseManager<Conversation> {
     return this.update({ id: conversationId }, conversation)
   }
 
+  async getUserHandedOffCount(userId: string): Promise<number> {
+    const client = await this.getClient()
+    
+    const { data, error } = await client
+      .from('users')
+      .select('handed_off_count')
+      .eq('user_id', userId)
+      .single()
+
+    if (error) throw error
+    return data.handed_off_count || 0
+  }
+
+  async updateUserHandedOffCount(userId: string, newCount: number): Promise<void> {
+    const client = await this.getClient()
+    
+    const { error } = await client
+      .from('users')
+      .update({ handed_off_count: newCount })
+      .eq('user_id', userId)
+
+    if (error) throw error
+  }
+
   async getOpenConversations() {
     return this.findMany(
       { is_closed: false },
@@ -164,37 +188,6 @@ export class ConversationManager extends BaseManager<Conversation> {
     return data.user_id
   }
 
-  async assignConversationToUser(conversationId: string, userId: string): Promise<void> {
-    const client = await this.getClient()
-
-    // First, get current handed_off_count for the user
-    const { data: userData, error: userFetchError } = await client
-      .from('users')
-      .select('handed_off_count')
-      .eq('user_id', userId)
-      .single()
-
-    if (userFetchError) throw userFetchError
-
-    const currentCount = userData.handed_off_count || 0
-    const newCount = currentCount + 1
-
-    // Update conversation with assigned user
-      const { error: conversationError } = await client
-      .from('conversations')
-      .update({ handed_off_to: userId })
-      .eq('id', conversationId)
-
-    if (conversationError) throw conversationError
-
-    // Update user's handed_off_count
-    const { error: userError } = await client
-      .from('users')
-      .update({ handed_off_count: newCount })
-      .eq('user_id', userId)
-
-    if (userError) throw userError
-  }
 
 }
 
