@@ -63,7 +63,7 @@ export class InstagramConversation extends BaseConversation {
             }
 
             else if ([MessageType.IMAGE, MessageType.AUDIO].includes(messageType) && mediaId && this.instagramAccountId) {
-                waitUntil(uploadMedia({ mediaId, organizationId, mediaType: messageType }))
+                const mediaUpload = await uploadMedia({ mediaId, organizationId, mediaType: messageType })
                 this.messages.push({
                     channel: this.channel,
                     messageType: messageType,
@@ -71,7 +71,8 @@ export class InstagramConversation extends BaseConversation {
                     metadata: {
                         id: messageId,
                         mediaId,
-                        mime_type: mimeType as string
+                        mime_type: mimeType as string,
+                        fileUrl: mediaUpload?.data?.fullPath
                     }
                 })
             }
@@ -86,9 +87,10 @@ export class InstagramConversation extends BaseConversation {
             const conversation = await conversationManager.getConversationWithCustomerDetails(detail.conversation_id)
             this.instagramAccount = await instagramAccountManagerAdmin.getInstagramAccountByAgentId(conversation.agent_id)
             this.senderId = conversation.customer.instagram_account_id
+
         }
 
-        if (! this.senderId || ! this.instagramAccountId) throw new Error("Sender ID and instagram account ID are required");
+        if (! this.senderId || ! this.instagramAccount ) throw new Error("Sender ID and instagram account ID are required");
 
         const payload = {
             instagramAccountId: this.instagramAccount.instagram_user_id,
@@ -103,21 +105,13 @@ export class InstagramConversation extends BaseConversation {
     async processIcomingMessages(conversation: Conversation): Promise<ConversationDetail> {
         if (!this.instagramAccount || !this.senderId || !this.instagramAccountId) throw new Error("Instagram account, sender ID and instagram account ID are required");
 
-        const processIncomingMessagesStart = Date.now()
         waitUntil(this.processIncomingMessages(conversation))
 
-        const processIncomingMessagesEnd = Date.now()
-        console.log("process incoming messages took", processIncomingMessagesEnd - processIncomingMessagesStart, "ms")
-
         const aiConversationDetail = await this.trasnferMessagesToAI(conversation, conversation.agent_id) as ConversationDetail
-
-        const aiConversationDetailEnd = Date.now()
       
         if (conversation.status === ConversationStatus.AI && aiConversationDetail) {
             await this.sendMessageToChannel(aiConversationDetail)
         }
-
-        const idsStart = Date.now()
 
         const ids = this.messages.map((message) => {
             const instagramMetadata = message.metadata as InstagramMediaMetadata
@@ -125,9 +119,6 @@ export class InstagramConversation extends BaseConversation {
         })
 
         waitUntil(this.removeMessagesFromCache(this.instagramAccountId, this.senderId, ids))
-
-        const idsEnd = Date.now()
-        console.log("ids took", idsEnd - idsStart, "ms")
 
         return aiConversationDetail
     }
