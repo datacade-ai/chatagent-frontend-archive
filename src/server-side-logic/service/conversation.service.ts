@@ -175,7 +175,6 @@ class ConversationService {
     }
 
     async handleWhatsappMessage( phoneNumberId: string, customerPhone: string, customerName?: string ) {
-        const start = Date.now()
         let newCustomer: Customer | null = null
         const customerManager = getCustomerManager(true)
         const { whatsapp_account: whatsappAccount, customer, conversation } = await rpcService.getWhatsappConversationDetail(phoneNumberId, customerPhone)
@@ -188,9 +187,7 @@ class ConversationService {
             },"whatsapp_phone_number_id,whatsapp_phone_number")
         }
 
-
-       
-        const whatsappConversationAdapter = ConversationChannelFactory.create(ConversationChannel.WHATSAPP, { phoneNumberId, customerPhone }) as WhatsappConversation;
+        const whatsappConversationAdapter = ConversationChannelFactory.create(ConversationChannel.WHATSAPP, { whatsappAccount , customerPhone }) as WhatsappConversation;
 
         await whatsappConversationAdapter.mapIncomingPayload()
 
@@ -198,15 +195,14 @@ class ConversationService {
             if ( ! whatsappAccount ) throw new Error("Whatsapp account not found")
 
             const { agent_id, organization_id } = whatsappAccount
+            const customerId =  customer ? customer.id : newCustomer?.id
 
-            // Format phone number using agent's configuration
             const formattedPhoneNumber = await whatsappConversationAdapter.formatPhoneNumberForAgent(customerPhone, agent_id)
 
-            await this.initiateConversation(agent_id, organization_id,{phone_number: formattedPhoneNumber}, whatsappConversationAdapter,customer.id )
+            await this.initiateConversation(agent_id, organization_id,{phone_number: formattedPhoneNumber}, whatsappConversationAdapter,customerId )
             return
         }
 
-        // Format phone number for existing conversation
         const formattedPhoneNumber = await whatsappConversationAdapter.formatPhoneNumberForAgent(customerPhone, conversation.agent_id)
 
         await this.sendMessageToConversation(conversation, whatsappConversationAdapter,{phone_number: formattedPhoneNumber})
@@ -333,7 +329,6 @@ class ConversationService {
         
         const summary = await this.summarizeConversation(conversationId)
         
-        // conversation update object
         const conversationUpdate = {
             status: ConversationStatus.HUMAN, 
             summary: summary.summary, 
@@ -350,7 +345,6 @@ class ConversationService {
             ...( !sendNotificationToChannel ? [ supabaseChannels.sendOrganizationMessage(organization_id, conversationId, NotificationType.HUMAN_HANDOFF, agent_id )] : [])
         ]
         
-        // Adding user count update if user is assigned
         if (assignedUserId) {
             const currentCount = await manager.getUserHandedOffCount(assignedUserId);
             const newCount = currentCount + 1;
