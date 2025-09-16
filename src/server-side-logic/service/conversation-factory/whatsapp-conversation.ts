@@ -61,16 +61,7 @@ export class WhatsappConversation extends BaseConversation {
         if (!account) throw new Error("Whatsapp account not found");
         this.whatsappAccount = account;
 
-        const messages: WhatsappWebhookMessage[] = [{
-            phoneNumberId: 'REDACTED',
-            customerPhone: 'REDACTED',
-            customerName: "John Doe",
-            text: "Hello",
-            messageId: "message_123",
-            mediaId: null,
-            messageType: MessageType.TEXT,
-            mimeType: "text/plain"
-        }]
+        const messages: WhatsappWebhookMessage[] = await this.getMessagesFromRedis();
 
         if (! messages.length ) throw new Error(" No messages found"); 
 
