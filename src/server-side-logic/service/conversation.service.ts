@@ -285,22 +285,35 @@ class ConversationService {
         return createHumanConversationDetail
     }
 
-    async changeStatusToHuman(conversationId: string, apiChannel:APISource ) {
+    async changeStatusToHuman(conversationId: string, apiChannel:APISource, userId?: string ) {
         let manager:ConversationManager = getConversationManager();
         let handedoffBy:ConversationHandoverBy = ConversationHandoverBy.AI
         let sendNotificationToChannel:boolean = true
+        let assignedUserId: string | null = null;
 
         if ( apiChannel === APISource.INTERNAL ) {
             manager = getConversationManager(true);
             handedoffBy = ConversationHandoverBy.AI
             sendNotificationToChannel = false
+            
+            try {
+                const conversation = await manager.getConversationById(conversationId)
+                if (!conversation) throw new Error("Conversation not found")
+                assignedUserId = await this.findLeastLoadedUser(conversation.organization_id);
+            } catch (error) {
+                console.error('Failed to find user for assignment:', error);
+            }
         } 
 
         else if ( apiChannel === APISource.USER ) {
             manager = getConversationManager();
             handedoffBy = ConversationHandoverBy.HUMAN
+            
+            if (userId) {
+                assignedUserId = userId;
+            }
         }
-        
+
         const conversation = await manager.getConversationById(conversationId) 
 
         if( ! conversation ) throw new Error("Conversation not found")
@@ -310,12 +323,32 @@ class ConversationService {
         if (status !== ConversationStatus.AI) throw new Error("Conversation is not an AI conversation")
         
         const summary = await this.summarizeConversation(conversationId)
-        await Promise.all([
-            manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary: summary.summary, sentiment: summary.sentiment, handoff_by: handedoffBy, handoff_at: new Date()  }),
+        
+        // conversation update object
+        const conversationUpdate = {
+            status: ConversationStatus.HUMAN, 
+            summary: summary.summary, 
+            sentiment: summary.sentiment, 
+            handoff_by: handedoffBy, 
+            handoff_at: new Date(),
+            ...(assignedUserId && { handed_off_to: assignedUserId })
+        }
+        
+        const operations = [
+            manager.updateConversation(conversationId, conversationUpdate),
             ...( sendNotificationToChannel ? [this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, organization_id)] : []),
             ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, organization_id)),
             ...( !sendNotificationToChannel ? [ supabaseChannels.sendOrganizationMessage(organization_id, conversationId, NotificationType.HUMAN_HANDOFF, agent_id )] : [])
-        ])
+        ]
+        
+        // Adding user count update if user is assigned
+        if (assignedUserId) {
+            const currentCount = await manager.getUserHandedOffCount(assignedUserId);
+            const newCount = currentCount + 1;
+            operations.push(manager.updateUserHandedOffCount(assignedUserId, newCount));
+        }
+        
+        await Promise.all(operations)
 
         return conversation
     }
@@ -345,16 +378,29 @@ class ConversationService {
 
         if( ! conversation ) throw new Error("Conversation not found")
 
-        const { is_closed, channel, organization_id } = conversation
+        const { is_closed, channel, organization_id, handed_off_to } = conversation
 
         if ( is_closed === isClosed) throw new Error(`Conversation is already ${ isClosed ? "open" : "closed" }`)
        
         const summary = await this.summarizeConversation(conversationId)
-        await Promise.all([
+        
+        const operations = [
             manager.updateConversation(conversationId, { is_closed: isClosed, summary: summary.summary, sentiment: summary.sentiment, closed_by: closedBy, closed_at: new Date() }),
             ...( sendNotificationToChannel ? [ this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open" }`, channel, conversationId, organization_id )] : [] ),
             ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, organization_id))
-        ])
+        ]
+
+        if (isClosed && handed_off_to) {
+            try {
+                const currentCount = await manager.getUserHandedOffCount(handed_off_to);
+                const newCount = Math.max(0, currentCount - 1); // Ensure count doesn't go below 0
+                operations.push(manager.updateUserHandedOffCount(handed_off_to, newCount));
+            } catch (error) {
+                console.error(`Failed to update handed_off_count for user ${handed_off_to}:`, error);
+            }
+        }
+
+        await Promise.all(operations)
 
         if ( ! isClosed ) return conversation
 
@@ -465,6 +511,10 @@ class ConversationService {
                 created_at: d.created_at,
             })),
         }
+    }
+    private async findLeastLoadedUser(organizationId: string): Promise<string> {
+        const conversationManager = getConversationManager(true);
+        return conversationManager.findLeastLoadedUser(organizationId);
     }
 }
 

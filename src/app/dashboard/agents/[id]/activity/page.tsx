@@ -135,10 +135,10 @@ export default function AgentActivity({ params }: AgentActivityProps) {
         return;
       }
 
-      // Get the user's organization ID
+      // Get the user's organization ID and role
       const { data: userData, error: userError } = await supabase
         .from("users")
-        .select("organization_id")
+        .select("organization_id, role")
         .eq("user_id", user.id)
         .single();
 
@@ -150,6 +150,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
       }
 
       const orgId = userData?.organization_id;
+      const userRole = userData?.role;
       setOrganizationId(orgId);
 
       // Build the base query
@@ -208,11 +209,24 @@ export default function AgentActivity({ params }: AgentActivityProps) {
         // If both are selected, no filter is applied (show all)
       }
 
-      // Handler filter (AI/human)
+      // Handler filter (AI/human) with role-based filtering
       if (activeFilters.handlers && activeFilters.handlers.length > 0) {
         const handlerStatuses = activeFilters.handlers.map(h => h=='human'? h.toLowerCase():h.toUpperCase());
-        countQuery = countQuery.in('status', handlerStatuses);
-        dataQuery = dataQuery.in('status', handlerStatuses);
+        
+        // Apply role-based filtering for human conversations
+        if (handlerStatuses.includes('human') && userRole === 'member') {
+          // For members, only show human conversations handed off to them
+          countQuery = countQuery.or(`and(status.eq.human,handed_off_to.eq.${user.id}),status.in.(${handlerStatuses.filter(h => h !== 'human').join(',')})`);
+          dataQuery = dataQuery.or(`and(status.eq.human,handed_off_to.eq.${user.id}),status.in.(${handlerStatuses.filter(h => h !== 'human').join(',')})`);
+        } else {
+          // For owners/admins or when not filtering human conversations, use normal filter
+          countQuery = countQuery.in('status', handlerStatuses);
+          dataQuery = dataQuery.in('status', handlerStatuses);
+        }
+      } else if (userRole === 'member') {
+        // If no handler filter is applied but user is a member, still apply role-based filtering for human conversations
+        countQuery = countQuery.or(`and(status.eq.human,handed_off_to.eq.${user.id}),status.eq.AI`);
+        dataQuery = dataQuery.or(`and(status.eq.human,handed_off_to.eq.${user.id}),status.eq.AI`);
       }
 
       // Date range filter
@@ -314,11 +328,12 @@ export default function AgentActivity({ params }: AgentActivityProps) {
 
       const { data: userData } = await supabase
         .from("users")
-        .select("organization_id")
+        .select("organization_id, role")
         .eq("user_id", user.id)
         .single();
 
       const orgId = userData?.organization_id;
+      const userRole = userData?.role;
       if (!orgId) return;
       
       // Subscribe to conversations table changes
@@ -337,52 +352,80 @@ export default function AgentActivity({ params }: AgentActivityProps) {
               console.log("New conversation inserted");
               // Only add the ticket if it belongs to this agent
               if (payload.new.agent_id === agentId) {
-                // Fetch the conversation with latest message data
-                const { data: newConversation } = await supabase
-                  .from("conversations")
-                  .select(`
-                    *,
-                    customer:customer_id(
-                      whatsapp_phone_number,
-                      name
-                    ),
-                    latest_message:conversation_details!conversation_id(
-                      message,
-                      sender_type,
-                      created_at
-                    )
-                  `)
-                  .eq("id", payload.new.id)
-                  .order('created_at', { foreignTable: 'conversation_details', ascending: false })
-                  .limit(1, { foreignTable: 'conversation_details' })
-                  .single();
+                // Apply role-based filtering for human conversations
+                const shouldShowConversation = payload.new.status === 'AI' || 
+                  (payload.new.status === 'human' && (userRole === 'owner' || userRole === 'admin' || payload.new.handed_off_to === user.id));
+                
+                if (shouldShowConversation) {
+                  // Fetch the conversation with latest message data
+                  const { data: newConversation } = await supabase
+                    .from("conversations")
+                    .select(`
+                      *,
+                      customer:customer_id(
+                        whatsapp_phone_number,
+                        name
+                      ),
+                      latest_message:conversation_details!conversation_id(
+                        message,
+                        sender_type,
+                        created_at
+                      )
+                    `)
+                    .eq("id", payload.new.id)
+                    .order('created_at', { foreignTable: 'conversation_details', ascending: false })
+                    .limit(1, { foreignTable: 'conversation_details' })
+                    .single();
 
-                if (newConversation) {
-                  const latestMessage = newConversation.latest_message?.[0];
-                  const conversationWithTimestamp = {
-                    ...newConversation,
-                    last_message: truncateMessage(latestMessage?.message || ''),
-                    latest_message_timestamp: latestMessage?.created_at || newConversation.updated_at || newConversation.created_at
-                  };
-                  
-                  setTickets((prev) => [conversationWithTimestamp, ...prev]);
-                  // Update total count when new conversation is added
-                  setTotalCount(prev => prev + 1);
+                  if (newConversation) {
+                    const latestMessage = newConversation.latest_message?.[0];
+                    const conversationWithTimestamp = {
+                      ...newConversation,
+                      last_message: truncateMessage(latestMessage?.message || ''),
+                      latest_message_timestamp: latestMessage?.created_at || newConversation.updated_at || newConversation.created_at
+                    };
+                    
+                    setTickets((prev) => [conversationWithTimestamp, ...prev]);
+                    // Update total count when new conversation is added
+                    setTotalCount(prev => prev + 1);
+                  }
                 }
               }
             } else if (payload.eventType === "UPDATE") {
               console.log("Conversation updated");
-              // Handle both status and is_resolved updates
-              setTickets((prev) =>
-                prev.map((ticket) =>
+              // Handle both status and is_resolved updates with role-based filtering
+              setTickets((prev) => {
+                const updatedTickets = prev.map((ticket) =>
                   ticket.id === payload.new.id ? {
                     ...ticket,
                     ...payload.new,
                     // If is_resolved is true, we don't need to show the status
                     status: payload.new.is_closed ? "complete" : payload.new.status
                   } as Conversation : ticket
-                )
-              );
+                );
+
+                // If conversation status changed to human and user is a member, check if they should see it
+                if (payload.new.status === 'human' && userRole === 'member' && payload.new.handed_off_to !== user.id) {
+                  // Remove conversation if it's not handed off to this user
+                  return updatedTickets.filter(ticket => ticket.id !== payload.new.id);
+                }
+
+                // If conversation was handed off to this user, add it if not already present
+                if (payload.new.status === 'human' && userRole === 'member' && payload.new.handed_off_to === user.id) {
+                  const existingTicket = updatedTickets.find(ticket => ticket.id === payload.new.id);
+                  if (!existingTicket) {
+                    // Add the conversation to the list
+                    return [...updatedTickets, {
+                      ...payload.new,
+                      status: payload.new.is_closed ? "complete" : payload.new.status,
+                      last_message: truncateMessage(''),
+                      latest_message_timestamp: payload.new.updated_at || payload.new.created_at
+                    } as Conversation];
+                  }
+                }
+
+                return updatedTickets;
+              });
             } else if (payload.eventType === "DELETE") {
               console.log("Conversation deleted");
               setTickets((prev) =>
@@ -410,44 +453,50 @@ export default function AgentActivity({ params }: AgentActivityProps) {
             // Check if this message belongs to a conversation for this agent
             const { data: conversation } = await supabase
               .from("conversations")
-              .select("agent_id, organization_id")
+              .select("agent_id, organization_id, status, handed_off_to")
               .eq("id", payload.new.conversation_id)
               .single();
 
             if (conversation && conversation.agent_id === agentId && conversation.organization_id === orgId) {
-              // Re-fetch the conversation with updated latest message
-              const { data: updatedConversation } = await supabase
-                .from("conversations")
-                .select(`
-                  *,
-                  customer:customer_id(
-                    whatsapp_phone_number,
-                    name
-                  ),
-                  latest_message:conversation_details!conversation_id(
-                    message,
-                    sender_type,
-                    created_at
-                  )
-                `)
-                .eq("id", payload.new.conversation_id)
-                .order('created_at', { foreignTable: 'conversation_details', ascending: false })
-                .limit(1, { foreignTable: 'conversation_details' })
-                .single();
+              // Apply role-based filtering for human conversations
+              const shouldShowConversation = conversation.status === 'AI' || 
+                (conversation.status === 'human' && (userRole === 'owner' || userRole === 'admin' || conversation.handed_off_to === user.id));
+              
+              if (shouldShowConversation) {
+                // Re-fetch the conversation with updated latest message
+                const { data: updatedConversation } = await supabase
+                  .from("conversations")
+                  .select(`
+                    *,
+                    customer:customer_id(
+                      whatsapp_phone_number,
+                      name
+                    ),
+                    latest_message:conversation_details!conversation_id(
+                      message,
+                      sender_type,
+                      created_at
+                    )
+                  `)
+                  .eq("id", payload.new.conversation_id)
+                  .order('created_at', { foreignTable: 'conversation_details', ascending: false })
+                  .limit(1, { foreignTable: 'conversation_details' })
+                  .single();
 
-              if (updatedConversation) {
-                const latestMessage = updatedConversation.latest_message?.[0];
-                const conversationWithTimestamp = {
-                  ...updatedConversation,
-                  last_message: truncateMessage(latestMessage?.message || ''),
-                  latest_message_timestamp: latestMessage?.created_at || updatedConversation.updated_at || updatedConversation.created_at
-                };
+                if (updatedConversation) {
+                  const latestMessage = updatedConversation.latest_message?.[0];
+                  const conversationWithTimestamp = {
+                    ...updatedConversation,
+                    last_message: truncateMessage(latestMessage?.message || ''),
+                    latest_message_timestamp: latestMessage?.created_at || updatedConversation.updated_at || updatedConversation.created_at
+                  };
 
-                setTickets((prev) => {
-                  // Remove the old conversation and add the updated one at the top
-                  const filtered = prev.filter(ticket => ticket.id !== payload.new.conversation_id);
-                  return [conversationWithTimestamp, ...filtered];
-                });
+                  setTickets((prev) => {
+                    // Remove the old conversation and add the updated one at the top
+                    const filtered = prev.filter(ticket => ticket.id !== payload.new.conversation_id);
+                    return [conversationWithTimestamp, ...filtered];
+                  });
+                }
               }
             }
           }
@@ -530,6 +579,19 @@ export default function AgentActivity({ params }: AgentActivityProps) {
     
     try {
       const supabase = createClient();
+      
+      // Get current user and their role
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data: userData } = await supabase
+        .from("users")
+        .select("role")
+        .eq("user_id", user.id)
+        .single();
+
+      const userRole = userData?.role;
+
       const { data, error } = await supabase
         .from("conversations")
         .select(`
@@ -563,6 +625,15 @@ export default function AgentActivity({ params }: AgentActivityProps) {
       }
 
       if (data) {
+        // Apply role-based filtering
+        const shouldShowConversation = data.status === 'AI' || 
+          (data.status === 'human' && (userRole === 'owner' || userRole === 'admin' || data.handed_off_to === user.id));
+        
+        if (!shouldShowConversation) {
+          console.log('User does not have permission to view this conversation');
+          return;
+        }
+
         const latestMessage = data.latest_message?.[0];
         const conversationWithTimestamp = {
           ...data,
