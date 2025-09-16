@@ -17,7 +17,7 @@ export abstract class BaseConversation {
     abstract messages: Message[];
 
     abstract mapIncomingPayload(raw?: unknown): Promise<void>;
-    abstract processIcomingMessages(conversation:Conversation,metadata:ConversationMetadata): Promise<ConversationDetail>;
+    abstract processIcomingMessages(conversation:Conversation,metadata:object): Promise<ConversationDetail>;
     abstract sendMessageToChannel(detail: ConversationDetail): Promise<void>;
     abstract sendNotificationToChannel(text: string, conversationId: string): Promise<void>;
     abstract sendHumanMessageToChannel(detail: ConversationDetail): Promise<void>;
