@@ -17,6 +17,7 @@ import { APISource } from "@/enum/api.channel.enum";
 import { getSubscriptionOrganizationManager } from "../models/subscription_organization.repository";
 import { BaseConversation } from "./conversation-factory/base.conversation";
 import { ConversationChannelFactory } from "./conversation-factory/factory";
+import { WhatsappConversation } from "./conversation-factory/whatsapp-conversation";
 import { WidgetMessage } from "../interface/widget.message.interface";
 import { conversationTagService } from "./conversation-tag.service";
 import { agentService } from "./agent.service";
@@ -187,7 +188,9 @@ class ConversationService {
             },"whatsapp_phone_number_id,whatsapp_phone_number")
         }
 
-        const whatsappConversationAdapter = ConversationChannelFactory.create(ConversationChannel.WHATSAPP, { whatsappAccount, customerPhone })
+
+       
+        const whatsappConversationAdapter = ConversationChannelFactory.create(ConversationChannel.WHATSAPP, { phoneNumberId, customerPhone }) as WhatsappConversation;
 
         await whatsappConversationAdapter.mapIncomingPayload()
 
@@ -195,12 +198,18 @@ class ConversationService {
             if ( ! whatsappAccount ) throw new Error("Whatsapp account not found")
 
             const { agent_id, organization_id } = whatsappAccount
-            await this.initiateConversation(agent_id, organization_id,{phone_number:customerPhone}, whatsappConversationAdapter,customer.id )
+
+            // Format phone number using agent's configuration
+            const formattedPhoneNumber = await whatsappConversationAdapter.formatPhoneNumberForAgent(customerPhone, agent_id)
+
+            await this.initiateConversation(agent_id, organization_id,{phone_number: formattedPhoneNumber}, whatsappConversationAdapter,customer.id )
             return
         }
 
-        await this.sendMessageToConversation(conversation, whatsappConversationAdapter,{ phone_number:customerPhone })
-        console.log("Whatsapp message took", Date.now() - start, "ms")
+        // Format phone number for existing conversation
+        const formattedPhoneNumber = await whatsappConversationAdapter.formatPhoneNumberForAgent(customerPhone, conversation.agent_id)
+
+        await this.sendMessageToConversation(conversation, whatsappConversationAdapter,{phone_number: formattedPhoneNumber})
     }
 
     async handleMessengerMessage( messengerPageId: string, senderId: string ) {

@@ -5,8 +5,13 @@ import { fastApiRestApiService, Message, ToolUsed } from "../fast-api.rest-api.s
 import { getConversationDetailToolCallManager } from "../../models/conversation_detail_tool_call.repository";
 import { ConversationDetailToolCall } from "../../models/conversation_detail_tool_call.repository";
 import { waitUntil } from "@vercel/functions";
-  
-  export abstract class BaseConversation {
+
+interface ConversationMetadata {
+  phone_number?: string;
+  [key: string]: any;
+}
+
+export abstract class BaseConversation {
     constructor(public readonly channel: ConversationChannel) {}
 
     abstract messages: Message[];
