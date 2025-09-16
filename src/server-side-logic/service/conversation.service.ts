@@ -16,6 +16,7 @@ import { APISource } from "@/enum/api.channel.enum";
 import { getSubscriptionOrganizationManager } from "../models/subscription_organization.repository";
 import { BaseConversation } from "./conversation-factory/base.conversation";
 import { ConversationChannelFactory } from "./conversation-factory/factory";
+import { WhatsappConversation } from "./conversation-factory/whatsapp-conversation";
 import { WidgetMessage } from "../interface/widget.message.interface";
 import { getInstagramAccountManager } from "../models/instagram-account.repository";
 import { conversationTagService } from "./conversation-tag.service";
@@ -117,7 +118,7 @@ class ConversationService {
 
         // Format phone number if present in metadata
         const formattedMetadata = { ...metadata } as any;
-        if (formattedMetadata.phone_number) {
+        if (formattedMetadata.phone_number && conversationAdapter instanceof WhatsappConversation) {
             formattedMetadata.phone_number = await conversationAdapter.formatPhoneNumberForAgent(
                 formattedMetadata.phone_number,
                 agentId
@@ -142,7 +143,7 @@ class ConversationService {
 
         // Format phone number if present in metadata
         const formattedMetadata = { ...metadata } as any;
-        if (formattedMetadata.phone_number) {
+        if (formattedMetadata.phone_number && conversationAdapter instanceof WhatsappConversation) {
             formattedMetadata.phone_number = await conversationAdapter.formatPhoneNumberForAgent(
                 formattedMetadata.phone_number,
                 conversation.agent_id
@@ -217,7 +218,7 @@ class ConversationService {
 
 
         const conversation = await conversationManager.getConversationByCustomerId(customer.id)
-        const whatsappConversationAdapter = ConversationChannelFactory.create(ConversationChannel.WHATSAPP, { phoneNumberId, customerPhone })
+        const whatsappConversationAdapter = ConversationChannelFactory.create(ConversationChannel.WHATSAPP, { phoneNumberId, customerPhone }) as WhatsappConversation;
 
         const mapIncomingPayloadStart = Date.now()
         await whatsappConversationAdapter.mapIncomingPayload()
