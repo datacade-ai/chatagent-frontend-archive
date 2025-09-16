@@ -4,6 +4,7 @@ import { SupabaseEvent, supabaseChannels } from "../../models/supabase.channels"
 import { fastApiRestApiService, Message, ToolUsed } from "../fast-api.rest-api.service";
 import { getConversationDetailToolCallManager } from "../../models/conversation_detail_tool_call.repository";
 import { ConversationDetailToolCall } from "../../models/conversation_detail_tool_call.repository";
+import { waitUntil } from "@vercel/functions";
 
 interface ConversationMetadata {
   phone_number?: string;
@@ -76,6 +77,7 @@ export abstract class BaseConversation {
       }
 
       return detail as ConversationDetail;
+      
     }
 
     async trasnferMessagesToAI( conversation: Conversation, agentId: string, metadata:object = {} ) {
@@ -85,6 +87,7 @@ export abstract class BaseConversation {
       const aiCallStart = Date.now()
       const ai = await this.forwardMessagesToAI( agentId,this.messages, metadata, conversationId);
       const aiCallEnd = Date.now()
+      
       console.log("AI call took", aiCallEnd - aiCallStart, "ms")
   
       const aiDetail: ConversationDetail = {
@@ -97,10 +100,9 @@ export abstract class BaseConversation {
         cached_tokens: ai.usage?.details?.cached_tokens || 0,
         no_of_requests: ai.usage.requests
       };
-      console.log("Saving and broadcasting AI response at", Date.now())
-      const savedDetail = await this.saveAndBroadcast(aiDetail, ai.tools_used, ai.sources);
-      console.log("AI response saved and broadcasted at", Date.now())
-      return savedDetail;
-    }
 
+      waitUntil(this.saveAndBroadcast(aiDetail, ai.tools_used, ai.sources));
+      
+      return aiDetail;
+    }
   }
