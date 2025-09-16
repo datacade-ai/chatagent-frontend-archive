@@ -116,16 +116,7 @@ class ConversationService {
         const conversationCreatedEnd = Date.now()
         console.log("conversation created took", conversationCreatedEnd - createConversationStart, "ms")
 
-        // Format phone number if present in metadata
-        const formattedMetadata = { ...metadata } as any;
-        if (formattedMetadata.phone_number && conversationAdapter instanceof WhatsappConversation) {
-            formattedMetadata.phone_number = await conversationAdapter.formatPhoneNumberForAgent(
-                formattedMetadata.phone_number,
-                agentId
-            );
-        }
-
-        const conversationDetail = await conversationAdapter.processIcomingMessages(conversation, formattedMetadata)
+        const conversationDetail = await conversationAdapter.processIcomingMessages(conversation, metadata)
 
         const conversationDetailProcessedEnd = Date.now()
         console.log("conversation detail processed took", conversationDetailProcessedEnd - conversationCreatedEnd, "ms")
@@ -141,16 +132,7 @@ class ConversationService {
         const conversation = await conversationManager.getConversationById(conversationId)
         if( ! conversation ) throw new Error("Conversation not found")
 
-        // Format phone number if present in metadata
-        const formattedMetadata = { ...metadata } as any;
-        if (formattedMetadata.phone_number && conversationAdapter instanceof WhatsappConversation) {
-            formattedMetadata.phone_number = await conversationAdapter.formatPhoneNumberForAgent(
-                formattedMetadata.phone_number,
-                conversation.agent_id
-            );
-        }
-
-        const conversationDetail = await conversationAdapter.processIcomingMessages(conversation, formattedMetadata)
+        const conversationDetail = await conversationAdapter.processIcomingMessages(conversation, metadata)
 
         if ( conversation.is_followed_up ) {
             await conversationManager.updateConversation(conversationId, { is_followed_up: false, is_followed_up_date: null })
