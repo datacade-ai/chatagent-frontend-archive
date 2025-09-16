@@ -48,6 +48,7 @@ export class WhatsappConversation extends BaseConversation {
         if (! messages.length ) throw new Error(" No messages found"); 
 
         for (const msg of messages) {
+
             const { messageType, text, mediaId, mimeType, messageId } = msg;
             const { access_token: accessToken, organization_id: organizationId } = this.whatsappAccount;
 
@@ -61,7 +62,7 @@ export class WhatsappConversation extends BaseConversation {
             }
 
             else if ( [ MessageType.IMAGE, MessageType.AUDIO ].includes(messageType) && mediaId && this.phoneNumberId ) {
-                waitUntil(WhatsAppService.uploadMedia({ mediaId,accessToken, organizationId, mediaType: messageType }))
+               const mediaUpload = await WhatsAppService.uploadMedia({ mediaId,accessToken, organizationId, mediaType: messageType })
                 this.messages.push({
                     channel: this.channel,
                     messageType: messageType,
@@ -70,7 +71,8 @@ export class WhatsappConversation extends BaseConversation {
                         id: messageId,
                         mediaId,
                         phoneNumberId: this.phoneNumberId,
-                        mime_type: mimeType
+                        mime_type: mimeType,
+                        fileUrl: mediaUpload?.data?.fullPath
                     }
                 })
             }
