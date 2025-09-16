@@ -208,7 +208,6 @@ export class WhatsappConversation extends BaseConversation {
      */
     protected formatPhoneNumber(rawNumber: string, rules: PhoneNumberFormatRules): string {
         try {
-            console.log(`formatPhoneNumber called with: ${rawNumber}`, rules);
             
             if (!rawNumber || rawNumber.length < 7) {
                 console.warn(`Invalid phone number format: ${rawNumber}`);
@@ -217,8 +216,6 @@ export class WhatsappConversation extends BaseConversation {
 
             // Parse country code and national number
             const { countryCode, nationalNumber } = this.parsePhoneNumber(rawNumber);
-            console.log(`Parsed - Country code: "${countryCode}", National number: "${nationalNumber}"`);
-
             if (!countryCode || !nationalNumber) {
                 console.warn(`Could not parse phone number: ${rawNumber}`);
                 return rawNumber;
@@ -231,26 +228,29 @@ export class WhatsappConversation extends BaseConversation {
                 formatted += "+";
             }
 
-            // Include country code if required
             if (rules.includeCountryCode) {
                 formatted += countryCode;
             }
 
-            // Apply grouping strategy
+           
+            let numberToFormat = nationalNumber;
+            if (!rules.includeCountryCode && countryCode === "92") {
+                numberToFormat = "0" + nationalNumber;
+            }
+
             switch (rules.groupingStrategy) {
                 case "international_groups":
                     if (rules.includeCountryCode) {
                         formatted += rules.separator;
                     }
-                    formatted += this.applyInternationalGrouping(nationalNumber, rules.defaultGroupSize || 3, rules.separator);
+                    formatted += this.applyInternationalGrouping(numberToFormat, rules.defaultGroupSize || 3, rules.separator);
                     break;
                 case "none":
                 default:
-                    formatted += nationalNumber;
+                    formatted += numberToFormat;
                     break;
             }
 
-            console.log(`Final formatted result: "${formatted}"`);
             return formatted;
         } catch (error) {
             console.error(`Error formatting phone number ${rawNumber}:`, error);
