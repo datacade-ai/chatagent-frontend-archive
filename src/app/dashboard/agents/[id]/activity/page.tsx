@@ -59,19 +59,11 @@ interface AgentActivityProps {
   params: {
     id: string;
   };
+  consolidatedMode?: boolean; // New prop to enable organization-only filtering
 }
 
-/**
- * Agent Activity Page - Manages conversations for a specific agent
- * 
- * Features:
- * - Displays list of conversations with filtering and pagination
- * - Real-time updates via Supabase subscriptions
- * - Chat interface for selected conversations
- * - URL parameter support: ?conversationId=<id> to pre-select a conversation
- * - Tag management for conversations
- */
-export default function AgentActivity({ params }: AgentActivityProps) {
+
+export default function AgentActivity({ params, consolidatedMode = false }: AgentActivityProps) {
   const searchParams = useSearchParams();
   const [tickets, setTickets] = useState<Conversation[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<Conversation | null>(null);
@@ -157,8 +149,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
       let countQuery = supabase
         .from("conversations")
         .select("*", { count: 'exact', head: true })
-        .eq("organization_id", orgId)
-        .eq("agent_id", agentId);
+        .eq("organization_id", orgId);
 
       let dataQuery = supabase
         .from("conversations")
@@ -180,8 +171,13 @@ export default function AgentActivity({ params }: AgentActivityProps) {
             subtags
           )
         `)
-        .eq("organization_id", orgId)
-        .eq("agent_id", agentId);
+        .eq("organization_id", orgId);
+
+      // Only filter by agent_id if not in consolidated mode
+      if (!consolidatedMode) {
+        countQuery = countQuery.eq("agent_id", agentId);
+        dataQuery = dataQuery.eq("agent_id", agentId);
+      }
 
       // Apply filters
       const activeFilters = filters || {
@@ -350,8 +346,8 @@ export default function AgentActivity({ params }: AgentActivityProps) {
           async (payload) => {
             if (payload.eventType === "INSERT") {
               console.log("New conversation inserted");
-              // Only add the ticket if it belongs to this agent
-              if (payload.new.agent_id === agentId) {
+              // Only add the ticket if it belongs to this agent (or in consolidated mode, all agents)
+              if (consolidatedMode || payload.new.agent_id === agentId) {
                 // Apply role-based filtering for human conversations
                 const shouldShowConversation = payload.new.status === 'AI' || 
                   (payload.new.status === 'human' && (userRole === 'owner' || userRole === 'admin' || payload.new.handed_off_to === user.id));
@@ -457,7 +453,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
               .eq("id", payload.new.conversation_id)
               .single();
 
-            if (conversation && conversation.agent_id === agentId && conversation.organization_id === orgId) {
+            if (conversation && conversation.organization_id === orgId && (consolidatedMode || conversation.agent_id === agentId)) {
               // Apply role-based filtering for human conversations
               const shouldShowConversation = conversation.status === 'AI' || 
                 (conversation.status === 'human' && (userRole === 'owner' || userRole === 'admin' || conversation.handed_off_to === user.id));
@@ -592,7 +588,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
 
       const userRole = userData?.role;
 
-      const { data, error } = await supabase
+      let query = supabase
         .from("conversations")
         .select(`
           *,
@@ -613,8 +609,14 @@ export default function AgentActivity({ params }: AgentActivityProps) {
           )
         `)
         .eq("id", conversationId)
-        .eq("organization_id", organizationId)
-        .eq("agent_id", agentId)
+        .eq("organization_id", organizationId);
+
+      // Only filter by agent_id if not in consolidated mode
+      if (!consolidatedMode) {
+        query = query.eq("agent_id", agentId);
+      }
+
+      const { data, error } = await query
         .order('created_at', { foreignTable: 'conversation_details', ascending: false })
         .limit(1, { foreignTable: 'conversation_details' })
         .single();
@@ -872,7 +874,7 @@ export default function AgentActivity({ params }: AgentActivityProps) {
     <SubscriptionCheck bypassCheck={true}>
       <style>{styles}</style>
       <DashboardLayout>
-        <div className="flex flex-col h-screen bg-gray-50" >
+        <div className="flex flex-col h-full bg-gray-50" >
 
           <div className="flex flex-1 overflow-hidden">
             {/* Left Panel - Ticket List */}
