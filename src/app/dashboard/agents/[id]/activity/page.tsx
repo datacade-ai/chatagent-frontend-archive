@@ -88,6 +88,7 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
   const [pageSize] = useState(20); // Number of conversations per page
   const [hasMore, setHasMore] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
+  const [userR, setUserR] = useState<string | null>(null);
   
   // Filter states
   const [selectedChannels, setSelectedChannels] = useState<string[]>(['whatsapp', 'instagram', 'widget', 'messenger']);
@@ -97,6 +98,10 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
 
   // Get conversationId from URL parameters
   const conversationIdFromUrl = searchParams.get('conversationId');
+
+  useEffect(() => {
+   console.log('userR', userR);
+  }, [userR]);
 
   // Fetch tickets function with pagination
   const fetchTickets = async (
@@ -141,9 +146,14 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
         return;
       }
 
+
       const orgId = userData?.organization_id;
       const userRole = userData?.role;
+      setUserR(userRole);
       setOrganizationId(orgId);
+
+      console.log('userRole', userRole);
+      console.log('orgId', orgId);
 
       // Build the base query
       let countQuery = supabase
@@ -171,13 +181,21 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
             subtags
           )
         `)
-        .eq("organization_id", orgId);
+        .eq("organization_id", orgId)
+        
 
       // Only filter by agent_id if not in consolidated mode
       if (!consolidatedMode) {
         countQuery = countQuery.eq("agent_id", agentId);
         dataQuery = dataQuery.eq("agent_id", agentId);
-      }
+      }else{
+        if (userRole === 'agent') {
+          countQuery = countQuery.eq("handed_off_to", user.id);
+          dataQuery = dataQuery.eq("handed_off_to", user.id);
+        }
+          
+        }
+      
 
       // Apply filters
       const activeFilters = filters || {
@@ -884,7 +902,7 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
                 <div className="pt-4 pb-2 px-4 border-b border-gray-200">
                   <div className="flex items-center justify-between">
                     <h2 className="text-lg font-semibold text-gray-900">Conversations</h2>
-                    <Button
+                    { (userR === 'owner' || userR === 'admin') && <Button
                       variant="outline"
                       size="sm"
                       onClick={() => setShowFilters(!showFilters)}
@@ -901,7 +919,8 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
                         ) : null;
                       })()}
                       {showFilters ? <ChevronUp className="h-4 w-4 ml-1" /> : <ChevronDown className="h-4 w-4 ml-1" />}
-                    </Button>
+                    </Button> }
+                    
                   </div>
                 </div>
 
