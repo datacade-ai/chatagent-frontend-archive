@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "../../../../../../supabase/client";
 import ChatView from "@/components/ChatView";
@@ -92,12 +92,30 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
   
   // Filter states
   const [selectedChannels, setSelectedChannels] = useState<string[]>(['whatsapp', 'instagram', 'widget', 'messenger']);
+  
+  // Ref to store current filter values for subscription access
+  const currentFiltersRef = useRef({
+    channels: selectedChannels,
+    statuses: statusFilter,
+    handlers: handlerFilter,
+    dateRange: dateRange
+  });
 
   // Define all available channels (static list to prevent disappearing when filtered)
   const availableChannels = ['widget', 'whatsapp', 'instagram', 'playground', 'messenger'];
 
   // Get conversationId from URL parameters
   const conversationIdFromUrl = searchParams.get('conversationId');
+
+  // Update filter ref when filters change
+  useEffect(() => {
+    currentFiltersRef.current = {
+      channels: selectedChannels,
+      statuses: statusFilter,
+      handlers: handlerFilter,
+      dateRange: dateRange
+    };
+  }, [selectedChannels, statusFilter, handlerFilter, dateRange]);
 
 
 
@@ -367,74 +385,91 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
                   (payload.new.status === 'human' && (userRole === 'owner' || userRole === 'admin' || payload.new.handed_off_to === user.id));
                 
                 if (shouldShowConversation) {
-                  // Fetch the conversation with latest message data
-                  const { data: newConversation } = await supabase
-                    .from("conversations")
-                    .select(`
-                      *,
-                      customer:customer_id(
-                        whatsapp_phone_number,
-                        name
-                      ),
-                      latest_message:conversation_details!conversation_id(
-                        message,
-                        sender_type,
-                        created_at
-                      )
-                    `)
-                    .eq("id", payload.new.id)
-                    .order('created_at', { foreignTable: 'conversation_details', ascending: false })
-                    .limit(1, { foreignTable: 'conversation_details' })
-                    .single();
+                  // Check if conversation matches current filters
+                  const currentFilters = currentFiltersRef.current;
+                  
+                  console.log('🔄 INSERT: Checking if new conversation matches filters');
+                  if (conversationMatchesFilters(payload.new, currentFilters)) {
+                    // Fetch the conversation with latest message data
+                    const { data: newConversation } = await supabase
+                      .from("conversations")
+                      .select(`
+                        *,
+                        customer:customer_id(
+                          whatsapp_phone_number,
+                          name
+                        ),
+                        latest_message:conversation_details!conversation_id(
+                          message,
+                          sender_type,
+                          created_at
+                        )
+                      `)
+                      .eq("id", payload.new.id)
+                      .order('created_at', { foreignTable: 'conversation_details', ascending: false })
+                      .limit(1, { foreignTable: 'conversation_details' })
+                      .single();
 
-                  if (newConversation) {
-                    const latestMessage = newConversation.latest_message?.[0];
-                    const conversationWithTimestamp = {
-                      ...newConversation,
-                      last_message: truncateMessage(latestMessage?.message || ''),
-                      latest_message_timestamp: latestMessage?.created_at || newConversation.updated_at || newConversation.created_at
-                    };
-                    
-                    setTickets((prev) => [conversationWithTimestamp, ...prev]);
-                    // Update total count when new conversation is added
-                    setTotalCount(prev => prev + 1);
+                    if (newConversation) {
+                      const latestMessage = newConversation.latest_message?.[0];
+                      const conversationWithTimestamp = {
+                        ...newConversation,
+                        last_message: truncateMessage(latestMessage?.message || ''),
+                        latest_message_timestamp: latestMessage?.created_at || newConversation.updated_at || newConversation.created_at
+                      };
+                      
+                      setTickets((prev) => [conversationWithTimestamp, ...prev]);
+                      // Update total count when new conversation is added
+                      setTotalCount(prev => prev + 1);
+                    }
                   }
                 }
               }
             } else if (payload.eventType === "UPDATE") {
               console.log("Conversation updated");
+              
+              // Check if updated conversation matches current filters
+              const currentFilters = currentFiltersRef.current;
+              
+              const conversationMatchesCurrentFilters = conversationMatchesFilters(payload.new, currentFilters);
+              
               // Handle both status and is_resolved updates with role-based filtering
               setTickets((prev) => {
-                const updatedTickets = prev.map((ticket) =>
-                  ticket.id === payload.new.id ? {
-                    ...ticket,
+                const existingTicketIndex = prev.findIndex(ticket => ticket.id === payload.new.id);
+                const existingTicket = existingTicketIndex >= 0 ? prev[existingTicketIndex] : null;
+                
+                // Role-based permission check
+                const shouldShowConversation = payload.new.status === 'AI' || 
+                  (payload.new.status === 'human' && (userRole === 'owner' || userRole === 'admin' || payload.new.handed_off_to === user.id));
+                
+                // If conversation doesn't match filters or user doesn't have permission, remove it
+                if (!conversationMatchesCurrentFilters || !shouldShowConversation) {
+                  console.log('🗑️ UPDATE: Removing conversation - filters match:', conversationMatchesCurrentFilters, 'should show:', shouldShowConversation);
+                  return prev.filter(ticket => ticket.id !== payload.new.id);
+                }
+                
+                // If conversation exists, update it
+                if (existingTicket) {
+                  const updatedTickets = [...prev];
+                  updatedTickets[existingTicketIndex] = {
+                    ...existingTicket,
                     ...payload.new,
-                    // If is_resolved is true, we don't need to show the status
                     status: payload.new.is_closed ? "complete" : payload.new.status
-                  } as Conversation : ticket
-                );
-
-                // If conversation status changed to human and user is a member, check if they should see it
-                if (payload.new.status === 'human' && userRole === 'member' && payload.new.handed_off_to !== user.id) {
-                  // Remove conversation if it's not handed off to this user
-                  return updatedTickets.filter(ticket => ticket.id !== payload.new.id);
+                  } as Conversation;
+                  return updatedTickets;
+                }
+                
+                // If conversation doesn't exist but should be shown, add it
+                if (shouldShowConversation && conversationMatchesCurrentFilters) {
+                  return [...prev, {
+                    ...payload.new,
+                    status: payload.new.is_closed ? "complete" : payload.new.status,
+                    last_message: truncateMessage(''),
+                    latest_message_timestamp: payload.new.updated_at || payload.new.created_at
+                  } as Conversation];
                 }
 
-                // If conversation was handed off to this user, add it if not already present
-                if (payload.new.status === 'human' && userRole === 'member' && payload.new.handed_off_to === user.id) {
-                  const existingTicket = updatedTickets.find(ticket => ticket.id === payload.new.id);
-                  if (!existingTicket) {
-                    // Add the conversation to the list
-                    return [...updatedTickets, {
-                      ...payload.new,
-                      status: payload.new.is_closed ? "complete" : payload.new.status,
-                      last_message: truncateMessage(''),
-                      latest_message_timestamp: payload.new.updated_at || payload.new.created_at
-                    } as Conversation];
-                  }
-                }
-
-                return updatedTickets;
+                return prev;
               });
             } else if (payload.eventType === "DELETE") {
               console.log("Conversation deleted");
@@ -494,18 +529,28 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
                   .single();
 
                 if (updatedConversation) {
-                  const latestMessage = updatedConversation.latest_message?.[0];
-                  const conversationWithTimestamp = {
-                    ...updatedConversation,
-                    last_message: truncateMessage(latestMessage?.message || ''),
-                    latest_message_timestamp: latestMessage?.created_at || updatedConversation.updated_at || updatedConversation.created_at
-                  };
+                  // Check if updated conversation matches current filters
+                  const currentFilters = currentFiltersRef.current;
+                  
+                  console.log('🔄 MESSAGE: Checking if updated conversation matches filters');
+                  if (conversationMatchesFilters(updatedConversation, currentFilters)) {
+                    const latestMessage = updatedConversation.latest_message?.[0];
+                    const conversationWithTimestamp = {
+                      ...updatedConversation,
+                      last_message: truncateMessage(latestMessage?.message || ''),
+                      latest_message_timestamp: latestMessage?.created_at || updatedConversation.updated_at || updatedConversation.created_at
+                    };
 
-                  setTickets((prev) => {
-                    // Remove the old conversation and add the updated one at the top
-                    const filtered = prev.filter(ticket => ticket.id !== payload.new.conversation_id);
-                    return [conversationWithTimestamp, ...filtered];
-                  });
+                    setTickets((prev) => {
+                      // Remove the old conversation and add the updated one at the top
+                      const filtered = prev.filter(ticket => ticket.id !== payload.new.conversation_id);
+                      return [conversationWithTimestamp, ...filtered];
+                    });
+                  } else {
+                    // If conversation no longer matches filters, remove it from the list
+                    console.log('🗑️ MESSAGE: Removing conversation - no longer matches filters');
+                    setTickets((prev) => prev.filter(ticket => ticket.id !== payload.new.conversation_id));
+                  }
                 }
               }
             }
@@ -684,6 +729,75 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
     } catch (err) {
       console.error("Error fetching specific conversation:", err);
     }
+  };
+
+  // Helper function to check if a conversation matches current filters
+  const conversationMatchesFilters = (conversation: any, filters: {
+    channels: string[];
+    statuses: string[];
+    handlers: string[];
+    dateRange: { from: Date | undefined; to: Date | undefined };
+  }) => {
+    console.log('🔍 Checking filters for conversation:', conversation.id, {
+      channel: conversation.channel,
+      status: conversation.status,
+      is_closed: conversation.is_closed,
+      filterChannels: filters.channels,
+      filterStatuses: filters.statuses,
+      filterHandlers: filters.handlers
+    });
+
+    // Channel filter
+    if (filters.channels.length > 0 && !filters.channels.includes(conversation.channel)) {
+      console.log('❌ Channel filter failed:', conversation.channel, 'not in', filters.channels);
+      return false;
+    }
+
+    // Status filter (open/closed)
+    if (filters.statuses.length > 0) {
+      const isOpen = !conversation.is_closed;
+      const isClosed = conversation.is_closed;
+      
+      if (filters.statuses.includes('open') && !filters.statuses.includes('closed') && !isOpen) {
+        console.log('❌ Status filter failed: conversation is closed but only open filter is active');
+        return false;
+      }
+      if (filters.statuses.includes('closed') && !filters.statuses.includes('open') && !isClosed) {
+        console.log('❌ Status filter failed: conversation is open but only closed filter is active');
+        return false;
+      }
+    }
+
+    // Handler filter (AI/human)
+    if (filters.handlers.length > 0) {
+      const handlerStatuses = filters.handlers.map(h => h === 'human' ? h.toLowerCase() : h.toUpperCase());
+      if (!handlerStatuses.includes(conversation.status)) {
+        console.log('❌ Handler filter failed:', conversation.status, 'not in', handlerStatuses);
+        return false;
+      }
+    }
+
+    // Date range filter
+    if (filters.dateRange.from || filters.dateRange.to) {
+      const conversationDate = new Date(conversation.created_at);
+      
+      if (filters.dateRange.from && conversationDate < filters.dateRange.from) {
+        console.log('❌ Date filter failed: conversation date is before from date');
+        return false;
+      }
+      
+      if (filters.dateRange.to) {
+        const endDate = new Date(filters.dateRange.to);
+        endDate.setHours(23, 59, 59, 999);
+        if (conversationDate > endDate) {
+          console.log('❌ Date filter failed: conversation date is after to date');
+          return false;
+        }
+      }
+    }
+
+    console.log('✅ Conversation matches all filters');
+    return true;
   };
 
   // Updated filter function - now just passes through since filtering is done at DB level
