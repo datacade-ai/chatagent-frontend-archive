@@ -99,9 +99,7 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
   // Get conversationId from URL parameters
   const conversationIdFromUrl = searchParams.get('conversationId');
 
-  useEffect(() => {
-   console.log('userR', userR);
-  }, [userR]);
+
 
   // Fetch tickets function with pagination
   const fetchTickets = async (
@@ -152,8 +150,6 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
       setUserR(userRole);
       setOrganizationId(orgId);
 
-      console.log('userRole', userRole);
-      console.log('orgId', orgId);
 
       // Build the base query
       let countQuery = supabase
@@ -189,7 +185,7 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
         countQuery = countQuery.eq("agent_id", agentId);
         dataQuery = dataQuery.eq("agent_id", agentId);
       }else{
-        if (userRole === 'agent') {
+        if (userRole !== 'owner' && userRole !== 'admin') {
           countQuery = countQuery.eq("handed_off_to", user.id);
           dataQuery = dataQuery.eq("handed_off_to", user.id);
         }
