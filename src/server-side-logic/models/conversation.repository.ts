@@ -177,6 +177,7 @@ export class ConversationManager extends BaseManager<Conversation> {
       .select('user_id')
       .eq('organization_id', organizationId)
       .eq('status', 'online')
+      .not('role', 'in', '(owner,admin)')
       .order('handed_off_count', { ascending: true, nullsFirst: true })
       .order('created_at', { ascending: true })
       .limit(1)
