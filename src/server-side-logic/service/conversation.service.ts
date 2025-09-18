@@ -7,7 +7,8 @@ import {
     ConversationManager, 
     ConversationCloser, 
     ConversationHandoverBy,
-    getConversationManager
+    getConversationManager,
+    Conversation
 } from "../models/conversation.repository";
 import { fastApiRestApiService} from "./fast-api.rest-api.service";
 import { getWhatsappAccountManager } from "../models/whatsapp_account.repository";
@@ -16,14 +17,13 @@ import { APISource } from "@/enum/api.channel.enum";
 import { getSubscriptionOrganizationManager } from "../models/subscription_organization.repository";
 import { BaseConversation } from "./conversation-factory/base.conversation";
 import { ConversationChannelFactory } from "./conversation-factory/factory";
+import { WhatsappConversation } from "./conversation-factory/whatsapp-conversation";
 import { WidgetMessage } from "../interface/widget.message.interface";
-import { getInstagramAccountManager } from "../models/instagram-account.repository";
 import { conversationTagService } from "./conversation-tag.service";
 import { agentService } from "./agent.service";
 import { inngest } from "@/inngest/client";
 import { SendEventOutput } from "inngest/types";
 import { rpcService } from "../models/rpc.service";
-import { getMessengerAccountManager } from "../models/messenger.repository";
 import { NotificationType, supabaseChannels } from "../models/supabase.channels";
 
 class ConversationService {
@@ -83,7 +83,6 @@ class ConversationService {
     }
 
     async initiateConversation(agentId: string, organizationId: string, metadata:object,conversationAdapter: BaseConversation, customerId?: number ) {
-        const initiateConversationStart = Date.now()
         let conversationStatus = ConversationStatus.AI
         const subscriptionOrganizationManagerAdmin = getSubscriptionOrganizationManager(true);
 
@@ -96,9 +95,6 @@ class ConversationService {
 
         if ( feature_consumption.conversations >= feature_capacity.conversations || ! agent.is_active ) conversationStatus = ConversationStatus.HUMAN
 
-        const subscriptionOrganizationEnd = Date.now()
-        console.log("Subscription organization took", subscriptionOrganizationEnd - initiateConversationStart, "ms")
-
         const createConversation: CreateConversation = {
             agent_id: agentId,
             status: conversationStatus,
@@ -107,18 +103,10 @@ class ConversationService {
             customer_id: customerId
         }
 
-        const createConversationStart = Date.now()
-
         const conversationManager = getConversationManager(true);
         const conversation = await conversationManager.createConversation(createConversation)
 
-        const conversationCreatedEnd = Date.now()
-        console.log("conversation created took", conversationCreatedEnd - createConversationStart, "ms")
-
         const conversationDetail = await conversationAdapter.processIcomingMessages(conversation,metadata)
-
-        const conversationDetailProcessedEnd = Date.now()
-        console.log("conversation detail processed took", conversationDetailProcessedEnd - conversationCreatedEnd, "ms")
         return {
             id: conversation.id,
             status: conversation.status,
@@ -126,21 +114,20 @@ class ConversationService {
         }
     }
 
-    async sendMessageToConversation(conversationId: string, conversationAdapter: BaseConversation, metadata:object ) {
-        const conversationManager = getConversationManager(true);
-        const conversation = await conversationManager.getConversationById(conversationId)
-        if( ! conversation ) throw new Error("Conversation not found")
-
+    async sendMessageToConversation(conversation: Conversation, conversationAdapter: BaseConversation, metadata:object ) {
         const conversationDetail = await conversationAdapter.processIcomingMessages(conversation,metadata)
             
         if ( conversation.is_followed_up ) {
-            await conversationManager.updateConversation(conversationId, { is_followed_up: false, is_followed_up_date: null })
+            const conversationManager = getConversationManager(true);
+            await conversationManager.updateConversation(conversation.id, { is_followed_up: false, is_followed_up_date: null })
         }
 
         return conversationDetail;
     }
 
     async handleWidgetMessage(agentId: string, organizationId: string, message: WidgetMessage, widgetUserId: string) {
+        const start = Date.now()
+
         let customer: Customer | null = null
         const customerManager = getCustomerManager(true)
 
@@ -163,13 +150,13 @@ class ConversationService {
             return response;
         }
 
-        const response = await this.sendMessageToConversation(conversation.id, widgetConversationAdapter,{});
+        const response = await this.sendMessageToConversation(conversation, widgetConversationAdapter,{});
+        console.log("Widget message took", Date.now() - start, "ms")
         return response;
     }
 
     async handlePlaygroundConversations(agentId: string, organizationId: string, message: WidgetMessage, conversationId?: string) {
-        const conversationStartedAt = Date.now()
-
+        const start = Date.now()
         const widgetConversationAdapter = ConversationChannelFactory.create( ConversationChannel.PLAYGROUND )
         const widgetMessage: WidgetMessage = { ...message , organizationId }
         await widgetConversationAdapter.mapIncomingPayload(widgetMessage)
@@ -177,87 +164,88 @@ class ConversationService {
         if (!conversationId) {
             const response = await this.initiateConversation(agentId, organizationId, {} , widgetConversationAdapter);
             return response;
-        } else {
-            const response = await this.sendMessageToConversation(conversationId, widgetConversationAdapter,{});
-            const conversationEndedAt = Date.now()
-            console.log("conversation ended at", conversationEndedAt - conversationStartedAt, "ms")
-            return response;
-        }
+        } 
+
+        const conversationManager = getConversationManager(true);
+        const conversation = await conversationManager.getConversationById(conversationId)
+
+        const response = await this.sendMessageToConversation(conversation, widgetConversationAdapter,{});
+        console.log("Playground message took", Date.now() - start, "ms")
+        return response;
     }
 
     async handleWhatsappMessage( phoneNumberId: string, customerPhone: string, customerName?: string ) {
-        console.log("=== handleWhatsappMessage started at", Date.now())
         let newCustomer: Customer | null = null
         const customerManager = getCustomerManager(true)
-        const conversationManager = getConversationManager(true);
+        const { whatsapp_account: whatsappAccount, customer, conversation } = await rpcService.getWhatsappConversationDetail(phoneNumberId, customerPhone)
 
-        const customer = await customerManager.upsertAndReturn({
-            whatsapp_phone_number: customerPhone,
-            whatsapp_phone_number_id: phoneNumberId,
-            name: customerName
-        },"whatsapp_phone_number_id,whatsapp_phone_number")
+        if ( ! customer ) {
+            newCustomer = await customerManager.upsertAndReturn({
+                whatsapp_phone_number: customerPhone,
+                whatsapp_phone_number_id: phoneNumberId,
+                name: customerName
+            },"whatsapp_phone_number_id,whatsapp_phone_number")
+        }
 
+        const whatsappConversationAdapter = ConversationChannelFactory.create(ConversationChannel.WHATSAPP, { whatsappAccount , customerPhone }) as WhatsappConversation;
 
-        const conversation = await conversationManager.getConversationByCustomerId(customer.id)
-        const whatsappConversationAdapter = ConversationChannelFactory.create(ConversationChannel.WHATSAPP, { phoneNumberId, customerPhone })
-
-        const mapIncomingPayloadStart = Date.now()
         await whatsappConversationAdapter.mapIncomingPayload()
-        const mapIncomingPayloadEnd = Date.now()
-
-        console.log("Mapping incoming whatsapp messages took", mapIncomingPayloadEnd - mapIncomingPayloadStart, "ms")
 
         if ( ! conversation ) {
-            const whatsappAccountManagerAdmin = getWhatsappAccountManager(true);
-             const whatsappAccount = await whatsappAccountManagerAdmin.getWhatsappAccountByPhoneNumberId( phoneNumberId )
             if ( ! whatsappAccount ) throw new Error("Whatsapp account not found")
+
             const { agent_id, organization_id } = whatsappAccount
-            await this.initiateConversation(agent_id, organization_id,{phone_number:customerPhone}, whatsappConversationAdapter,customer.id )
+            const customerId =  customer ? customer.id : newCustomer?.id
+
+            const formattedPhoneNumber = await whatsappConversationAdapter.formatPhoneNumberForAgent(customerPhone, agent_id)
+
+            await this.initiateConversation(agent_id, organization_id,{phone_number: formattedPhoneNumber}, whatsappConversationAdapter,customerId )
             return
         }
-        
-        await this.sendMessageToConversation(conversation.id, whatsappConversationAdapter,{phone_number:customerPhone})
+
+        const formattedPhoneNumber = await whatsappConversationAdapter.formatPhoneNumberForAgent(customerPhone, conversation.agent_id)
+
+        await this.sendMessageToConversation(conversation, whatsappConversationAdapter,{phone_number: formattedPhoneNumber})
     }
 
     async handleMessengerMessage( messengerPageId: string, senderId: string ) {
+        const start = Date.now()
+        let newCustomer: Customer | null = null
         const customerManager = getCustomerManager(true)
-        const conversationManager = getConversationManager(true);
-        const messengerAccountManagerAdmin = getMessengerAccountManager(true);
+        const { messenger_account: messengerAccount, customer, conversation } = await rpcService.getMessengerConversationDetail( messengerPageId, senderId )
 
-        const customer = await customerManager.upsertAndReturn({
+        if ( ! messengerAccount ) throw new Error("Messenger account not found")
+
+        if ( ! customer ) {
+            newCustomer = await customerManager.upsertAndReturn({
             messenger_user_id: senderId,
-        },"messenger_user_id")
+             },"messenger_user_id")
+        }
 
-        const messengerAccount = await messengerAccountManagerAdmin.getMessengerAccountByMessengerPageId( messengerPageId )
-        const conversation = await conversationManager.getConversationByCustomerIdAndAgentId(customer.id, messengerAccount.agent_id)
-        const  messengerConversationAdapter = ConversationChannelFactory.create(ConversationChannel.MESSENGER, { messengerPageId, senderId })
+        const customerId = newCustomer ? newCustomer.id : customer.id
+        const  messengerConversationAdapter = ConversationChannelFactory.create(ConversationChannel.MESSENGER, { messengerAccount, senderId })
 
         await messengerConversationAdapter.mapIncomingPayload()
 
         if ( ! conversation ) {
-            if ( ! messengerAccount ) throw new Error("Messenger account not found")
-
             const { agent_id, organization_id } = messengerAccount
-            await this.initiateConversation(agent_id, organization_id,{messenger_user_id:senderId}, messengerConversationAdapter,customer.id )
-           
+            
+            await this.initiateConversation(agent_id, organization_id,{messenger_user_id:senderId}, messengerConversationAdapter, customerId )
             return
         }
         
-        await this.sendMessageToConversation(conversation.id, messengerConversationAdapter, { messenger_user_id:senderId })
+        await this.sendMessageToConversation(conversation, messengerConversationAdapter, { messenger_user_id:senderId })
+        console.log("Messenger message took", Date.now() - start, "ms")
     }
 
     async handleInstagramMessage( instagramAccountId: string, senderId: string ) {
+        const start = Date.now()
         let newCustomer: Customer | null = null
         const customerManager = getCustomerManager(true)
-        const instagramAccountManagerAdmin = getInstagramAccountManager(true);    
 
-        const instagramAccount = await instagramAccountManagerAdmin.getInstagramAccountByAccountId( instagramAccountId )  
-        const customer = await customerManager.getCustomerByInstagramAccountId(senderId)
-        const conversationManager = getConversationManager(true);
-        if ( ! instagramAccount ) throw new Error("Instagram account not found")
-
-        const { agent_id, organization_id } = instagramAccount
-
+        const { instagram_account, customer, conversation } = await rpcService.getInstagramConversationDetail(instagramAccountId, senderId)
+        
+        
         if ( ! customer ) {
             const createCustomer: CreateInstagramCustomer = {
                 instagram_account_id: senderId
@@ -267,17 +255,16 @@ class ConversationService {
         }
 
         const customerId = newCustomer ? newCustomer.id : customer.id
-        const conversation = await conversationManager.getConversationByCustomerIdAndAgentId( customerId, agent_id )
-        const instagramConversationAdapter = ConversationChannelFactory.create(ConversationChannel.INSTAGRAM, { instagramAccountId, senderId })
+        const instagramConversationAdapter = ConversationChannelFactory.create(ConversationChannel.INSTAGRAM, { instagramAccount: instagram_account, senderId })
         await instagramConversationAdapter.mapIncomingPayload()
-        
-        if ( ! conversation ) {
-            await this.initiateConversation(agent_id, organization_id, {instagram_account_id:senderId}, instagramConversationAdapter,customerId )
+
+        if (! conversation ) {
+            await this.initiateConversation(instagram_account.agent_id, instagram_account.organization_id, { instagram_account_id:senderId }, instagramConversationAdapter, customerId )
             return
         }
 
-        await this.sendMessageToConversation(conversation.id, instagramConversationAdapter,{instagram_account_id:senderId})
-        console.log("=== handleInstagramMessage ended at", Date.now())
+        await this.sendMessageToConversation(conversation, instagramConversationAdapter,{ instagram_account_id:senderId })
+        console.log("Instagram message took", Date.now() - start, "ms")
     }
         
     async sendHumanMessageToConversation(conversationId: string, message: string) {
@@ -303,22 +290,35 @@ class ConversationService {
         return createHumanConversationDetail
     }
 
-    async changeStatusToHuman(conversationId: string, apiChannel:APISource ) {
+    async changeStatusToHuman(conversationId: string, apiChannel:APISource, userId?: string ) {
         let manager:ConversationManager = getConversationManager();
         let handedoffBy:ConversationHandoverBy = ConversationHandoverBy.AI
         let sendNotificationToChannel:boolean = true
+        let assignedUserId: string | null = null;
 
         if ( apiChannel === APISource.INTERNAL ) {
             manager = getConversationManager(true);
             handedoffBy = ConversationHandoverBy.AI
             sendNotificationToChannel = false
+            
+            try {
+                const conversation = await manager.getConversationById(conversationId)
+                if (!conversation) throw new Error("Conversation not found")
+                assignedUserId = await this.findLeastLoadedUser(conversation.organization_id);
+            } catch (error) {
+                console.error('Failed to find user for assignment:', error);
+            }
         } 
 
         else if ( apiChannel === APISource.USER ) {
             manager = getConversationManager();
             handedoffBy = ConversationHandoverBy.HUMAN
+            
+            if (userId) {
+                assignedUserId = userId;
+            }
         }
-        
+
         const conversation = await manager.getConversationById(conversationId) 
 
         if( ! conversation ) throw new Error("Conversation not found")
@@ -328,12 +328,30 @@ class ConversationService {
         if (status !== ConversationStatus.AI) throw new Error("Conversation is not an AI conversation")
         
         const summary = await this.summarizeConversation(conversationId)
-        await Promise.all([
-            manager.updateConversation(conversationId, { status: ConversationStatus.HUMAN, summary: summary.summary, sentiment: summary.sentiment, handoff_by: handedoffBy, handoff_at: new Date()  }),
+        
+        const conversationUpdate = {
+            status: ConversationStatus.HUMAN, 
+            summary: summary.summary, 
+            sentiment: summary.sentiment, 
+            handoff_by: handedoffBy, 
+            handoff_at: new Date(),
+            ...(assignedUserId && { handed_off_to: assignedUserId })
+        }
+        
+        const operations = [
+            manager.updateConversation(conversationId, conversationUpdate),
             ...( sendNotificationToChannel ? [this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, organization_id)] : []),
             ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, organization_id)),
             ...( !sendNotificationToChannel ? [ supabaseChannels.sendOrganizationMessage(organization_id, conversationId, NotificationType.HUMAN_HANDOFF, agent_id )] : [])
-        ])
+        ]
+        
+        if (assignedUserId) {
+            const currentCount = await manager.getUserHandedOffCount(assignedUserId);
+            const newCount = currentCount + 1;
+            operations.push(manager.updateUserHandedOffCount(assignedUserId, newCount));
+        }
+        
+        await Promise.all(operations)
 
         return conversation
     }
@@ -363,16 +381,29 @@ class ConversationService {
 
         if( ! conversation ) throw new Error("Conversation not found")
 
-        const { is_closed, channel, organization_id } = conversation
+        const { is_closed, channel, organization_id, handed_off_to } = conversation
 
         if ( is_closed === isClosed) throw new Error(`Conversation is already ${ isClosed ? "open" : "closed" }`)
        
         const summary = await this.summarizeConversation(conversationId)
-        await Promise.all([
+        
+        const operations = [
             manager.updateConversation(conversationId, { is_closed: isClosed, summary: summary.summary, sentiment: summary.sentiment, closed_by: closedBy, closed_at: new Date() }),
             ...( sendNotificationToChannel ? [ this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open" }`, channel, conversationId, organization_id )] : [] ),
             ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, organization_id))
-        ])
+        ]
+
+        if (isClosed && handed_off_to) {
+            try {
+                const currentCount = await manager.getUserHandedOffCount(handed_off_to);
+                const newCount = Math.max(0, currentCount - 1); // Ensure count doesn't go below 0
+                operations.push(manager.updateUserHandedOffCount(handed_off_to, newCount));
+            } catch (error) {
+                console.error(`Failed to update handed_off_count for user ${handed_off_to}:`, error);
+            }
+        }
+
+        await Promise.all(operations)
 
         if ( ! isClosed ) return conversation
 
@@ -483,6 +514,10 @@ class ConversationService {
                 created_at: d.created_at,
             })),
         }
+    }
+    private async findLeastLoadedUser(organizationId: string): Promise<string> {
+        const conversationManager = getConversationManager(true);
+        return conversationManager.findLeastLoadedUser(organizationId);
     }
 }
 
