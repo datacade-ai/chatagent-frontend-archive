@@ -50,23 +50,22 @@ class AgentService {
             return
         }
         
-        const promises: Promise<SendEventOutput<{ id: string; }>>[] = []
 
         // If enabling human handoff, handover all active AI conversations
-        if( isHandover ) {
-            const conversations = await conversationService.getAiConversationsByAgentId(agentId)
-            conversations.forEach(conversation => {
-                promises.push(inngest.send({
-                    id: `conversation/handover/${conversation.id}`,
-                    name: 'conversation/handover',
-                    data: {
-                        conversationId: conversation.id
-                    }
-                }))
-            })
+        // if( isHandover ) {
+        //     const conversations = await conversationService.getAiConversationsByAgentId(agentId)
+        //     conversations.forEach(conversation => {
+        //         promises.push(inngest.send({
+        //             id: `conversation/handover/${conversation.id}`,
+        //             name: 'conversation/handover',
+        //             data: {
+        //                 conversationId: conversation.id
+        //             }
+        //         }))
+        //     })
 
-            await Promise.allSettled(promises)
-        }
+        //     await Promise.allSettled(promises)
+        // }
 
         // Update the human_handoff status
         await agentManagerAdmin.updateHumanHandoffStatus(agentId, isHandover)
