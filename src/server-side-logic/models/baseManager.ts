@@ -30,7 +30,7 @@ import { createClient, createAdminClient } from "../../../supabase/server";
       }
     }
 
-    async findOne( where: Partial<T>,select: string[] = ["*"],orderBy: string = "id",ascending: boolean = false ): Promise<T> {
+    async findOne( where: Partial<T>,select: string[] = ["*"] ): Promise<T> {
       await this.initializeClient()
 
       let query = this.supabase
@@ -43,7 +43,8 @@ import { createClient, createAdminClient } from "../../../supabase/server";
                   query = query.eq(key, value as any)
               }
           }
-          const { data, error } = await query.order(orderBy,{ascending: ascending}).maybeSingle()
+
+          const { data, error } = await query.maybeSingle()
           
           if (error) throw error
 

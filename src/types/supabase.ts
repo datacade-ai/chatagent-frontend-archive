@@ -242,6 +242,7 @@ export type Database = {
           image: string | null;
           organization_id: string | null;
           role: string | null;
+          status: string | null;
           subscription: string | null;
           token_identifier: string;
           updated_at: string | null;
@@ -255,6 +256,7 @@ export type Database = {
           image?: string | null;
           organization_id?: string | null;
           role?: string | null;
+          status?: string | null;
           subscription?: string | null;
           token_identifier: string;
           updated_at?: string | null;
@@ -268,6 +270,7 @@ export type Database = {
           image?: string | null;
           organization_id?: string | null;
           role?: string | null;
+          status?: string | null;
           subscription?: string | null;
           token_identifier?: string;
           updated_at?: string | null;
@@ -425,3 +428,6 @@ export type CompositeTypes<
   : PublicCompositeTypeNameOrOptions extends keyof PublicSchema["CompositeTypes"]
     ? PublicSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
     : never;
+
+// User status type
+export type UserStatus = "online" | "offline" | "aux";

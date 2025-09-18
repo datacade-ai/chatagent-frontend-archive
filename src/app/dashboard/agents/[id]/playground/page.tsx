@@ -45,8 +45,11 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
     headerText: "Chat Support",
     bubbleStyle: "modern",
     avatarEnabled: true,
-    position: "bottom-right" as "bottom-right" | "bottom-left",
-    logoOption: "message-square" as "message-square" | "message-circle" | "messages-square" | "headset"
+    position: "right" as "right" | "left",
+    chatBottom: "20px",
+    chatLeftRight: "20px",
+    logoOption: "message-square" as "message-square" | "message-circle" | "messages-square" | "headset",
+    bubbleSize: "24px"
   });
 
   const fetchWidgetDetails = async (showToast = false) => {
