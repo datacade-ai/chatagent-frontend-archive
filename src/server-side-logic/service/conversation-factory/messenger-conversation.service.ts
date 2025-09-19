@@ -9,6 +9,7 @@ import { getMessengerAccountManager, MessengerAccount } from "../../models/messe
 import { MessengerRestService, SendMessageParams } from "../messenger-rest.service";
 import { MessengerMetadata } from "../fast-api.rest-api.service";
 import { uploadMedia } from "@/utils/utils";
+import { waitUntil } from "@vercel/functions";
 
 export class MessengerConversation extends BaseConversation {
     private messengerPageId: string;
@@ -16,9 +17,10 @@ export class MessengerConversation extends BaseConversation {
     private messengerAccount: MessengerAccount | null = null;
     messages: Message[] = [];
 
-    constructor( necsessaryData?: { messengerPageId: string, senderId: string } ) {
+    constructor( necsessaryData?: { messengerAccount: MessengerAccount, senderId: string } ) {
       super(ConversationChannel.MESSENGER);
-      this.messengerPageId = necsessaryData?.messengerPageId || "";
+      this.messengerAccount = necsessaryData?.messengerAccount || null;
+      this.messengerPageId = necsessaryData?.messengerAccount.messenger_page_id || "";
       this.senderId = necsessaryData?.senderId || "";
     }
 
@@ -38,13 +40,7 @@ export class MessengerConversation extends BaseConversation {
     }
 
     async mapIncomingPayload(): Promise<void> {
-        const messengerAccountManagerAdmin = getMessengerAccountManager(true);
-        
-        const account = await messengerAccountManagerAdmin.getMessengerAccountByMessengerPageId( this.messengerPageId );
-
-        if (!account) throw new Error("Messenger account not found");
-
-        this.messengerAccount = account;
+        if (! this.messengerAccount) throw new Error("Messenger account not found");
 
         const messages = await this.getMessagesFromRedis();
 
@@ -52,7 +48,7 @@ export class MessengerConversation extends BaseConversation {
 
         for (const msg of messages) {
             const { messageType, text, mediaId, mimeType, messageId } = msg;
-            const { organization_id: organizationId } = account;
+            const { organization_id: organizationId } = this.messengerAccount;
 
             if ( messageType === MessageType.TEXT && text ) {
                 this.messages.push({
@@ -64,7 +60,7 @@ export class MessengerConversation extends BaseConversation {
             }
 
             else if ( [ MessageType.IMAGE, MessageType.AUDIO ].includes(messageType) && mediaId && this.messengerPageId ) {
-                const media = await uploadMedia({ mediaId,organizationId, mediaType: messageType })
+                const mediaUpload = await uploadMedia({ mediaId,organizationId, mediaType: messageType })
                 this.messages.push({
                     channel: this.channel,
                     messageType: messageType,
@@ -73,7 +69,7 @@ export class MessengerConversation extends BaseConversation {
                         id: messageId,
                         mediaId,
                         mime_type: mimeType || "",
-                        fileUrl: media.data?.fullPath
+                        fileUrl: mediaUpload?.data?.fullPath
                     }
                 })
             }
@@ -105,31 +101,29 @@ export class MessengerConversation extends BaseConversation {
 
         if (conversation.status === ConversationStatus.AI) {
 
-            await MessengerRestService.markMessageAsRead({
+            waitUntil(MessengerRestService.markMessageAsRead({
                 recipientId: this.senderId,
                 accessToken: this.messengerAccount.access_token,
                 pageId: this.messengerPageId
-            })
+            }))
 
-            await MessengerRestService.typingOn({
+            waitUntil(MessengerRestService.typingOn({
                 recipientId: this.senderId,
                 accessToken: this.messengerAccount.access_token,
                 pageId: this.messengerPageId
-            })
+            }))
         }
 
-        const [conversationDetail,aiConversationDetail] = await Promise.all([
-          this.processIncomingMessages(conversation),
-          this.trasnferMessagesToAI(conversation, conversation.agent_id, metadata)
-        ])
+        waitUntil(this.processIncomingMessages(conversation))
+        const aiConversationDetail = await this.trasnferMessagesToAI(conversation, conversation.agent_id, metadata)
 
         if ( conversation.status === ConversationStatus.AI  && aiConversationDetail ) {
             await this.sendMessageToChannel( aiConversationDetail )
-            await MessengerRestService.typingOff({
+            waitUntil(MessengerRestService.typingOff({
                 recipientId: this.senderId,
                 accessToken: this.messengerAccount.access_token,
                 pageId: this.messengerPageId
-            })
+            }))
         }
 
         const ids = this.messages.map((message) => {
@@ -137,9 +131,9 @@ export class MessengerConversation extends BaseConversation {
             return messengerMetadata.id
         })
 
-        await this.removeMessagesFromCache(this.messengerPageId, this.senderId, ids)
+        waitUntil(this.removeMessagesFromCache(this.messengerPageId, this.senderId, ids))
 
-        return aiConversationDetail ? aiConversationDetail : conversationDetail
+        return aiConversationDetail as ConversationDetail
     }
   
     async sendNotificationToChannel( text: string, conversationId: string ) {
