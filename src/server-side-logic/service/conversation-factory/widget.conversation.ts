@@ -11,9 +11,11 @@ import { WidgetMessage } from "../../interface/widget.message.interface";
 export class WidgetConversation extends BaseConversation {
 
   messages: Message[] = [];
+  metadata: object = {}
   
-  constructor(channel: ConversationChannel) {
+  constructor(channel: ConversationChannel, metadata?: object) {
     super(channel);
+    this.metadata = metadata || {};
   }
 
   async mapIncomingPayload(raw:WidgetMessage): Promise<void> {
@@ -24,6 +26,7 @@ export class WidgetConversation extends BaseConversation {
           channel: this.channel,
           messageType,
           text: body || "",
+          metadata: this.metadata
         });
 
         return;

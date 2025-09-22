@@ -125,7 +125,7 @@ class ConversationService {
         return conversationDetail;
     }
 
-    async handleWidgetMessage(agentId: string, organizationId: string, message: WidgetMessage, widgetUserId: string) {
+    async handleWidgetMessage(agentId: string, organizationId: string, message: WidgetMessage, widgetUserId: string, metadata: object) {
         const start = Date.now()
 
         let customer: Customer | null = null
@@ -141,7 +141,7 @@ class ConversationService {
         const conversationManager = getConversationManager(true)
         const conversation = await conversationManager.getConversationByCustomerIdAndAgentId(customerId, agentId)
 
-        const widgetConversationAdapter = ConversationChannelFactory.create( ConversationChannel.WIDGET )
+        const widgetConversationAdapter = ConversationChannelFactory.create( ConversationChannel.WIDGET, metadata )
         const widgetMessage: WidgetMessage = { ...message , organizationId }
         await widgetConversationAdapter.mapIncomingPayload(widgetMessage)
 
