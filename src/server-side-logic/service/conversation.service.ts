@@ -150,7 +150,7 @@ class ConversationService {
             return response;
         }
 
-        const response = await this.sendMessageToConversation(conversation, widgetConversationAdapter,{});
+        const response = await this.sendMessageToConversation(conversation, widgetConversationAdapter,metadata);
         console.log("Widget message took", Date.now() - start, "ms")
         return response;
     }

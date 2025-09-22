@@ -19,14 +19,14 @@ export class WidgetConversation extends BaseConversation {
   }
 
   async mapIncomingPayload(raw:WidgetMessage): Promise<void> {
+    console.log('widget conversation mapIncomingPayload called',this.metadata)
     const { messageType, body, meidaFile, organizationId } = raw;
    
     if (messageType === MessageType.TEXT) {
         this.messages.push({
           channel: this.channel,
           messageType,
-          text: body || "",
-          metadata: this.metadata
+          text: body || ""
         });
 
         return;
@@ -38,7 +38,7 @@ export class WidgetConversation extends BaseConversation {
         file: meidaFile as File,
         organizationId,
         conversationId: mediaUploadId,
-        mediaType: messageType,
+        mediaType: messageType
       });
   
       if (!uploaded.data?.path) {
@@ -54,7 +54,7 @@ export class WidgetConversation extends BaseConversation {
           fileName: uploaded.data.name,
           filePath: uploaded.data.path,
           media_path: `/audio-image/${uploaded.data.path}`,
-          mime_type: meidaFile?.type,
+          mime_type: meidaFile?.type
         }
       });
   }
@@ -62,7 +62,7 @@ export class WidgetConversation extends BaseConversation {
   async processIcomingMessages(conversation:Conversation): Promise<ConversationDetail> {
     const [conversationDetail,aiConversationDetail] = await Promise.all([
       this.processIncomingMessages(conversation),
-      this.trasnferMessagesToAI(conversation, conversation.agent_id)
+      this.trasnferMessagesToAI(conversation, conversation.agent_id,this.metadata)
     ])
 
     return aiConversationDetail ? aiConversationDetail : conversationDetail
