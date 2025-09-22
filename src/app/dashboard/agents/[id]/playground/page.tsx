@@ -58,7 +58,15 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
     logoOption: "message-square" as "message-square" | "message-circle" | "messages-square" | "headset",
     bubbleSize: "50px",
     enableWidget: true,
-
+    // Header styling
+    headerTextSize: "18px",
+    headerTextFontWeight: "600",
+    headerHeight: "60px",
+    // Logo styling
+    logoSize: "24px",
+    // Favicon support
+    websiteUrl: "",
+    faviconUrl: "",
   });
 
   const fetchWidgetDetails = async (showToast = false) => {
