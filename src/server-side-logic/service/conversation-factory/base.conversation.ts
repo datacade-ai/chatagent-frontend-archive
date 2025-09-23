@@ -6,7 +6,12 @@ import { getConversationDetailToolCallManager } from "../../models/conversation_
 import { ConversationDetailToolCall } from "../../models/conversation_detail_tool_call.repository";
 import { waitUntil } from "@vercel/functions";
 import { randomUUID } from "crypto";
-  export abstract class BaseConversation {
+interface ConversationMetadata {
+  phone_number?: string;
+  [key: string]: any;
+}
+
+export abstract class BaseConversation {
     constructor(public readonly channel: ConversationChannel) {}
 
     abstract messages: Message[];

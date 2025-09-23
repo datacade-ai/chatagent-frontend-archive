@@ -366,15 +366,7 @@ export default function AgentTalkPlayground({
             </div>
           </div>
         ) : messages.length === 0 ? (
-          <div className="h-full flex items-center justify-center">
-            <div className="text-center space-y-3 max-w-sm mx-auto">
-              <div className="p-4 rounded-full bg-primary/10 w-fit mx-auto">
-                <MessageSquare className="h-8 w-8 text-primary" />
-              </div>
-              <p className="text-zinc-600 dark:text-zinc-400 font-medium">Start a conversation with the agent</p>
-              <p className="text-sm text-zinc-500 dark:text-zinc-500">Ask questions, get information, or request assistance with tasks.</p>
-            </div>
-          </div>
+          <></>
         ) : (
           <>
             {messages.map((message, index) => (

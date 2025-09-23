@@ -53,7 +53,7 @@ export class WidgetConversation extends BaseConversation {
           filePath: uploaded.data.path,
           media_path: `/audio-image/${uploaded.data.path}`,
           mime_type: meidaFile?.type,
-        },
+        }
       });
   }
 

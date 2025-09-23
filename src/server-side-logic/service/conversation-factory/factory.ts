@@ -6,6 +6,7 @@ import { InstagramConversation } from "./instagram-conversation";
 import { MessengerConversation } from "./messenger-conversation.service";
 import { InstagramAccount } from "@/server-side-logic/models/instagram-account.repository";
 import { WhatsappAccount } from "@/server-side-logic/models/whatsapp_account.repository";
+import { MessengerAccount } from "@/server-side-logic/models/messenger.repository";
 
 export class ConversationChannelFactory {
   static create(channel: ConversationChannel, necsessaryData?: unknown): BaseConversation {
@@ -43,15 +44,15 @@ export class ConversationChannelFactory {
        
       if (necsessaryData) {
         
-          const { messengerPageId, senderId } = necsessaryData as { messengerPageId: string, senderId: string };
+        const { messengerAccount, senderId } = necsessaryData as { messengerAccount: MessengerAccount, senderId: string };
           
-          if (!messengerPageId || !senderId) {
-            throw new Error("Messenger page ID and sender ID are required");
-          }
-
+        if (! messengerAccount || ! senderId) {
+            throw new Error("Messenger account and sender ID are required");
         }
+
+      }
         
-        return new MessengerConversation(necsessaryData as { messengerPageId: string, senderId: string });
+      return new MessengerConversation(necsessaryData as { messengerAccount: MessengerAccount, senderId: string });
 
 
       default:
