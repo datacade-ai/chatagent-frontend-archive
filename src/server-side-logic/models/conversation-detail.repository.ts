@@ -8,7 +8,7 @@ export enum SenderDetailType {
 }
 
 export interface ConversationDetail {
-  id?: number;
+  id?: string;
   conversation_id: string;
   message: string;
   sender_type: SenderDetailType;
