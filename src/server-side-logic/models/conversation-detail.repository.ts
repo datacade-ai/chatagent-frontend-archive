@@ -8,7 +8,7 @@ export enum SenderDetailType {
 }
 
 export interface ConversationDetail {
-  id?: number;
+  id?: string;
   conversation_id: string;
   message: string;
   sender_type: SenderDetailType;
@@ -21,6 +21,7 @@ export interface ConversationDetail {
   response_tokens?: number;
   cached_tokens?: number;
   no_of_requests?: number;
+  structured_response?: Object;
 }
 
 class ConversationDetailManager extends BaseManager<ConversationDetail> {

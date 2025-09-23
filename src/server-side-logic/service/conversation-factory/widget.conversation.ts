@@ -7,6 +7,7 @@ import { randomUUID } from "crypto";
 import { ConversationDetail } from "../../models/conversation-detail.repository";
 import { Conversation } from "../../models/conversation.repository";
 import { WidgetMessage } from "../../interface/widget.message.interface";
+import { waitUntil } from "@vercel/functions";
 
 export class WidgetConversation extends BaseConversation {
 
@@ -60,12 +61,9 @@ export class WidgetConversation extends BaseConversation {
   }
 
   async processIcomingMessages(conversation:Conversation): Promise<ConversationDetail> {
-    const [conversationDetail,aiConversationDetail] = await Promise.all([
-      this.processIncomingMessages(conversation),
-      this.trasnferMessagesToAI(conversation, conversation.agent_id,this.metadata)
-    ])
-
-    return aiConversationDetail ? aiConversationDetail : conversationDetail
+    waitUntil(this.processIncomingMessages(conversation))
+    const aiConversationDetail = await this.trasnferMessagesToAI(conversation, conversation.agent_id,this.metadata)
+    return aiConversationDetail as ConversationDetail
   }
   
   async sendMessageToChannel(detail: ConversationDetail) {
@@ -83,5 +81,4 @@ export class WidgetConversation extends BaseConversation {
   async sendHumanMessageToChannel(detail: ConversationDetail) {
     await this.saveAndBroadcast(detail)
   }
-
 }

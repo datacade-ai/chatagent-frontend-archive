@@ -1,11 +1,11 @@
 import { Conversation, ConversationChannel, ConversationStatus } from "../../models/conversation.repository";
 import { ConversationDetail, SenderDetailType, getConversationDetailManager } from "../../models/conversation-detail.repository";
 import { SupabaseEvent, supabaseChannels } from "../../models/supabase.channels";
-import { fastApiRestApiService, Message, ToolUsed } from "../fast-api.rest-api.service";
+import { fastApiRestApiService, Message, MessageType, ToolUsed } from "../fast-api.rest-api.service";
 import { getConversationDetailToolCallManager } from "../../models/conversation_detail_tool_call.repository";
 import { ConversationDetailToolCall } from "../../models/conversation_detail_tool_call.repository";
 import { waitUntil } from "@vercel/functions";
-
+import { randomUUID } from "crypto";
 interface ConversationMetadata {
   phone_number?: string;
   [key: string]: any;
@@ -27,7 +27,7 @@ export abstract class BaseConversation {
       const conversationDetail = await conversationDetailManagerAdmin.createConversationDetail(detail)
 
       if (  detail.sender_type === SenderDetailType.AI && tools_used?.length ) {
-        await this.createConversationDetailToolCalls( conversationDetail.id as number, tools_used, sources );
+        await this.createConversationDetailToolCalls( conversationDetail.id as string, tools_used, sources );
       }
 
       return conversationDetail
@@ -39,7 +39,7 @@ export abstract class BaseConversation {
       return conversationDetail
     }
   
-    private async createConversationDetailToolCalls( conversationDetailId: number,tools: ToolUsed[], sources: string[] = [] ) {
+    private async createConversationDetailToolCalls( conversationDetailId: string,tools: ToolUsed[], sources: string[] = [] ) {
       const conversationDetailToolCallManagerAdmin = getConversationDetailToolCallManager(true)
     
       const rows: ConversationDetailToolCall[] = tools.map((t) => ({
@@ -77,10 +77,13 @@ export abstract class BaseConversation {
       }
 
       return detail as ConversationDetail;
-      
     }
 
     async trasnferMessagesToAI( conversation: Conversation, agentId: string, metadata:object = {} ) {
+      let message:string = "";
+      let structuredResponse:Object = {};
+      let messageType:MessageType = MessageType.TEXT;
+
       if (conversation.status !== ConversationStatus.AI) return null;
       
       const conversationId = conversation.id;
@@ -89,16 +92,28 @@ export abstract class BaseConversation {
       const aiCallEnd = Date.now()
       
       console.log("AI call took", aiCallEnd - aiCallStart, "ms")
-  
+
+      if (typeof ai.message === 'string') {
+        message = ai.message as string;
+        messageType = MessageType.TEXT;
+      } else {
+        structuredResponse = ai.message as Object;
+        messageType = MessageType.TABLE;
+      }
+
       const aiDetail: ConversationDetail = {
+        id: randomUUID(),
         conversation_id: conversationId,
-        message: ai.message,
+        message: message,
+        structured_response: structuredResponse,
+        message_type: messageType,
         sender_type: SenderDetailType.AI,
         organization_id: conversation.organization_id,
         request_tokens: ai.usage.request_tokens,
         response_tokens: ai.usage.response_tokens,
         cached_tokens: ai.usage?.details?.cached_tokens || 0,
-        no_of_requests: ai.usage.requests
+        no_of_requests: ai.usage.requests,
+        created_at:new Date().toISOString()
       };
 
       waitUntil(this.saveAndBroadcast(aiDetail, ai.tools_used, ai.sources));

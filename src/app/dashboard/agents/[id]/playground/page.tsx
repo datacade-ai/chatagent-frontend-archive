@@ -37,19 +37,36 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
   const [widgetStyle, setWidgetStyle] = useState({
     darkMode: false,
     primaryColor: "#2563eb",
-    secondaryColor: "#000000",
+    secondaryColor: "#f3f4f6",
+    chatAreaColor: "#ffffff",
+    widgetBottomColor: "#ffffff",
+    sendButtonColor: "#deddda",
+    mediaClipColor: "#deddda",
     borderRadius: "0.5rem",
     fontFamily: "Inter, sans-serif",
     chatWidth: "450px",
     chatHeight: "650px",
     headerText: "Chat Support",
+    headerTextColor: "#000000",
+    widgetTextColor: "#000000",
+    iconColor: "#000000",
     bubbleStyle: "modern",
     avatarEnabled: true,
     position: "right" as "right" | "left",
     chatBottom: "20px",
     chatLeftRight: "20px",
     logoOption: "message-square" as "message-square" | "message-circle" | "messages-square" | "headset",
-    bubbleSize: "24px"
+    bubbleSize: "50px",
+    enableWidget: true,
+    // Header styling
+    headerTextSize: "18px",
+    headerTextFontWeight: "600",
+    headerHeight: "60px",
+    // Logo styling
+    logoSize: "24px",
+    // Favicon support
+    websiteUrl: "",
+    faviconUrl: "",
   });
 
   const fetchWidgetDetails = async (showToast = false) => {
