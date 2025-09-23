@@ -107,9 +107,12 @@ class ConversationService {
 
         const conversationDetail = await conversationAdapter.processIcomingMessages(conversation,metadata)
         return {
-            id: conversation.id,
+            id: conversationDetail.id,
+            conversation_id: conversation.id,
             status: conversation.status,
-            message: conversationDetail.message
+            message: conversationDetail.message,
+            message_type: conversationDetail.message_type,
+            structured_response: conversationDetail.structured_response
         }
     }
 
@@ -504,13 +507,16 @@ class ConversationService {
 
         return {
             conversationId: conversation.id,
-            conversation_details: (conversation.conversation_details || []).map(d => ({
-                message: d.message,
-                sender_type: d.sender_type,
-                created_at: d.created_at,
-            })),
+            conversation_details: (conversation.conversation_details || []).map(detail => ({
+                message: detail.message,
+                sender_type: detail.sender_type,
+                created_at: detail.created_at,
+                message_type: detail.message_type,
+                structured_response: detail.structured_response
+            }))
         }
     }
+
     private async findLeastLoadedUser(organizationId: string): Promise<string> {
         const conversationManager = getConversationManager(true);
         return conversationManager.findLeastLoadedUser(organizationId);

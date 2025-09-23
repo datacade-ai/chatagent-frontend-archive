@@ -1,7 +1,7 @@
 import { Conversation, ConversationChannel, ConversationStatus } from "../../models/conversation.repository";
 import { ConversationDetail, SenderDetailType, getConversationDetailManager } from "../../models/conversation-detail.repository";
 import { SupabaseEvent, supabaseChannels } from "../../models/supabase.channels";
-import { fastApiRestApiService, Message, ToolUsed } from "../fast-api.rest-api.service";
+import { fastApiRestApiService, Message, MessageType, ToolUsed } from "../fast-api.rest-api.service";
 import { getConversationDetailToolCallManager } from "../../models/conversation_detail_tool_call.repository";
 import { ConversationDetailToolCall } from "../../models/conversation_detail_tool_call.repository";
 import { waitUntil } from "@vercel/functions";
@@ -80,6 +80,10 @@ export abstract class BaseConversation {
     }
 
     async trasnferMessagesToAI( conversation: Conversation, agentId: string, metadata:object = {} ) {
+      let message:string = "";
+      let structuredResponse:Object = {};
+      let messageType:MessageType = MessageType.TEXT;
+
       if (conversation.status !== ConversationStatus.AI) return null;
       
       const conversationId = conversation.id;
@@ -88,11 +92,21 @@ export abstract class BaseConversation {
       const aiCallEnd = Date.now()
       
       console.log("AI call took", aiCallEnd - aiCallStart, "ms")
-  
+
+      if (typeof ai.message === 'string') {
+        message = ai.message as string;
+        messageType = MessageType.TEXT;
+      } else {
+        structuredResponse = ai.message as Object;
+        messageType = MessageType.TABLE;
+      }
+
       const aiDetail: ConversationDetail = {
         id: randomUUID(),
         conversation_id: conversationId,
-        message: ai.message,
+        message: message,
+        structured_response: structuredResponse,
+        message_type: messageType,
         sender_type: SenderDetailType.AI,
         organization_id: conversation.organization_id,
         request_tokens: ai.usage.request_tokens,
