@@ -1,7 +1,7 @@
 import { BaseManager } from './baseManager';
 export interface ConversationDetailToolCall {
-  id?: number;
-  conversation_detail_id: number;
+  id?: string;
+  conversation_detail_id: string;
   tool_name: string;
   request?: Object;
   response?: Object;
