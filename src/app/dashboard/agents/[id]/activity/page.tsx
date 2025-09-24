@@ -838,6 +838,22 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
     });
   };
 
+  const applyAllFilters = () => {
+    setSelectedChannels([]);
+    setStatusFilter([]);
+    setHandlerFilter([]);
+    setDateRange({ from: undefined, to: undefined });
+    resetPagination();
+    
+    // Refetch data without filters (show all)
+    fetchTickets(0, false, {
+      channels: [],
+      statuses: [],
+      handlers: [],
+      dateRange: { from: undefined, to: undefined }
+    });
+  };
+
   // Reset pagination when filters change
   const resetPagination = () => {
     setCurrentPage(0);
@@ -1046,6 +1062,14 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
                         className="h-8 text-xs text-gray-500"
                       >
                         Clear all
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        onClick={applyAllFilters}
+                        className="h-8 text-xs text-gray-500"
+                      >
+                        Apply all
                       </Button>
                     </div>
 
