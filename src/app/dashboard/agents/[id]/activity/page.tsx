@@ -49,7 +49,7 @@ export type Conversation = {
     message: string;
     sender_type: string;
     created_at: string;
-  };
+  }[];
   latest_message_timestamp?: string;
   sentiment: string | null;
   conversation_tags: string[] | null;
@@ -71,7 +71,6 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
-  const [channelFilter, setChannelFilter] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<string[]>(['open']);
   const [handlerFilter, setHandlerFilter] = useState<string[]>(['human']);
   const [dateRange, setDateRange] = useState<{from: Date | undefined, to: Date | undefined}>({
@@ -183,11 +182,6 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
             whatsapp_phone_number,
             name
           ),
-          latest_message:conversation_details!conversation_id(
-            message,
-            sender_type,
-            created_at
-          ),
           sentiment,
           conversation_tags:conversation_tags!conversation_id(
             id,
@@ -197,11 +191,13 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
         `)
         .eq("organization_id", orgId)
         
+        
 
       // Only filter by agent_id if not in consolidated mode
       if (!consolidatedMode) {
         countQuery = countQuery.eq("agent_id", agentId);
         dataQuery = dataQuery.eq("agent_id", agentId);
+        
       }else{
         if (userRole !== 'owner' && userRole !== 'admin') {
           countQuery = countQuery.eq("handed_off_to", user.id);
@@ -209,6 +205,8 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
         }
           
         }
+
+        
       
 
       // Apply filters
@@ -286,27 +284,28 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
       // Fetch conversations with filters and pagination
       const { data, error: conversationsError } = await dataQuery
         .order('created_at', { ascending: false })
-        .order('created_at', { foreignTable: 'conversation_details', ascending: false })
-        .limit(1, { foreignTable: 'conversation_details' })
         .range(page * pageSize, (page + 1) * pageSize - 1);
 
       if (conversationsError) {
         console.error("Error fetching conversations:", conversationsError);
         setError("Error fetching tickets");
-      } else {
-        // Transform the data to include the latest message and sort properly
-        const transformedData = (data || []).map(conversation => {
-          const latestMessage = conversation.latest_message?.[0];
+      } else if (data) {
+        // Fetch latest messages separately for better performance
+        const conversationIds = data.map(conv => conv.id);
+
+        const { data: conversationDetails } = await supabase.rpc('get_latest_messages', {
+          conversation_ids: conversationIds
+        });
+       
+        // Transform the data
+        const transformedData = data.map(conversation => {
+          const latestMessage = conversationDetails?.find((detail: any) => detail.conversation_id === conversation.id);
           return {
             ...conversation,
+            latest_message: latestMessage ? [latestMessage] : [],
             last_message: truncateMessage(latestMessage?.message || ''),
             latest_message_timestamp: latestMessage?.created_at || conversation.updated_at || conversation.created_at
           };
-        }).sort((a, b) => {
-          // Sort by latest message timestamp, then by conversation updated_at, then by created_at
-          const dateA = new Date(a.latest_message_timestamp || a.updated_at || a.created_at || 0);
-          const dateB = new Date(b.latest_message_timestamp || b.updated_at || b.created_at || 0);
-          return dateB.getTime() - dateA.getTime();
         });
         
         if (append) {
@@ -426,7 +425,7 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
                 }
               }
             } else if (payload.eventType === "UPDATE") {
-              console.log("Conversation updated");
+             
               
               // Check if updated conversation matches current filters
               const currentFilters = currentFiltersRef.current;
@@ -472,7 +471,7 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
                 return prev;
               });
             } else if (payload.eventType === "DELETE") {
-              console.log("Conversation deleted");
+             
               setTickets((prev) =>
                 prev.filter((ticket) => ticket.id !== payload.old.id)
               );
@@ -494,7 +493,7 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
             table: "conversation_details",
           },
           async (payload) => {
-            console.log("New message inserted");
+            
             // Check if this message belongs to a conversation for this agent
             const { data: conversation } = await supabase
               .from("conversations")
@@ -568,7 +567,6 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
       handlers: ['human'],
       dateRange: { from: undefined, to: undefined }
     });
-    const subscriptionPromise = setupSubscription();
 
     // Cleanup subscription when component unmounts
     return () => {
@@ -589,7 +587,7 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
     if (conversationIdFromUrl && tickets.length > 0) {
       const targetConversation = tickets.find(ticket => ticket.id === conversationIdFromUrl);
       if (targetConversation) {
-        console.log('Pre-selecting conversation from URL:', conversationIdFromUrl);
+        
         setSelectedTicket(targetConversation);
         // Keep chat list visible for consistent UX
         setShowChatList(true);
@@ -630,6 +628,7 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
 
   // Function to fetch a specific conversation by ID
   const fetchSpecificConversation = async (conversationId: string) => {
+    
     if (!organizationId) return;
     
     try {
@@ -819,13 +818,28 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
       return dateB.getTime() - dateA.getTime();
     });
 
-  console.log("filteredTickets", filteredTickets);
 
   // Helper function to clear all filters
   const clearAllFilters = () => {
     setSelectedChannels([]);
     setStatusFilter([]);
     setHandlerFilter([]);
+    setDateRange({ from: undefined, to: undefined });
+    resetPagination();
+    
+    // Refetch data without filters (show all)
+    fetchTickets(0, false, {
+      channels: [],
+      statuses: [],
+      handlers: [],
+      dateRange: { from: undefined, to: undefined }
+    });
+  };
+
+  const applyAllFilters = () => {
+    setSelectedChannels(availableChannels);
+    setStatusFilter(['open', 'closed']);
+    setHandlerFilter(['ai', 'human']);
     setDateRange({ from: undefined, to: undefined });
     resetPagination();
     
@@ -1039,6 +1053,8 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
                   <div className="p-4 bg-gray-50 border-b border-gray-200">
                     <div className="flex items-center justify-between mb-3">
                       <h3 className="text-sm font-medium text-gray-700">Filters</h3>
+                      <div className="flex items-center">
+
                       <Button 
                         variant="ghost" 
                         size="sm" 
@@ -1047,6 +1063,15 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
                       >
                         Clear all
                       </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        onClick={applyAllFilters}
+                        className="h-8 text-xs text-gray-500"
+                        >
+                        Apply all
+                      </Button>
+                        </div>
                     </div>
 
                     {/* Applied Filters */}
