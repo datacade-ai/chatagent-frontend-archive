@@ -5,7 +5,7 @@ import { fastApiRestApiService, Message, ToolUsed } from "../fast-api.rest-api.s
 import { getConversationDetailToolCallManager } from "../../models/conversation_detail_tool_call.repository";
 import { ConversationDetailToolCall } from "../../models/conversation_detail_tool_call.repository";
 import { waitUntil } from "@vercel/functions";
-
+import { randomUUID } from "crypto";
 interface ConversationMetadata {
   phone_number?: string;
   [key: string]: any;
@@ -27,7 +27,7 @@ export abstract class BaseConversation {
       const conversationDetail = await conversationDetailManagerAdmin.createConversationDetail(detail)
 
       if (  detail.sender_type === SenderDetailType.AI && tools_used?.length ) {
-        await this.createConversationDetailToolCalls( conversationDetail.id as number, tools_used, sources );
+        await this.createConversationDetailToolCalls( conversationDetail.id as string, tools_used, sources );
       }
 
       return conversationDetail
@@ -39,7 +39,7 @@ export abstract class BaseConversation {
       return conversationDetail
     }
   
-    private async createConversationDetailToolCalls( conversationDetailId: number,tools: ToolUsed[], sources: string[] = [] ) {
+    private async createConversationDetailToolCalls( conversationDetailId: string,tools: ToolUsed[], sources: string[] = [] ) {
       const conversationDetailToolCallManagerAdmin = getConversationDetailToolCallManager(true)
     
       const rows: ConversationDetailToolCall[] = tools.map((t) => ({
@@ -91,6 +91,7 @@ export abstract class BaseConversation {
       console.log("AI call took", aiCallEnd - aiCallStart, "ms")
   
       const aiDetail: ConversationDetail = {
+        id: randomUUID(),
         conversation_id: conversationId,
         message: ai.message,
         sender_type: SenderDetailType.AI,

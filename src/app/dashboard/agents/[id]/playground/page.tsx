@@ -3,10 +3,9 @@
 import { useState, useEffect } from "react";
 import { createClient } from "../../../../../../supabase/client";
 import { toast } from "sonner";
-import ChatWidgetPreview from "@/components/widget-page/ChatWidgetPreview";
-import { WidgetDetailsRepository } from "@/client-side-logic/models/widgetDetails.repository";
 import Loader from "@/components/styling/Loader";
 import { motion } from "framer-motion";
+import ChatWidget from "@/components/chat-widget/chat-widget";
 
 interface Agent {
   id: string;
@@ -32,68 +31,6 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
   const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [userData, setUserData] = useState<UserData | null>(null);
-
-  // for the widget preview
-  const [widgetStyle, setWidgetStyle] = useState({
-    darkMode: false,
-    primaryColor: "#2563eb",
-    secondaryColor: "#f3f4f6",
-    chatAreaColor: "#ffffff",
-    widgetBottomColor: "#ffffff",
-    sendButtonColor: "#deddda",
-    mediaClipColor: "#deddda",
-    borderRadius: "0.5rem",
-    fontFamily: "Inter, sans-serif",
-    chatWidth: "450px",
-    chatHeight: "650px",
-    headerText: "Chat Support",
-    headerTextColor: "#000000",
-    widgetTextColor: "#000000",
-    iconColor: "#000000",
-    bubbleStyle: "modern",
-    avatarEnabled: true,
-    position: "right" as "right" | "left",
-    chatBottom: "20px",
-    chatLeftRight: "20px",
-    logoOption: "message-square" as "message-square" | "message-circle" | "messages-square" | "headset",
-    bubbleSize: "50px",
-    enableWidget: true,
-    // Header styling
-    headerTextSize: "18px",
-    headerTextFontWeight: "600",
-    headerHeight: "60px",
-    // Logo styling
-    logoSize: "24px",
-    // Favicon support
-    websiteUrl: "",
-    faviconUrl: "",
-  });
-
-  const fetchWidgetDetails = async (showToast = false) => {
-    try {
-      const widgetDetailsRepository = new WidgetDetailsRepository();
-      const widgetDetails = await widgetDetailsRepository.getWidgetDetailsByAgentId(params.id as string);
-      
-      if (widgetDetails && widgetDetails.length > 0) {
-        const uiConfig = widgetDetails[0].ui_config as any;
-        setWidgetStyle(uiConfig);
-        console.log('widgetStyle fetched:::', uiConfig);
-        if (showToast) {
-          toast.success('Widget settings refreshed!');
-        }
-      } else {
-        console.log('No widget details found, using default styles');
-        if (showToast) {
-          toast.info('No custom widget settings found');
-        }
-      }
-    } catch (error) {
-      console.error('Error fetching widget details:', error);
-      if (showToast) {
-        toast.error('Failed to refresh widget settings');
-      }
-    }
-  };
 
   const fetchData = async () => {
     try {
@@ -159,45 +96,36 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
   useEffect(() => {
     // Fetch initial data
     fetchData();
-    
-    // Fetch widget details once
-    fetchWidgetDetails(false);
   }, [params.id]);
 
 
   if (!agent) {
-   
-      return (
-        <Loader title="Loading Playground" subtitle="Please wait while we fetch your data..." />
-      );
-    
+
+    return (
+      <Loader title="Loading Playground" subtitle="Please wait while we fetch your data..." />
+    );
+
   }
 
   return (
     <div className="flex-1 overflow-auto h-full">
       <div className="max-w-5xl mx-auto space-y-6 p-6 h-full flex items-center justify-center">
         <div className="h-fit">
-          <motion.div 
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
           >
-            <ChatWidgetPreview
-              widgetStyle={widgetStyle}
-              calendlyConfig={{
-                enabled: false,
-                username: "",
-                eventType: ""
-              }}
-              logoOption="message-square"
-              agentId={agent.id}
+            <ChatWidget
+              chatbotId={agent.id}
               knowledgeBaseId={knowledgeBases[0]?.id}
               organizationId={userData?.organization_id}
-              />
-              </motion.div>
+              isPreview={true}
+            />
+          </motion.div>
         </div>
       </div>
-      
+
     </div>
   );
 } 
