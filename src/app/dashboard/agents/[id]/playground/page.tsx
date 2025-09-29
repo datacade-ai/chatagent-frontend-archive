@@ -33,7 +33,6 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
   const [isLoading, setIsLoading] = useState(true);
   const [userData, setUserData] = useState<UserData | null>(null);
 
-  // for the widget preview
   const [widgetStyle, setWidgetStyle] = useState({
     darkMode: false,
     primaryColor: "#2563eb",
@@ -58,13 +57,10 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
     logoOption: "message-square" as "message-square" | "message-circle" | "messages-square" | "headset",
     bubbleSize: "50px",
     enableWidget: true,
-    // Header styling
     headerTextSize: "18px",
     headerTextFontWeight: "600",
     headerHeight: "60px",
-    // Logo styling
     logoSize: "24px",
-    // Favicon support
     websiteUrl: "",
     faviconUrl: "",
   });
@@ -77,7 +73,6 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
       if (widgetDetails && widgetDetails.length > 0) {
         const uiConfig = widgetDetails[0].ui_config as any;
         setWidgetStyle(uiConfig);
-        console.log('widgetStyle fetched:::', uiConfig);
         if (showToast) {
           toast.success('Widget settings refreshed!');
         }
@@ -99,7 +94,6 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
     try {
       const supabase = createClient();
 
-      // Get current user
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -109,7 +103,6 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
         return;
       }
 
-      // Get user's organization ID
       const { data: userData, error: userError } = await supabase
         .from("users")
         .select("organization_id")
@@ -119,18 +112,15 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
       if (userError) throw userError;
       setUserData(userData);
 
-      // Fetch agent details
       const { data: agentData, error: agentError } = await supabase
         .from("agents")
         .select("*")
         .eq("id", params.id)
-        // .eq("user_id", user.id)
         .eq("organization_id", user.user_metadata.organization_id)
         .single();
 
       if (agentError) throw agentError;
 
-      // Fetch associated knowledge bases
       const { data: kbData, error: kbError } = await supabase
         .from("knowledge_bases")
         .select(`
@@ -142,7 +132,6 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
       if (kbError) throw kbError;
 
       setAgent(agentData);
-      // Extract and flatten knowledge bases from the nested structure
       const formattedKBs = kbData
         .filter(kb => kb !== null)
         .flat();
@@ -157,10 +146,8 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
   };
 
   useEffect(() => {
-    // Fetch initial data
     fetchData();
     
-    // Fetch widget details once
     fetchWidgetDetails(false);
   }, [params.id]);
 

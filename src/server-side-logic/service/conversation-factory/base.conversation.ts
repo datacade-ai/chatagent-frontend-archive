@@ -80,31 +80,33 @@ export abstract class BaseConversation {
     }
 
     async trasnferMessagesToAI( conversation: Conversation, agentId: string, metadata:object = {} ) {
-      let message:string = "";
-      let structuredResponse:Object = {};
       let messageType:MessageType = MessageType.TEXT;
-
+      let structuredResponse:Object = {};
       if (conversation.status !== ConversationStatus.AI) return null;
-      
+      let toolsUsed:ToolUsed[] = [];
       const conversationId = conversation.id;
       const aiCallStart = Date.now()
       const ai = await this.forwardMessagesToAI( agentId,this.messages, metadata, conversationId);
+
+      for (const tool of ai.tools_used)
+        {console.log("tool", tool)
+          if ( tool.name === 'render_table'){
+            messageType = MessageType.TABLE;
+            structuredResponse = JSON.parse(tool.request as string) as Object;
+            continue;
+          }
+        
+          toolsUsed.push(tool)
+        }
+    
       const aiCallEnd = Date.now()
       
       console.log("AI call took", aiCallEnd - aiCallStart, "ms")
 
-      if (typeof ai.message === 'string') {
-        message = ai.message as string;
-        messageType = MessageType.TEXT;
-      } else {
-        structuredResponse = ai.message as Object;
-        messageType = MessageType.TABLE;
-      }
-
       const aiDetail: ConversationDetail = {
         id: randomUUID(),
         conversation_id: conversationId,
-        message: message,
+        message: ai.message as string,
         structured_response: structuredResponse,
         message_type: messageType,
         sender_type: SenderDetailType.AI,
@@ -116,7 +118,7 @@ export abstract class BaseConversation {
         created_at:new Date().toISOString()
       };
 
-      waitUntil(this.saveAndBroadcast(aiDetail, ai.tools_used, ai.sources));
+      waitUntil(this.saveAndBroadcast(aiDetail, toolsUsed, ai.sources));
       
       return aiDetail;
     }
