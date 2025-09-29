@@ -7,6 +7,7 @@ import ChatWidgetPreview from "@/components/widget-page/ChatWidgetPreview";
 import { WidgetDetailsRepository } from "@/client-side-logic/models/widgetDetails.repository";
 import Loader from "@/components/styling/Loader";
 import { motion } from "framer-motion";
+import ChatWidget from "@/components/chat-widget/chat-widget";
 
 interface Agent {
   id: string;
@@ -169,18 +170,18 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
           >
-            <ChatWidgetPreview
+            <ChatWidget
               widgetStyle={widgetStyle}
               calendlyConfig={{
                 enabled: false,
                 username: "",
                 eventType: ""
               }}
-              logoOption="message-square"
               agentId={agent.id}
               knowledgeBaseId={knowledgeBases[0]?.id}
               organizationId={userData?.organization_id}
-              />
+              isPreview={true}
+            />
               </motion.div>
         </div>
       </div>
