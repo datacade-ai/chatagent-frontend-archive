@@ -25,6 +25,7 @@ class SupabaseChannels {
     }
 
     async sendMessageToChannels( conversationId: string, payload: ConversationDetail | Notification, event: SupabaseEvent ) {
+      
         await this.supabase
         .channel(`conversation-messages-${conversationId}`, {
           config: { broadcast: { self: false } },
