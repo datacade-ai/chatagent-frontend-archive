@@ -151,15 +151,13 @@ class ConversationService {
         }
 
         const response = await this.sendMessageToConversation(conversation, widgetConversationAdapter,metadata)
-        console.log("response in handleWidgetMessage **********", response)
-
         console.log("Widget message took", Date.now() - start, "ms")
         return response;
     }
 
-    async handlePlaygroundConversations(agentId: string, organizationId: string, message: WidgetMessage, conversationId?: string) {
+    async handlePlaygroundConversations(agentId: string, organizationId: string, message: WidgetMessage, metadata: object, conversationId?: string) {
         const start = Date.now()
-        const widgetConversationAdapter = ConversationChannelFactory.create( ConversationChannel.PLAYGROUND )
+        const widgetConversationAdapter = ConversationChannelFactory.create( ConversationChannel.PLAYGROUND, metadata )
         const widgetMessage: WidgetMessage = { ...message , organizationId }
         await widgetConversationAdapter.mapIncomingPayload(widgetMessage)
 
@@ -171,7 +169,7 @@ class ConversationService {
         const conversationManager = getConversationManager(true);
         const conversation = await conversationManager.getConversationById(conversationId)
 
-        const response = await this.sendMessageToConversation(conversation, widgetConversationAdapter,{});
+        const response = await this.sendMessageToConversation(conversation, widgetConversationAdapter,metadata);
         console.log("=== handlePlaygroundConversations ended at", Date.now() - start, "ms")
         return response;
     }
@@ -201,7 +199,7 @@ class ConversationService {
 
             const formattedPhoneNumber = await whatsappConversationAdapter.formatPhoneNumberForAgent(customerPhone, agent_id)
 
-            await this.initiateConversation(agent_id, organization_id,{phone_number: formattedPhoneNumber}, whatsappConversationAdapter,customerId )
+            await this.initiateConversation(agent_id, organization_id,{ phone_number: formattedPhoneNumber }, whatsappConversationAdapter,customerId )
             return
         }
 

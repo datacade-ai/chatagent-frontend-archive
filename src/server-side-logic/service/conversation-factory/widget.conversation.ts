@@ -22,7 +22,6 @@ export class WidgetConversation extends BaseConversation {
   }
 
   async mapIncomingPayload(raw:WidgetMessage): Promise<void> {
-    console.log('widget conversation mapIncomingPayload called',this.metadata)
     const { messageType, body, meidaFile, organizationId } = raw;
    
     if (messageType === MessageType.TEXT) {
