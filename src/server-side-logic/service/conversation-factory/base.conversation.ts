@@ -5,9 +5,8 @@ import { fastApiRestApiService, Message, MessageType, ToolUsed } from "../fast-a
 import { getConversationDetailToolCallManager } from "../../models/conversation_detail_tool_call.repository";
 import { ConversationDetailToolCall } from "../../models/conversation_detail_tool_call.repository";
 import { waitUntil } from "@vercel/functions";
-import { randomUUID } from "crypto";
 import { APISource } from "@/enum/api.channel.enum";
-
+import { randomUUID } from "crypto";
 export interface NotificationOptions {
   apiSource?:APISource;
 }

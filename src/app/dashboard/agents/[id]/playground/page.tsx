@@ -153,21 +153,21 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
 
 
   if (!agent) {
-   
-      return (
-        <Loader title="Loading Playground" subtitle="Please wait while we fetch your data..." />
-      );
-    
+
+    return (
+      <Loader title="Loading Playground" subtitle="Please wait while we fetch your data..." />
+    );
+
   }
 
   return (
     <div className="flex-1 overflow-auto h-full">
       <div className="max-w-5xl mx-auto space-y-6 p-6 h-full flex items-center justify-center">
         <div className="h-fit">
-          <motion.div 
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
           >
             <ChatWidget
               widgetStyle={widgetStyle}
@@ -184,7 +184,7 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
               </motion.div>
         </div>
       </div>
-      
+
     </div>
   );
 } 
