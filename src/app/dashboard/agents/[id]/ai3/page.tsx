@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -84,6 +84,14 @@ const Index = () => {
   // Central JSON storage
   const [mainJson, setMainJson] = useState<PersonalityData>({} as PersonalityData);
   const [mainPrompt, setMainPrompt] = useState('');
+  
+  // Add a ref to track the latest prompt
+  const mainPromptRef = useRef(mainPrompt);
+
+  useEffect(() => {
+    console.log('mainPrompt updated....',mainPrompt)
+    mainPromptRef.current = mainPrompt; // Update ref whenever prompt changes
+  }, [mainPrompt])
 
   // Fetch agent data from database
   const fetchAgent = async () => {
@@ -186,8 +194,6 @@ const Index = () => {
     }
   };
 
- 
-
   useEffect(() => {
 
     if (agentId) {
@@ -264,24 +270,24 @@ const Index = () => {
       
       const supabase = createClient();
 
+      // Use the ref to get the latest value
+      const promptToSave = mainPromptRef.current;
+      console.log('mainPrompt being sent to supabase--->',promptToSave)
+
       // Update the agent with new data
       const { error: updateError } = await supabase
         .from('agents')
         .update({
-          // json_data: mainJson,
           name: mainJson.metadata?.agentName,
           json_data: mainJson,
-          main_prompt: mainPrompt
+          main_prompt: promptToSave // Use the ref value
         })
         .eq('id', agentId);
 
       if (updateError) throw updateError;
 
-      
-
       if (isAutoSave) {
         setLastAutoSaved(new Date());
-        // Don't show toast for auto-save to avoid spam
       } else {
         toast({
           title: "Configuration Saved",
@@ -305,27 +311,19 @@ const Index = () => {
         setIsSaving(false);
       }
     }
-  }, [agent, mainJson, mainPrompt, agentId]);
+  }, [agent, mainJson, agentId]); // Remove mainPrompt from dependencies since we're using ref
 
-  // Auto-save functionality with debounce
+  // Auto-save functionality with longer debounce
   useEffect(() => {
     if (!isModified || !agent) return;
 
     const autoSaveTimer = setTimeout(() => {
-      handleSave(true); // true indicates this is an auto-save
-    }, 3000); // Auto-save after 3 seconds of no changes
+      handleSave(true);
+    }, 5000); // Increase to 5 seconds to ensure prompt generation completes
 
     return () => clearTimeout(autoSaveTimer);
   }, [isModified, agent, handleSave]);
 
-  // const handleReset = () => {
-  //   toast({
-  //     title: "Settings Reset",
-  //     description: "All configurations have been reset to default values.",
-  //     variant: "destructive",
-  //   });
-  //   setIsModified(false);
-  // };
 
   const handlePersonalityDataChange = useCallback((data: PersonalityData) => {
     setPersonalityData(data);
@@ -337,17 +335,14 @@ const Index = () => {
 
   const tabData = [
     { id: 'personality', label: 'Personality & Identity', icon: Bot, color: 'text-blue-600' },
-    // { id: 'response', label: 'Response Control', icon: MessageSquare, color: 'text-purple-600' },
-    { id: 'tags', label: 'Tags & Sub-Tags', icon: Tag, color: 'text-green-600' },
-    // { id: 'scenarios', label: 'Smart Scenarios', icon: GitBranch, color: 'text-green-600' },
+    { id: 'tags', label: 'Tags & Sub-Tags', icon: Tag, color: 'text-green-600' }
   ];
-
  
-    if (isLoading) {
+  if (isLoading) {
       return (
         <Loader title="Loading Configurations" subtitle="Please wait while we fetch your data..." />
       );
-    }
+  }
   
 
   if (error) {
