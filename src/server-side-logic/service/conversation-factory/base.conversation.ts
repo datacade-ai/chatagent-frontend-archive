@@ -6,9 +6,10 @@ import { getConversationDetailToolCallManager } from "../../models/conversation_
 import { ConversationDetailToolCall } from "../../models/conversation_detail_tool_call.repository";
 import { waitUntil } from "@vercel/functions";
 import { randomUUID } from "crypto";
-interface ConversationMetadata {
-  phone_number?: string;
-  [key: string]: any;
+import { APISource } from "@/enum/api.channel.enum";
+
+export interface NotificationOptions {
+  apiSource?:APISource;
 }
 
 export abstract class BaseConversation {
@@ -19,7 +20,7 @@ export abstract class BaseConversation {
     abstract mapIncomingPayload(raw?: unknown): Promise<void>;
     abstract processIcomingMessages(conversation:Conversation,metadata:object): Promise<ConversationDetail>;
     abstract sendMessageToChannel(detail: ConversationDetail): Promise<void>;
-    abstract sendNotificationToChannel(text: string, conversationId: string): Promise<void>;
+    abstract sendNotificationToChannel(text: string, conversationId: string, options?:NotificationOptions ): Promise<void>;
     abstract sendHumanMessageToChannel(detail: ConversationDetail): Promise<void>;
 
     async saveConversationDetail(detail: ConversationDetail, tools_used?: ToolUsed[], sources?: string[] ) {

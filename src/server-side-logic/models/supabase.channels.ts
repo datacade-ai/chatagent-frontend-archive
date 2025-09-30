@@ -1,6 +1,7 @@
 import { createClient } from "@/../../supabase/client";
 import { SupabaseClient } from "@supabase/supabase-js";
 import { ConversationDetail } from "./conversation-detail.repository";
+import { APISource } from "@/enum/api.channel.enum";
 
 export enum SupabaseEvent {
     NEW_MESSAGE = "new-message",
@@ -14,6 +15,7 @@ export enum NotificationType {
 
 export interface Notification {
     message: string;
+    apiSource:APISource;
 }
 
 class SupabaseChannels {

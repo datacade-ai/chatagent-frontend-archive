@@ -24,10 +24,10 @@ import { inngest } from "@/inngest/client";
 import { SendEventOutput } from "inngest/types";
 import { rpcService } from "../models/rpc.service";
 import { NotificationType, supabaseChannels } from "../models/supabase.channels";
-
+import { NotificationOptions } from "./conversation-factory/base.conversation";
 class ConversationService {
 
-    private async sendNotificationToChannel(message: string, channel:ConversationChannel, conversationId: string,organizationId:string) {
+    private async sendNotificationToChannel(message: string, channel:ConversationChannel, conversationId: string,organizationId:string, options:NotificationOptions) {
         const conversationAdapter = ConversationChannelFactory.create(channel)
         const conversationDetail: ConversationDetail = {
             conversation_id: conversationId,
@@ -36,7 +36,7 @@ class ConversationService {
             organization_id: organizationId,
         }
         await Promise.all([
-            conversationAdapter.sendNotificationToChannel(message, conversationId),
+            conversationAdapter.sendNotificationToChannel(message, conversationId, options),
             conversationAdapter.saveConversationDetail(conversationDetail)
         ])
     }
@@ -339,9 +339,9 @@ class ConversationService {
         
         const operations = [
             manager.updateConversation(conversationId, conversationUpdate),
-            ...( sendNotificationToChannel ? [this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, organization_id)] : []),
+            ...( sendNotificationToChannel || [ConversationChannel.WIDGET , ConversationChannel.PLAYGROUND ].includes(channel) ? [ this.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, organization_id, { apiSource: apiChannel })] : []),
             ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, organization_id)),
-            ...( !sendNotificationToChannel ? [ supabaseChannels.sendOrganizationMessage(organization_id, conversationId, NotificationType.HUMAN_HANDOFF, agent_id )] : [])
+            ...( ! sendNotificationToChannel ? [ supabaseChannels.sendOrganizationMessage(organization_id, conversationId, NotificationType.HUMAN_HANDOFF, agent_id )] : [])
         ]
         
         if (assignedUserId) {
@@ -388,14 +388,14 @@ class ConversationService {
         
         const operations = [
             manager.updateConversation(conversationId, { is_closed: isClosed, summary: summary.summary, sentiment: summary.sentiment, closed_by: closedBy, closed_at: new Date() }),
-            ...( sendNotificationToChannel ? [ this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open" }`, channel, conversationId, organization_id )] : [] ),
+            ...( sendNotificationToChannel ? [ this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open" }`, channel, conversationId, organization_id, { apiSource: apiChannel })] : [] ),
             ...summary.tags.map(tag => conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, organization_id))
         ]
 
         if (isClosed && handed_off_to) {
             try {
                 const currentCount = await manager.getUserHandedOffCount(handed_off_to);
-                const newCount = Math.max(0, currentCount - 1); // Ensure count doesn't go below 0
+                const newCount = Math.max(0, currentCount - 1);
                 operations.push(manager.updateUserHandedOffCount(handed_off_to, newCount));
             } catch (error) {
                 console.error(`Failed to update handed_off_count for user ${handed_off_to}:`, error);
@@ -472,7 +472,7 @@ class ConversationService {
 
         const { channel, organization_id } = conversation
 
-        await this.sendNotificationToChannel(message, channel, conversationId, organization_id)
+        await this.sendNotificationToChannel(message, channel, conversationId, organization_id, { apiSource: APISource.INTERNAL })
     }
 
 
@@ -495,7 +495,7 @@ class ConversationService {
         const followUpMessage = followUpMessageResponse.followUpMessage
         await Promise.all([
             conversationManager.updateConversation(conversationId, { is_followed_up: true, is_followed_up_date: new Date() }),
-            this.sendNotificationToChannel(followUpMessage , channel, conversationId, organization_id)
+            this.sendNotificationToChannel(followUpMessage , channel, conversationId, organization_id, { apiSource: APISource.INTERNAL })
         ])
     }
 

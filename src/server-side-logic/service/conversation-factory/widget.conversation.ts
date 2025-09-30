@@ -8,6 +8,8 @@ import { ConversationDetail } from "../../models/conversation-detail.repository"
 import { Conversation } from "../../models/conversation.repository";
 import { WidgetMessage } from "../../interface/widget.message.interface";
 import { waitUntil } from "@vercel/functions";
+import { APISource } from "@/enum/api.channel.enum";
+import { NotificationOptions } from "./base.conversation";  
 
 export class WidgetConversation extends BaseConversation {
 
@@ -70,10 +72,11 @@ export class WidgetConversation extends BaseConversation {
     await this.saveAndBroadcast(detail);
   }
 
-  async sendNotificationToChannel(text: string, conversationId: string) {
+  async sendNotificationToChannel(text: string, conversationId: string, options?:NotificationOptions ) {
+
     await supabaseChannels.sendMessageToChannels(
       conversationId,
-      { message: text },
+      { message: text, apiSource: options?.apiSource || APISource.USER },
       SupabaseEvent.NOTIFICATION
     );
   }
