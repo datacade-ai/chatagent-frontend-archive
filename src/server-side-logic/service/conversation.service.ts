@@ -117,6 +117,7 @@ class ConversationService {
     }
 
     async sendMessageToConversation(conversation: Conversation, conversationAdapter: BaseConversation, metadata:object ) {
+        console.log("conversation", conversation)
         const conversationDetail = await conversationAdapter.processIcomingMessages(conversation,metadata)
             
         if ( conversation.is_followed_up ) {
@@ -149,7 +150,9 @@ class ConversationService {
             return response;
         }
 
-        const response = await this.sendMessageToConversation(conversation, widgetConversationAdapter,metadata);
+        const response = await this.sendMessageToConversation(conversation, widgetConversationAdapter,metadata)
+        console.log("response in handleWidgetMessage **********", response)
+
         console.log("Widget message took", Date.now() - start, "ms")
         return response;
     }
