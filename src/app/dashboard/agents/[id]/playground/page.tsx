@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { createClient } from "../../../../../../supabase/client";
 import { toast } from "sonner";
+import { WidgetDetailsRepository } from "@/client-side-logic/models/widgetDetails.repository";
 import Loader from "@/components/styling/Loader";
 import { motion } from "framer-motion";
 import ChatWidget from "@/components/chat-widget/chat-widget";
@@ -32,11 +33,67 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
   const [isLoading, setIsLoading] = useState(true);
   const [userData, setUserData] = useState<UserData | null>(null);
 
+  const [widgetStyle, setWidgetStyle] = useState({
+    darkMode: false,
+    primaryColor: "#2563eb",
+    secondaryColor: "#f3f4f6",
+    chatAreaColor: "#ffffff",
+    widgetBottomColor: "#ffffff",
+    sendButtonColor: "#deddda",
+    mediaClipColor: "#deddda",
+    borderRadius: "0.5rem",
+    fontFamily: "Inter, sans-serif",
+    chatWidth: "450px",
+    chatHeight: "650px",
+    headerText: "Chat Support",
+    headerTextColor: "#000000",
+    widgetTextColor: "#000000",
+    iconColor: "#000000",
+    bubbleStyle: "modern",
+    avatarEnabled: true,
+    position: "right" as "right" | "left",
+    chatBottom: "20px",
+    chatLeftRight: "20px",
+    logoOption: "message-square" as "message-square" | "message-circle" | "messages-square" | "headset",
+    bubbleSize: "50px",
+    enableWidget: true,
+    headerTextSize: "18px",
+    headerTextFontWeight: "600",
+    headerHeight: "60px",
+    logoSize: "24px",
+    websiteUrl: "",
+    faviconUrl: "",
+  });
+
+  const fetchWidgetDetails = async (showToast = false) => {
+    try {
+      const widgetDetailsRepository = new WidgetDetailsRepository();
+      const widgetDetails = await widgetDetailsRepository.getWidgetDetailsByAgentId(params.id as string);
+      
+      if (widgetDetails && widgetDetails.length > 0) {
+        const uiConfig = widgetDetails[0].ui_config as any;
+        setWidgetStyle(uiConfig);
+        if (showToast) {
+          toast.success('Widget settings refreshed!');
+        }
+      } else {
+        console.log('No widget details found, using default styles');
+        if (showToast) {
+          toast.info('No custom widget settings found');
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching widget details:', error);
+      if (showToast) {
+        toast.error('Failed to refresh widget settings');
+      }
+    }
+  };
+
   const fetchData = async () => {
     try {
       const supabase = createClient();
 
-      // Get current user
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -46,7 +103,6 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
         return;
       }
 
-      // Get user's organization ID
       const { data: userData, error: userError } = await supabase
         .from("users")
         .select("organization_id")
@@ -56,18 +112,15 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
       if (userError) throw userError;
       setUserData(userData);
 
-      // Fetch agent details
       const { data: agentData, error: agentError } = await supabase
         .from("agents")
         .select("*")
         .eq("id", params.id)
-        // .eq("user_id", user.id)
         .eq("organization_id", user.user_metadata.organization_id)
         .single();
 
       if (agentError) throw agentError;
 
-      // Fetch associated knowledge bases
       const { data: kbData, error: kbError } = await supabase
         .from("knowledge_bases")
         .select(`
@@ -79,7 +132,6 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
       if (kbError) throw kbError;
 
       setAgent(agentData);
-      // Extract and flatten knowledge bases from the nested structure
       const formattedKBs = kbData
         .filter(kb => kb !== null)
         .flat();
@@ -94,8 +146,9 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
   };
 
   useEffect(() => {
-    // Fetch initial data
     fetchData();
+    
+    fetchWidgetDetails(false);
   }, [params.id]);
 
 
@@ -117,12 +170,18 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
             transition={{ duration: 0.5 }}
           >
             <ChatWidget
-              chatbotId={agent.id}
+              widgetStyle={widgetStyle}
+              calendlyConfig={{
+                enabled: false,
+                username: "",
+                eventType: ""
+              }}
+              agentId={agent.id}
               knowledgeBaseId={knowledgeBases[0]?.id}
               organizationId={userData?.organization_id}
               isPreview={true}
             />
-          </motion.div>
+              </motion.div>
         </div>
       </div>
 

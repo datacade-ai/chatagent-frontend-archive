@@ -21,6 +21,7 @@ export interface ConversationDetail {
   response_tokens?: number;
   cached_tokens?: number;
   no_of_requests?: number;
+  structured_response?: Object;
 }
 
 class ConversationDetailManager extends BaseManager<ConversationDetail> {
