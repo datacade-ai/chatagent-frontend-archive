@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import { createClient } from "../../../../../../supabase/client";
 import { toast } from "sonner";
-import ChatWidgetPreview from "@/components/widget-page/ChatWidgetPreview";
 import { WidgetDetailsRepository } from "@/client-side-logic/models/widgetDetails.repository";
 import Loader from "@/components/styling/Loader";
 import { motion } from "framer-motion";
