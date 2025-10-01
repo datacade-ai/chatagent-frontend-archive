@@ -16,7 +16,7 @@ export class ConversationChannelFactory {
 
         if (necsessaryData) {
           const { whatsappAccount, customerPhone } = necsessaryData as { whatsappAccount: WhatsappAccount, customerPhone: string };
-          if (! whatsappAccount || !customerPhone) {
+          if (! whatsappAccount || !customerPhone ) {
             throw new Error("Whatsapp account and customer phone are required");
           }
         }
@@ -25,7 +25,7 @@ export class ConversationChannelFactory {
 
       case ConversationChannel.WIDGET:
       case ConversationChannel.PLAYGROUND:
-        return new WidgetConversation(channel);
+        return new WidgetConversation(channel, necsessaryData as object );
 
       case ConversationChannel.INSTAGRAM:
 

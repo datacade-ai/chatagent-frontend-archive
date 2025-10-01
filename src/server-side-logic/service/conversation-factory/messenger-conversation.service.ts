@@ -10,6 +10,7 @@ import { MessengerRestService, SendMessageParams } from "../messenger-rest.servi
 import { MessengerMetadata } from "../fast-api.rest-api.service";
 import { uploadMedia } from "@/utils/utils";
 import { waitUntil } from "@vercel/functions";
+import { NotificationOptions } from "./base.conversation";
 
 export class MessengerConversation extends BaseConversation {
     private messengerPageId: string;
@@ -136,7 +137,7 @@ export class MessengerConversation extends BaseConversation {
         return aiConversationDetail as ConversationDetail
     }
   
-    async sendNotificationToChannel( text: string, conversationId: string ) {
+    async sendNotificationToChannel( text: string, conversationId: string, options?:NotificationOptions ) {
         const conversationManager = getConversationManager(true);
         const messengerAccountManagerAdmin = getMessengerAccountManager(true);
 
