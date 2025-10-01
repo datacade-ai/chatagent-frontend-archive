@@ -62,6 +62,8 @@ export class WhatsappConversation extends BaseConversation {
 
         const messages = await this.getMessagesFromRedis();
 
+        console.log("messages from redis", messages)
+
         if (! messages.length ) throw new Error(" No messages found"); 
 
         for (const msg of messages) {
