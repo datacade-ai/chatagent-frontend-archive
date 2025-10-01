@@ -539,7 +539,6 @@ export default function SourcesPage() {
         throw new Error(errorData.message || 'Failed to delete knowledge base');
       }
 
-      // Update state directly instead of refetching everything
       setAgent(prev => prev ? {
         ...prev,
         knowledge_bases: prev.knowledge_bases.filter(kb => kb.id !== knowledgeBaseId)
