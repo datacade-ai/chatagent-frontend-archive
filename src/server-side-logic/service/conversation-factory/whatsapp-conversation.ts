@@ -10,8 +10,8 @@ import { ConversationStatus } from "../../models/conversation.repository";
 import { WhatsappMediaMetadata } from "../fast-api.rest-api.service";
 import { waitUntil } from "@vercel/functions";
 import { createAdminClient } from "../../../../supabase/server";
+import { NotificationOptions } from "./base.conversation";
 
-// Phone number formatting interfaces
 interface PhoneNumberFormatRules {
   includePlusPrefix: boolean;
   includeCountryCode: boolean;
@@ -148,7 +148,7 @@ export class WhatsappConversation extends BaseConversation {
         return aiConversationDetail as ConversationDetail
     }
   
-    async sendNotificationToChannel( text: string, conversationId: string ) {
+    async sendNotificationToChannel( text: string, conversationId: string, options?:NotificationOptions ) {
         const conversationManager = getConversationManager(true);
         const whatsappAccountManagerAdmin = getWhatsappAccountManager(true);
 

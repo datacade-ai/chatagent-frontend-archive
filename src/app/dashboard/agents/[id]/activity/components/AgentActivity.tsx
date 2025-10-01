@@ -612,6 +612,8 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
       subscription = { conversations: conversationsSubscription, details: conversationDetailsSubscription };
     };
 
+    setupSubscription();
+
     fetchTickets(0, false, {
       channels: ['whatsapp', 'instagram', 'widget', 'facebook'],
       statuses: ['open'],
