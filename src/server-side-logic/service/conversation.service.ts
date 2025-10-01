@@ -117,7 +117,6 @@ class ConversationService {
     }
 
     async sendMessageToConversation(conversation: Conversation, conversationAdapter: BaseConversation, metadata:object ) {
-        console.log("conversation", conversation)
         const conversationDetail = await conversationAdapter.processIcomingMessages(conversation,metadata)
             
         if ( conversation.is_followed_up ) {

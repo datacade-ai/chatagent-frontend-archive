@@ -61,6 +61,8 @@ export abstract class BaseConversation {
       let detail:ConversationDetail | null = null
       const conversationId = conversation.id;  
 
+      console.log("processIncomingMessages", this.messages)
+
       for (const m of this.messages) {
 
        const savedDetail = {
