@@ -171,7 +171,6 @@ export default function PlaygroundPage({ params }: { params: { id: string } }) {
           >
             <ChatWidget
               widgetStyle={widgetStyle}
-            
               agentId={agent.id}
               knowledgeBaseId={knowledgeBases[0]?.id}
               organizationId={userData?.organization_id}
