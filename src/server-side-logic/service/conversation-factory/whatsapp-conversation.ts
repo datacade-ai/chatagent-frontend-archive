@@ -10,8 +10,8 @@ import { ConversationStatus } from "../../models/conversation.repository";
 import { WhatsappMediaMetadata } from "../fast-api.rest-api.service";
 import { waitUntil } from "@vercel/functions";
 import { createAdminClient } from "../../../../supabase/server";
+import { NotificationOptions } from "./base.conversation";
 
-// Phone number formatting interfaces
 interface PhoneNumberFormatRules {
   includePlusPrefix: boolean;
   includeCountryCode: boolean;
@@ -61,6 +61,8 @@ export class WhatsappConversation extends BaseConversation {
         if (!this.whatsappAccount) throw new Error("Whatsapp account not found");
 
         const messages = await this.getMessagesFromRedis();
+
+        console.log("messages from redis", messages)
 
         if (! messages.length ) throw new Error(" No messages found"); 
 
@@ -148,7 +150,7 @@ export class WhatsappConversation extends BaseConversation {
         return aiConversationDetail as ConversationDetail
     }
   
-    async sendNotificationToChannel( text: string, conversationId: string ) {
+    async sendNotificationToChannel( text: string, conversationId: string, options?:NotificationOptions ) {
         const conversationManager = getConversationManager(true);
         const whatsappAccountManagerAdmin = getWhatsappAccountManager(true);
 

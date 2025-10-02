@@ -9,6 +9,7 @@ import { InstagramWebhookMessage } from "@/server-side-logic/interface/intsagram
 import { InstagramService } from "../instagram-rest.service";
 import { uploadMedia } from "@/utils/utils";
 import { waitUntil } from "@vercel/functions";
+import { NotificationOptions } from "./base.conversation";
 
 export class InstagramConversation extends BaseConversation {
     private instagramAccountId?: string;
@@ -123,7 +124,7 @@ export class InstagramConversation extends BaseConversation {
         return aiConversationDetail
     }
 
-    async sendNotificationToChannel(text: string, conversationId: string) {
+    async sendNotificationToChannel(text: string, conversationId: string, options?:NotificationOptions) {
         const instagramAccountManagerAdmin = getInstagramAccountManager(true)
 
         const conversationManager = getConversationManager(true);

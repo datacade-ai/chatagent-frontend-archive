@@ -539,7 +539,6 @@ export default function SourcesPage() {
         throw new Error(errorData.message || 'Failed to delete knowledge base');
       }
 
-      // Update state directly instead of refetching everything
       setAgent(prev => prev ? {
         ...prev,
         knowledge_bases: prev.knowledge_bases.filter(kb => kb.id !== knowledgeBaseId)
@@ -550,8 +549,7 @@ export default function SourcesPage() {
       // After everything is done, reset the deleting state
       setDeletingKnowledgeBaseId(null);
 
-      // Use timestamp for efficient updates
-      setLastUpdateTime(Date.now());
+      // No need to call setLastUpdateTime since we're updating state directly
 
     } catch (err) {
       console.error("Error removing knowledge base:", err);
@@ -678,7 +676,7 @@ export default function SourcesPage() {
                             <span>{formatWebsiteName(kb.name)}</span>
                           </TooltipTrigger>
                           <TooltipContent>
-                            <p className="w-fit break-words">{formatWebsiteName(kb.name)}</p>
+                            <p className="w-fit break-words">{kb.name}</p>
                           </TooltipContent>
                         </Tooltip>
                       </TooltipProvider>
