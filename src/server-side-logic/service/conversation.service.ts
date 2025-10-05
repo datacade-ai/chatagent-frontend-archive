@@ -814,28 +814,9 @@ class ConversationService {
     return conversationManager.findLeastLoadedUser(organizationId);
   }
 
-  async getTickets(
-    orgId: string,
-    consolidatedMode: boolean,
-    agentId: string,
-    userRole: string,
-    user_id: any,
-    page: number = 0,
-    append: boolean = false,
-    filters: Filters    
-  ) {
-    const conversationManager = getConversationManager(true);
-    return conversationManager.getTicketsFromOrganization(
-        orgId,
-        consolidatedMode,
-        agentId,
-        userRole,
-        user_id,
-        page,
-        append,
-        filters
-    );
-  }
+  
+
+  
 }
 
 export const conversationService = new ConversationService();
