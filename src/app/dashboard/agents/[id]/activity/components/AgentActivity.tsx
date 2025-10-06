@@ -50,10 +50,6 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
   const { user } = useUser();
   const [tickets, setTickets] = useState<Conversation[]>([]);
 
-  useEffect(() => {
-    console.log('User --->', user);
-  }, [user]);
-
   
 
   useEffect(() => {
@@ -97,6 +93,10 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
   const [hasMore, setHasMore] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
   const [userR, setUserR] = useState<string | null>(null);
+
+  useEffect(() => {
+    setUserR(user?.user_metadata.role);
+  }, [user]);
 
   const [selectedChannels, setSelectedChannels] = useState<string[]>(['whatsapp', 'instagram', 'widget', 'messenger']);
   const [selectedAssignees, setSelectedAssignees] = useState<string[]>([]);
@@ -354,7 +354,7 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
   ) => {
     try {
       const res = await fetch(
-        `/api/inbox/private?page=${page}&pageSize=${pageSize}`,
+        `/api/inbox/private?page=${page}&pageSize=${pageSize}&orgId=${organizationId}&userId=${user?.id}&userRole=${userR}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },

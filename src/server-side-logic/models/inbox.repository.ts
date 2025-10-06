@@ -1,6 +1,5 @@
 import { BaseManager } from "./baseManager";
-import { applyConversationFilters } from "../utils/conversation-filters";
-import { ConversationFilters } from "../utils/conversation-filters";
+import { applyInboxFilters, InboxFilters } from "../utils/inbox-filters";
 
 export type Conversation = {
   id: string;
@@ -42,7 +41,7 @@ export class InboxRepository extends BaseManager<any> {
 
   async getConversations(
     orgId: string,
-    filters: ConversationFilters,
+    filters: InboxFilters,
     page = 0,
     pageSize = 20
   ) {
@@ -85,7 +84,7 @@ export class InboxRepository extends BaseManager<any> {
     console.log("🧩 [Query] Base query built");
 
     // Apply filters
-    const query = applyConversationFilters(baseQuery, filters);
+    const query = applyInboxFilters(baseQuery, filters);
     console.log("🧩 [Query] Filters applied ✅");
 
     // Count query
@@ -94,7 +93,7 @@ export class InboxRepository extends BaseManager<any> {
       .select("*", { count: "exact", head: true })
       .eq("organization_id", orgId);
 
-    const countQuery = applyConversationFilters(countPromise, filters);
+    const countQuery = applyInboxFilters(countPromise, filters);
     console.log("🧮 [CountQuery] Ready");
 
     let countRes, dataRes;
@@ -154,42 +153,48 @@ export class InboxRepository extends BaseManager<any> {
     console.log("🗃️ [RPC Data]", details);
 
     // 🧩 Group RPC results by conversation_id
-const detailsMap = new Map<string, { messages: any[]; latest_message_timestamp: string | null }>();
+    const detailsMap = new Map<
+      string,
+      { messages: any[]; latest_message_timestamp: string | null }
+    >();
 
-(details || []).forEach((msg: any) => {
-  const existing = detailsMap.get(mREDACTED) || { messages: [], latest_message_timestamp: null };
+    (details || []).forEach((msg: any) => {
+      const existing = detailsMap.get(mREDACTED) || {
+        messages: [],
+        latest_message_timestamp: null,
+      };
 
-  existing.messages.push({
-    message: msg.message,
-    sender_type: mREDACTED,
-    created_at: mREDACTED,
-  });
+      existing.messages.push({
+        message: msg.message,
+        sender_type: mREDACTED,
+        created_at: mREDACTED,
+      });
 
-  // Update timestamp if newer
-  if (
-    !existing.latest_message_timestamp ||
-    new Date(mREDACTED) > new Date(existing.latest_message_timestamp)
-  ) {
-    existing.latest_message_timestamp = mREDACTED;
-  }
+      // Update timestamp if newer
+      if (
+        !existing.latest_message_timestamp ||
+        new Date(mREDACTED) > new Date(existing.latest_message_timestamp)
+      ) {
+        existing.latest_message_timestamp = mREDACTED;
+      }
 
-  detailsMap.set(mREDACTED, existing);
-});
+      detailsMap.set(mREDACTED, existing);
+    });
 
-// 🧠 Merge grouped messages with main conversations
-const merged: Conversation[] = data.map((conv: any) => {
-  const detail = detailsMap.get(conv.id);
+    // 🧠 Merge grouped messages with main conversations
+    const merged: Conversation[] = data.map((conv: any) => {
+      const detail = detailsMap.get(conv.id);
 
-  return {
-    ...conv,
-    latest_message: detail?.messages || [],
-    latest_message_timestamp: detail?.latest_message_timestamp || null,
-  };
-});
+      return {
+        ...conv,
+        last_message: detail?.messages[0].message || "",
+        latest_message: detail?.messages || [],
+        latest_message_timestamp: detail?.latest_message_timestamp || null,
+      };
+    });
 
-console.log("✅ [Merged Conversations] Sample:", merged[0]);
-return {data: merged, totalCount: count};
-
+    console.log("✅ [Merged Conversations] Sample:", merged[0]);
+    return { data: merged, totalCount: count };
   }
 }
 
