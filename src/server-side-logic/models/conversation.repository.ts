@@ -1,11 +1,11 @@
-import { BaseManager } from './baseManager';
-import { ConversationDetail } from './conversation-detail.repository';
-import { Agent } from './agent.repository';
-import { Customer } from './customer.repository';
+import { BaseManager } from "./baseManager";
+import { ConversationDetail } from "./conversation-detail.repository";
+import { Agent } from "./agent.repository";
+import { Customer } from "./customer.repository";
 
 export enum ConversationStatus {
   AI = "AI",
-  HUMAN = "human"
+  HUMAN = "human",
 }
 
 export enum ConversationChannel {
@@ -13,18 +13,18 @@ export enum ConversationChannel {
   WHATSAPP = "whatsapp",
   PLAYGROUND = "playground",
   INSTAGRAM = "instagram",
-  MESSENGER = "messenger"
+  MESSENGER = "messenger",
 }
 
 export enum ConversationCloser {
   AI = "AI",
   HUMAN = "human",
-  MAX_TIME_REACHED = "max_time_reached"
+  MAX_TIME_REACHED = "max_time_reached",
 }
 
 export enum ConversationHandoverBy {
   AI = "AI",
-  HUMAN = "human"
+  HUMAN = "human",
 }
 
 export interface Conversation {
@@ -45,7 +45,7 @@ export interface Conversation {
   handoff_at: Date;
   handoff_by: ConversationHandoverBy;
   handed_off_to: string | null;
-  customer: Customer; 
+  customer: Customer;
   sentiment: string;
   is_followed_up: boolean;
   is_followed_up_date: Date | null;
@@ -59,137 +59,180 @@ export interface CreateConversation {
   customer_id?: number;
 }
 
+export interface Filters {
+  channels?: string[];
+  statuses?: string[];
+  handlers?: string[];
+  dateRange?: { from: Date | undefined; to: Date | undefined };
+  assignees?: string[];
+}
+
 export class ConversationManager extends BaseManager<Conversation> {
-  tablename = 'conversations';
+  tablename = "conversations";
 
   constructor(isAdmin: boolean = false) {
     super(isAdmin);
   }
 
-  async createConversation(conversation: CreateConversation){
-    return this.createOne(conversation)
+  async createConversation(conversation: CreateConversation) {
+    return this.createOne(conversation);
   }
 
-  async getConversationById(conversationId: string, checkIsClosed: boolean = true ){
-    return this.findOne({ id: conversationId, ...( checkIsClosed && { is_closed: false } ) }) 
+  async getConversationById(
+    conversationId: string,
+    checkIsClosed: boolean = true
+  ) {
+    return this.findOne({
+      id: conversationId,
+      ...(checkIsClosed && { is_closed: false }),
+    });
   }
 
-  async updateConversation(conversationId: string, conversation: Partial<Conversation>){
-    return this.update({ id: conversationId }, conversation)
+  async updateConversation(
+    conversationId: string,
+    conversation: Partial<Conversation>
+  ) {
+    return this.update({ id: conversationId }, conversation);
   }
 
   async getUserHandedOffCount(userId: string): Promise<number> {
-    const client = await this.getClient()
-    
-    const { data, error } = await client
-      .from('users')
-      .select('handed_off_count')
-      .eq('user_id', userId)
-      .single()
+    const client = await this.getClient();
 
-    if (error) throw error
-    return data.handed_off_count || 0
+    const { data, error } = await client
+      .from("users")
+      .select("handed_off_count")
+      .eq("user_id", userId)
+      .single();
+
+    if (error) throw error;
+    return data.handed_off_count || 0;
   }
 
-  async updateUserHandedOffCount(userId: string, newCount: number): Promise<void> {
-    const client = await this.getClient()
-    
-    const { error } = await client
-      .from('users')
-      .update({ handed_off_count: newCount })
-      .eq('user_id', userId)
+  async updateUserHandedOffCount(
+    userId: string,
+    newCount: number
+  ): Promise<void> {
+    const client = await this.getClient();
 
-    if (error) throw error
+    const { error } = await client
+      .from("users")
+      .update({ handed_off_count: newCount })
+      .eq("user_id", userId);
+
+    if (error) throw error;
   }
 
   async getOpenConversations() {
     return this.findMany(
       { is_closed: false },
-      ["id", "created_at", "agent_id","is_closed", "conversation_details( id,sender_type,created_at )", "agents!agent_id(id, max_time_to_close)"],
+      [
+        "id",
+        "created_at",
+        "agent_id",
+        "is_closed",
+        "conversation_details( id,sender_type,created_at )",
+        "agents!agent_id(id, max_time_to_close)",
+      ],
       undefined,
       undefined,
       undefined,
       {
-        channel: ConversationChannel.PLAYGROUND
+        channel: ConversationChannel.PLAYGROUND,
       }
-    )
+    );
   }
 
   async getConversationWithCustomerDetails(conversationId: string) {
     try {
-      return this.findOne( { id: conversationId }, ["id", "customer_id", "customer!customer_id(id, whatsapp_phone_number, whatsapp_phone_number_id, instagram_account_id, messenger_user_id )"])
+      return this.findOne({ id: conversationId }, [
+        "id",
+        "customer_id",
+        "customer!customer_id(id, whatsapp_phone_number, whatsapp_phone_number_id, instagram_account_id, messenger_user_id )",
+      ]);
     } catch (error) {
-      console.error("Error getting conversation with customer details", error)
-      throw error
+      console.error("Error getting conversation with customer details", error);
+      throw error;
     }
   }
 
   async getConversationByCustomerId(customerId: number) {
-    return this.findOne(
-      { 
-        is_closed: false,
-        customer_id: customerId
-      }
-    )
-  }
-
-  async getConversationByCustomerIdAndAgentId(customerId: number, agentId: string) {  
-    return this.findOne({ 
+    return this.findOne({
       is_closed: false,
       customer_id: customerId,
-      agent_id: agentId
-    })
+    });
+  }
+
+  async getConversationByCustomerIdAndAgentId(
+    customerId: number,
+    agentId: string
+  ) {
+    return this.findOne({
+      is_closed: false,
+      customer_id: customerId,
+      agent_id: agentId,
+    });
   }
 
   async updateConversationSummary(conversationId: string, summary: string) {
-    return this.update({ id: conversationId }, { summary })
+    return this.update({ id: conversationId }, { summary });
   }
 
   async getConversationsByAgentId(agentId: string) {
-    return this.findMany({ agent_id: agentId }, ["id"])
+    return this.findMany({ agent_id: agentId }, ["id"]);
   }
 
   async getOpenAiConversationsByAgentId(agentId: string) {
-    return this.findMany({ agent_id: agentId, status: ConversationStatus.AI, is_closed: false }, ["id"], undefined, undefined, undefined, { channel: ConversationChannel.PLAYGROUND })
+    return this.findMany(
+      { agent_id: agentId, status: ConversationStatus.AI, is_closed: false },
+      ["id"],
+      undefined,
+      undefined,
+      undefined,
+      { channel: ConversationChannel.PLAYGROUND }
+    );
   }
 
-  async getOpenConversationsByWidgetUserId(widgetUserId: string, agentId: string) {
-    const client = await this.getClient()
+  async getOpenConversationsByWidgetUserId(
+    widgetUserId: string,
+    agentId: string
+  ) {
+    const client = await this.getClient();
 
     const { data, error } = await client
-      .from('conversations')
-      .select('* , conversation_details(*), customer!inner(id,widget_user_id)')
-      .eq('is_closed', false)
-      .eq('customer.widget_user_id', widgetUserId)
-      .eq('agent_id', agentId)
-      .order('created_at', { ascending: true })
-      .maybeSingle()
+      .from("conversations")
+      .select("* , conversation_details(*), customer!inner(id,widget_user_id)")
+      .eq("is_closed", false)
+      .eq("customer.widget_user_id", widgetUserId)
+      .eq("agent_id", agentId)
+      .order("created_at", { ascending: true })
+      .maybeSingle();
 
-    if (error) return null
-    return data as Conversation
+    if (error) return null;
+    return data as Conversation;
   }
 
   async findLeastLoadedUser(organizationId: string): Promise<string> {
-    const client = await this.getClient()
+    const client = await this.getClient();
 
     const { data, error } = await client
-      .from('users')
-      .select('user_id')
-      .eq('organization_id', organizationId)
-      .eq('status', 'online')
-      .not('role', 'in', '(owner,admin)')
-      .order('handed_off_count', { ascending: true, nullsFirst: true })
-      .order('created_at', { ascending: true })
+      .from("users")
+      .select("user_id")
+      .eq("organization_id", organizationId)
+      .eq("status", "online")
+      .not("role", "in", "(owner,admin)")
+      .order("handed_off_count", { ascending: true, nullsFirst: true })
+      .order("created_at", { ascending: true })
       .limit(1)
-      .maybeSingle()
+      .maybeSingle();
 
-    if (error) throw error
-    if (!data) throw new Error('No available users found for assignment')
-    
-    return data.user_id
+    if (error) throw error;
+    if (!data) throw new Error("No available users found for assignment");
+
+    return data.user_id;
   }
 
-
+  
+  
 }
 
 export function getConversationManager(isAdmin: boolean = false) {

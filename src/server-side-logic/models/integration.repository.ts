@@ -51,6 +51,9 @@ class IntegrationManager extends BaseManager<Integration> {
     return this.deleteById(id)
   }
 
+  async getIntegrationById(integrationId: number){
+    return this.findOne({ id: integrationId })
+  }
 
 }
 
