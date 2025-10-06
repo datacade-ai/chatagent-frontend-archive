@@ -50,8 +50,6 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
   const { user } = useUser();
   const [tickets, setTickets] = useState<Conversation[]>([]);
 
-  
-
   useEffect(() => {
     const assignee = searchParams.get('assignee');
     if (assignee) {
@@ -68,7 +66,6 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
       });
     }
   }, []);
-
   const [selectedTicket, setSelectedTicket] = useState<Conversation | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -84,10 +81,6 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
   const [showChatList, setShowChatList] = useState(true);
   const [activeTab, setActiveTab] = useState("all");
   const agentId = params.id;
-
-
-  // const [organizationId, setOrganizationId] = useState<string | null>(null);
-
   const [currentPage, setCurrentPage] = useState(0);
   const [pageSize] = useState(20);
   const [hasMore, setHasMore] = useState(true);
@@ -133,213 +126,6 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
       assignees: selectedAssignees
     };
   }, [selectedChannels, statusFilter, handlerFilter, dateRange, selectedAssignees]);
-
-
-
-  // const fetchTickets = async (
-  //   page: number = 0,
-  //   append: boolean = false,
-  //   filters?: {
-  //     channels?: string[];
-  //     statuses?: string[];
-  //     handlers?: string[];
-  //     dateRange?: { from: Date | undefined; to: Date | undefined };
-  //     assignees?: string[]; // NEW
-  //   }
-  // ) => {
-  //   const supabase = createClient();
-  //   try {
-  //     if (page === 0) {
-  //       setLoading(true);
-  //     } else {
-  //       setLoadingMore(true);
-  //     }
-
-  //     const {
-  //       data: { user },
-  //     } = await supabase.auth.getUser();
-  //     if (!user) {
-  //       setError("User not authenticated");
-  //       setLoading(false);
-  //       return;
-  //     }
-
-  //     const { data: userData, error: userError } = await supabase
-  //       .from("users")
-  //       .select("organization_id, role")
-  //       .eq("user_id", user.id)
-  //       .single();
-
-  //     if (userError) {
-  //       console.error("Error fetching user data:", userError);
-  //       setError("Error fetching user data");
-  //       setLoading(false);
-  //       return;
-  //     }
-
-
-  //     const orgId = userData?.organization_id;
-  //     const userRole = userData?.role;
-  //     setUserR(userRole);
-  //     // setOrganizationId(orgId);
-
-
-  //     let countQuery = supabase
-  //       .from("conversations")
-  //       .select("*", { count: 'exact', head: true })
-  //       .eq("organization_id", orgId);
-
-  //     let dataQuery = supabase
-  //       .from("conversations")
-  //       .select(`
-  //         *,
-  //         customer:customer_id(
-  //           whatsapp_phone_number,
-  //           name
-  //         ),
-  //         conversation_tags:conversation_tags!conversation_id(
-  //           id,
-  //           tag_name,
-  //           subtags
-  //         ),
-  //         assigned_user:handed_off_to(
-  //           id,
-  //           full_name,
-  //           user_id
-  //         )
-  //       `)
-  //       .eq("organization_id", orgId)
-
-
-
-  //     // Only filter by agent_id if not in consolidated mode
-  //     if (!consolidatedMode) {
-  //       countQuery = countQuery.eq("agent_id", agentId);
-  //       dataQuery = dataQuery.eq("agent_id", agentId);
-
-  //     } else {
-  //       if (userRole !== 'owner' && userRole !== 'admin') {
-  //         countQuery = countQuery.eq("handed_off_to", user.id);
-  //         dataQuery = dataQuery.eq("handed_off_to", user.id);
-  //       }
-
-  //     }
-
-  //     // Apply filters
-  //     const activeFilters = filters || {
-  //       channels: selectedChannels,
-  //       statuses: statusFilter,
-  //       handlers: handlerFilter,
-  //       dateRange: dateRange,
-  //       assignees: selectedAssignees // NEW
-  //     };
-
-  //     if (activeFilters.channels && activeFilters.channels.length > 0) {
-  //       countQuery = countQuery.in('channel', activeFilters.channels);
-  //       dataQuery = dataQuery.in('channel', activeFilters.channels);
-  //     }
-
-  //     if (activeFilters.statuses && activeFilters.statuses.length > 0) {
-  //       if (activeFilters.statuses.includes('open') && !activeFilters.statuses.includes('closed')) {
-  //         countQuery = countQuery.eq('is_closed', false);
-  //         dataQuery = dataQuery.eq('is_closed', false);
-  //       } else if (activeFilters.statuses.includes('closed') && !activeFilters.statuses.includes('open')) {
-  //         countQuery = countQuery.eq('is_closed', true);
-  //         dataQuery = dataQuery.eq('is_closed', true);
-  //       }
-  //     }
-
-  //     if (activeFilters.handlers && activeFilters.handlers.length > 0) {
-  //       const handlerStatuses = activeFilters.handlers.map(h => h == 'human' ? h.toLowerCase() : h.toUpperCase());
-
-  //       if (handlerStatuses.includes('human') && userRole === 'member') {
-  //         countQuery = countQuery.or(`and(status.eq.human,handed_off_to.eq.${user.id}),status.in.(${handlerStatuses.filter(h => h !== 'human').join(',')})`);
-  //         dataQuery = dataQuery.or(`and(status.eq.human,handed_off_to.eq.${user.id}),status.in.(${handlerStatuses.filter(h => h !== 'human').join(',')})`);
-  //       } else {
-  //         countQuery = countQuery.in('status', handlerStatuses);
-  //         dataQuery = dataQuery.in('status', handlerStatuses);
-  //       }
-  //     } else if (userRole === 'member') {
-  //       countQuery = countQuery.or(`and(status.eq.human,handed_off_to.eq.${user.id}),status.eq.AI`);
-  //       dataQuery = dataQuery.or(`and(status.eq.human,handed_off_to.eq.${user.id}),status.eq.AI`);
-  //     }
-
-  //     if (activeFilters.dateRange?.from || activeFilters.dateRange?.to) {
-  //       if (activeFilters.dateRange.from) {
-  //         const startDate = activeFilters.dateRange.from.toISOString();
-  //         countQuery = countQuery.gte('created_at', startDate);
-  //         dataQuery = dataQuery.gte('created_at', startDate);
-  //       }
-
-  //       if (activeFilters.dateRange.to) {
-  //         const endDate = new Date(activeFilters.dateRange.to);
-  //         endDate.setHours(23, 59, 59, 999);
-  //         const endDateString = endDate.toISOString();
-  //         countQuery = countQuery.lte('created_at', endDateString);
-  //         dataQuery = dataQuery.lte('created_at', endDateString);
-  //       }
-  //     }
-
-  //     // NEW: filter by handed_off_to if assignees selected
-  //     if (activeFilters.assignees && activeFilters.assignees.length > 0) {
-  //       countQuery = countQuery.in('handed_off_to', activeFilters.assignees);
-  //       dataQuery = dataQuery.in('handed_off_to', activeFilters.assignees);
-  //     }
-
-  //     const { count, error: countError } = await countQuery;
-
-  //     if (countError) {
-  //       console.error("Error fetching count:", countError);
-  //     } else {
-  //       setTotalCount(count || 0);
-  //     }
-
-  //     const { data, error: conversationsError } = await dataQuery
-  //       .order('created_at', { ascending: false })
-  //       .range(page * pageSize, (page + 1) * pageSize - 1);
-
-  //     if (conversationsError) {
-  //       console.error("Error fetching conversations:", conversationsError);
-  //       setError("Error fetching tickets");
-  //     } else if (data) {
-  //       // Fetch latest messages separately for better performance
-  //       const conversationIds = data.map(conv => conv.id);
-
-  //       const { data: conversationDetails } = await supabase.rpc('get_latest_messages', {
-  //         conversation_ids: conversationIds
-  //       });
-
-  //       // Transform the data
-  //       const transformedData = data.map((conversation: any) => {
-  //         const latestMessage = conversationDetails?.find((detail: any) => detail.conversation_id === conversation.id);
-  //         return {
-  //           ...conversation,
-  //           latest_message: latestMessage ? [latestMessage] : [],
-  //           last_message: truncateMessage(latestMessage?.message || ''),
-  //           latest_message_timestamp: latestMessage?.created_at || conversation.updated_at || conversation.created_at
-  //         };
-  //       });
-
-  //       if (append) {
-  //         setTickets(prev => [...prev, ...transformedData]);
-  //       } else {
-  //         setTickets(transformedData);
-  //       }
-
-  //       const totalFetched = (page + 1) * pageSize;
-  //       setHasMore(totalFetched < (count || 0));
-  //       setCurrentPage(page);
-  //       setError(null);
-  //     }
-  //   } catch (err) {
-  //     console.error("Unexpected error:", err);
-  //     setError("An unexpected error occurred");
-  //   } finally {
-
-  //     setLoading(false);
-  //     setLoadingMore(false);
-  //   }
-  // };
 
   const fetchTickets = async (
     page: number = 0,
@@ -430,15 +216,12 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
           },
           async (payload) => {
             if (payload.eventType === "INSERT") {
-              // console.log("New conversation inserted");
               if (consolidatedMode || payload.new.agent_id === agentId) {
                 const shouldShowConversation = payload.new.status === 'AI' ||
                   (payload.new.status === 'human' && (userRole === 'owner' || userRole === 'admin' || payload.new.handed_off_to === user.id));
 
                 if (shouldShowConversation) {
                   const currentFilters = currentFiltersRef.current;
-
-                  // console.log('🔄 INSERT: Checking if new conversation matches filters');
                   if (conversationMatchesFilters(payload.new, currentFilters)) {
                     const { data: newConversation } = await supabase
                       .from("conversations")
@@ -490,7 +273,6 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
                 (payload.new.status === 'human' && (userRole === 'owner' || userRole === 'admin' || payload.new.handed_off_to === user.id));
 
               if (!conversationMatchesCurrentFilters || !shouldShowConversation) {
-                // console.log('🗑️ UPDATE: Removing conversation - filters match:', conversationMatchesCurrentFilters, 'should show:', shouldShowConversation);
                 setTickets((prev) => prev.filter(ticket => ticket.id !== payload.new.id));
                 return;
               }
@@ -603,8 +385,6 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
 
                 if (updatedConversation) {
                   const currentFilters = currentFiltersRef.current;
-
-                  // console.log('🔄 MESSAGE: Checking if updated conversation matches filters');
                   if (conversationMatchesFilters(updatedConversation, currentFilters)) {
                     const latestMessage = updatedConversation.latest_message?.[0];
                     const conversationWithTimestamp = {
@@ -618,7 +398,6 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
                       return [conversationWithTimestamp, ...filtered];
                     });
                   } else {
-                    // console.log('🗑️ MESSAGE: Removing conversation - no longer matches filters');
                     setTickets((prev) => prev.filter(ticket => ticket.id !== payload.new.conversation_id));
                   }
                 }
@@ -653,10 +432,6 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
       }
     };
   }, [organizationId, agentId]);
-
-  useEffect(() => {
-    console.log('tickets', tickets);  
-  }, [tickets]);
 
   useEffect(() => {
     if (conversationIdFromUrl && tickets.length > 0) {
@@ -769,8 +544,6 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
           last_message: truncateMessage(latestMessage?.message || ''),
           latest_message_timestamp: latestMessage?.created_at || data.updated_at || data.created_at
         };
-
-        // console.log('Fetched specific conversation from URL:', conversationId);
         setSelectedTicket(conversationWithTimestamp);
         setShowChatList(true);
 
