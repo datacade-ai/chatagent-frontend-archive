@@ -138,6 +138,8 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
       assignees?: string[];
     }
   ) => {
+    setLoading(true);
+    setLoadingMore(true);
     try {
       const res = await fetch(
         `/api/inbox/private?page=${page}&pageSize=${pageSize}&orgId=${organizationId}&userId=${user?.id}&userRole=${userR}`,
@@ -217,6 +219,7 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
           async (payload) => {
             if (payload.eventType === "INSERT") {
               if (consolidatedMode || payload.new.agent_id === agentId) {
+                console.log('INSERTING using the subscription', payload.new);
                 const shouldShowConversation = payload.new.status === 'AI' ||
                   (payload.new.status === 'human' && (userRole === 'owner' || userRole === 'admin' || payload.new.handed_off_to === user.id));
 
@@ -262,21 +265,17 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
                 }
               }
             } else if (payload.eventType === "UPDATE") {
-
+              console.log('UPDATING using the subscription', payload.new);
 
               // Check if updated conversation matches current filters
               const currentFilters = currentFiltersRef.current;
-
               const conversationMatchesCurrentFilters = conversationMatchesFilters(payload.new, currentFilters);
-
               const shouldShowConversation = payload.new.status === 'AI' ||
                 (payload.new.status === 'human' && (userRole === 'owner' || userRole === 'admin' || payload.new.handed_off_to === user.id));
-
               if (!conversationMatchesCurrentFilters || !shouldShowConversation) {
                 setTickets((prev) => prev.filter(ticket => ticket.id !== payload.new.id));
                 return;
               }
-
               const fetchUpdatedConversation = async () => {
                 const { data: updatedConversation } = await supabase
                   .from("conversations")
@@ -304,15 +303,14 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
 
                 if (updatedConversation) {
                   const latestMessage = updatedConversation.latest_message?.[0];
+                  console.log('updated the latest message:', latestMessage);
                   const conversationWithTimestamp = {
                     ...updatedConversation,
                     last_message: truncateMessage(latestMessage?.message || ''),
                     latest_message_timestamp: latestMessage?.created_at || updatedConversation.updated_at || updatedConversation.created_at
                   };
-
                   setTickets((prev) => {
                     const existingTicketIndex = prev.findIndex(ticket => ticket.id === payload.new.id);
-
                     if (existingTicketIndex >= 0) {
                       const updatedTickets = [...prev];
                       updatedTickets[existingTicketIndex] = conversationWithTimestamp;
@@ -325,8 +323,9 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
               };
 
               fetchUpdatedConversation();
+              
             } else if (payload.eventType === "DELETE") {
-
+              console.log('DELETING using the subscription', payload.old);
               setTickets((prev) =>
                 prev.filter((ticket) => ticket.id !== payload.old.id)
               );
@@ -409,7 +408,7 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
 
       subscription = { conversations: conversationsSubscription, details: conversationDetailsSubscription };
     };
-
+    console.log('setupSubscription');
     setupSubscription();
 
     fetchTickets(0, false, {
