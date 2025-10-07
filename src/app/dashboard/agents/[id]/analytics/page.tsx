@@ -1,10 +1,10 @@
 'use client'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AIMetricsTab } from "@/components/analyticsV2/AIMetricsTabs";
-import { OverviewTab } from "@/components/analyticsV2/OverviewTab";
-import { ConversationAnalysisTab } from "@/components/analyticsV2/ConversationAnalysisTab";
-import { DashboardHeader } from "@/components/analyticsV2/DashboardHeader";
+import { AIMetricsTab } from "@/components/analytics/AIMetricsTabs";
+import { OverviewTab } from "@/components/analytics/OverviewTab";
+import { ConversationAnalysisTab } from "@/components/analytics/ConversationAnalysisTab";
+import { DashboardHeader } from "@/components/analytics/DashboardHeader";
 import { Bot, Users, TrendingUp, MessageSquare } from "lucide-react";
 import { useState } from "react";
 import { useAnalytics } from "@/hooks/use-analytics";
