@@ -161,6 +161,8 @@ export default function AgentActivity({
       assignees?: string[];
     }
   ) => {
+    setLoading(true);
+    setLoadingMore(true);
     try {
       const res = await fetch(
         `/api/inbox/private?page=${page}&pageSize=${pageSize}&orgId=${organizationId}&userId=${user?.id}&userRole=${userR}`,
@@ -243,12 +245,9 @@ export default function AgentActivity({
           async (payload) => {
             if (payload.eventType === "INSERT") {
               if (consolidatedMode || payload.new.agent_id === agentId) {
-                const shouldShowConversation =
-                  payload.new.status === "AI" ||
-                  (payload.new.status === "human" &&
-                    (userRole === "owner" ||
-                      userRole === "admin" ||
-                      payload.new.handed_off_to === user.id));
+                console.log('INSERTING using the subscription', payload.new);
+                const shouldShowConversation = payload.new.status === 'AI' ||
+                  (payload.new.status === 'human' && (userRole === 'owner' || userRole === 'admin' || payload.new.handed_off_to === user.id));
 
                 if (shouldShowConversation) {
                   const currentFilters = currentFiltersRef.current;
@@ -305,29 +304,17 @@ export default function AgentActivity({
                 }
               }
             } else if (payload.eventType === "UPDATE") {
+              console.log('UPDATING using the subscription', payload.new);
+
               // Check if updated conversation matches current filters
               const currentFilters = currentFiltersRef.current;
-
-              const conversationMatchesCurrentFilters =
-                conversationMatchesFilters(payload.new, currentFilters);
-
-              const shouldShowConversation =
-                payload.new.status === "AI" ||
-                (payload.new.status === "human" &&
-                  (userRole === "owner" ||
-                    userRole === "admin" ||
-                    payload.new.handed_off_to === user.id));
-
-              if (
-                !conversationMatchesCurrentFilters ||
-                !shouldShowConversation
-              ) {
-                setTickets((prev) =>
-                  prev.filter((ticket) => ticket.id !== payload.new.id)
-                );
+              const conversationMatchesCurrentFilters = conversationMatchesFilters(payload.new, currentFilters);
+              const shouldShowConversation = payload.new.status === 'AI' ||
+                (payload.new.status === 'human' && (userRole === 'owner' || userRole === 'admin' || payload.new.handed_off_to === user.id));
+              if (!conversationMatchesCurrentFilters || !shouldShowConversation) {
+                setTickets((prev) => prev.filter(ticket => ticket.id !== payload.new.id));
                 return;
               }
-
               const fetchUpdatedConversation = async () => {
                 const { data: updatedConversation } = await supabase
                   .from("conversations")
@@ -360,6 +347,7 @@ export default function AgentActivity({
 
                 if (updatedConversation) {
                   const latestMessage = updatedConversation.latest_message?.[0];
+                  console.log('updated the latest message:', latestMessage);
                   const conversationWithTimestamp = {
                     ...updatedConversation,
                     last_message: truncateMessage(latestMessage?.message || ""),
@@ -368,12 +356,8 @@ export default function AgentActivity({
                       updatedConversation.updated_at ||
                       updatedConversation.created_at,
                   };
-
                   setTickets((prev) => {
-                    const existingTicketIndex = prev.findIndex(
-                      (ticket) => ticket.id === payload.new.id
-                    );
-
+                    const existingTicketIndex = prev.findIndex(ticket => ticket.id === payload.new.id);
                     if (existingTicketIndex >= 0) {
                       const updatedTickets = [...prev];
                       updatedTickets[existingTicketIndex] =
@@ -387,7 +371,9 @@ export default function AgentActivity({
               };
 
               fetchUpdatedConversation();
+              
             } else if (payload.eventType === "DELETE") {
+              console.log('DELETING using the subscription', payload.old);
               setTickets((prev) =>
                 prev.filter((ticket) => ticket.id !== payload.old.id)
               );
@@ -497,12 +483,9 @@ export default function AgentActivity({
         )
         .subscribe();
 
-      subscription = {
-        conversations: conversationsSubscription,
-        details: conversationDetailsSubscription,
-      };
+      subscription = { conversations: conversationsSubscription, details: conversationDetailsSubscription };
     };
-
+    console.log('setupSubscription');
     setupSubscription();
 
     fetchTickets(0, false, {

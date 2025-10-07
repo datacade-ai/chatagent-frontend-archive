@@ -13,6 +13,7 @@ export interface Integration {
   organization_id: string;
   apps: string
   type: IntegrationType
+  is_active?: boolean  
   external_integration_tool: ExternalIntegrationTool[]
   custom_integration_tool: CustomIntegrationTool[]
 }
@@ -42,7 +43,7 @@ class IntegrationManager extends BaseManager<Integration> {
     }
     
     return this.findMany(whereClause, 
-      ["id", "created_at", "agent_id","organization_id","type","apps","external_integration_tool(id,action_id,external_action!action_id(id,action_name,description,method)),custom_integration_tool(name,is_active,description)"]
+      ["id", "created_at", "agent_id","organization_id","type","apps","is_active","external_integration_tool(id,action_id,external_action!action_id(id,action_name,description,method)),custom_integration_tool(name,is_active,description)"]
     )
   }
 
@@ -50,6 +51,9 @@ class IntegrationManager extends BaseManager<Integration> {
     return this.deleteById(id)
   }
 
+  async getIntegrationById(integrationId: number){
+    return this.findOne({ id: integrationId })
+  }
 
 }
 
