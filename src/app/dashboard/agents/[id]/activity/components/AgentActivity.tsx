@@ -16,6 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useOrganization } from "@/app/context/OrganizationContext";
 import { useUser } from "@/app/context/UserContext";
+import { useToast } from "@/hooks/use-toast";
 
 // Add animation styles
 const styles = `
@@ -77,6 +78,7 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
 
   console.log('Users form the org', users);
   const { user } = useUser();
+  const { toast } = useToast();
   const [tickets, setTickets] = useState<Conversation[]>([]);
 
   
@@ -1071,6 +1073,39 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
     ));
   };
 
+  const handleAssignUser = async (conversationId: string, userId: string) => {
+    try {
+      const response = await fetch('/api/conversation/assign-user', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ conversationId, userId }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to assign conversation');
+      }
+
+      toast({
+        title: "Success",
+        description: "Conversation assigned successfully",
+      });
+
+      // The real-time subscription will handle updating the UI
+    } catch (error: any) {
+      console.error('Error assigning conversation:', error);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to assign conversation",
+        variant: "destructive",
+      });
+      throw error;
+    }
+  };
+
   return (
     <SubscriptionCheck bypassCheck={true}>
       <style>{styles}</style>
@@ -1406,6 +1441,8 @@ export default function AgentActivity({ params, consolidatedMode = false }: Agen
                 onLoadMore={loadMoreConversations}
                 totalCount={totalCount}
                 userRole={userR}
+                orgUsers={orgUsers}
+                onAssignUser={handleAssignUser}
               />
             </div>
 
