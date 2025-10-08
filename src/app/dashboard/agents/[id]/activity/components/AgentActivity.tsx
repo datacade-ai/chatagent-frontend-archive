@@ -34,6 +34,14 @@ const styles = `
   }
 `;
 
+const availableChannels = [
+  "widget",
+  "whatsapp",
+  "instagram",
+  "playground",
+  "messenger",
+];
+
 interface AgentActivityProps {
   params: {
     id: string;
@@ -46,27 +54,12 @@ export default function AgentActivity({
   consolidatedMode = false,
 }: AgentActivityProps) {
   const searchParams = useSearchParams();
-  const { users, organizationId } = useOrganization();
-  const { user } = useUser();
+  const { users } = useOrganization();
   const { toast } = useToast();
-  const [tickets, setTickets] = useState<Conversation[]>([]);
+  const { user, supabase } = useUser();
 
-  useEffect(() => {
-    const assignee = searchParams.get("assignee");
-    if (assignee) {
-      setSelectedAssignees([assignee]);
-      setSelectedChannels(["whatsapp", "instagram", "widget", "messenger"]);
-      setStatusFilter(["open"]);
-      setHandlerFilter(["human"]);
-      fetchTickets(0, false, {
-        channels: selectedChannels,
-        statuses: statusFilter,
-        handlers: handlerFilter,
-        dateRange: dateRange,
-        assignees: selectedAssignees,
-      });
-    }
-  }, []);
+
+  const [tickets, setTickets] = useState<Conversation[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<Conversation | null>(
     null
   );
@@ -92,11 +85,6 @@ export default function AgentActivity({
   const [hasMore, setHasMore] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
   const [userR, setUserR] = useState<string | null>(null);
-
-  useEffect(() => {
-    setUserR(user?.user_metadata.role);
-  }, [user]);
-
   const [selectedChannels, setSelectedChannels] = useState<string[]>([
     "whatsapp",
     "instagram",
@@ -113,28 +101,26 @@ export default function AgentActivity({
     assignees: selectedAssignees,
   });
 
-  // Normalize org users from OrganizationContext (handles array or single object or { users: [...] })
-  const orgUsers: any[] = Array.isArray((users as any)?.users)
-    ? (users as any).users
-    : Array.isArray(users)
-      ? (users as any[])
-      : users
-        ? [users]
-        : [];
+  useEffect(() => {
+    const assignee = searchParams.get("assignee");
+    if (assignee) {
+      setSelectedAssignees([assignee]);
+      setSelectedChannels(["whatsapp", "instagram", "widget", "messenger"]);
+      setStatusFilter(["open"]);
+      setHandlerFilter(["human"]);
+      fetchTickets(0, false, {
+        channels: selectedChannels,
+        statuses: statusFilter,
+        handlers: handlerFilter,
+        dateRange: dateRange,
+        assignees: selectedAssignees,
+      });
+    }
+  }, []);
 
-  const agentUsers = orgUsers.filter(
-    (u) => (u?.role || "").toLowerCase() === "agent"
-  );
-
-  const availableChannels = [
-    "widget",
-    "whatsapp",
-    "instagram",
-    "playground",
-    "messenger",
-  ];
-
-  const conversationIdFromUrl = searchParams.get("conversationId");
+  useEffect(() => {
+    setUserR(user?.user_metadata.role);
+  }, [user]);
 
   useEffect(() => {
     currentFiltersRef.current = {
@@ -152,6 +138,20 @@ export default function AgentActivity({
     selectedAssignees,
   ]);
 
+  const orgUsers: any[] = Array.isArray((users as any)?.users)
+    ? (users as any).users
+    : Array.isArray(users)
+      ? (users as any[])
+      : users
+        ? [users]
+        : [];
+
+  const agentUsers = orgUsers.filter(
+    (u) => (u?.role || "").toLowerCase() === "agent"
+  );
+
+  const conversationIdFromUrl = searchParams.get("conversationId");
+
   const fetchTickets = async (
     page: number = 0,
     append: boolean = false,
@@ -163,11 +163,13 @@ export default function AgentActivity({
       assignees?: string[];
     }
   ) => {
+    if(!append) {
     setLoading(true);
+  }
     setLoadingMore(true);
     try {
       const res = await fetch(
-        `/api/inbox/private?page=${page}&pageSize=${pageSize}&orgId=${organizationId}&userId=${user?.id}&userRole=${userR}`,
+        `/api/inbox/private?page=${page}&pageSize=${pageSize}&orgId=${user.user_metadata.organization_id}&userId=${user?.id}&userRole=${userR}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -200,7 +202,7 @@ export default function AgentActivity({
   };
 
   const loadMoreConversations = async () => {
-    if (!loadingMore && hasMore && organizationId) {
+    if (!loadingMore && hasMore && user.user_metadata.organization_id) {
       await fetchTickets(currentPage + 1, true, {
         channels: selectedChannels,
         statuses: statusFilter,
@@ -212,7 +214,7 @@ export default function AgentActivity({
   };
 
   useEffect(() => {
-    const supabase = createClient();
+    if(user === null) return;
     let subscription: {
       conversations: RealtimeChannel;
       details: RealtimeChannel;
@@ -244,10 +246,9 @@ export default function AgentActivity({
             table: "conversations",
             filter: `organization_id=eq.${orgId}`,
           },
-          async (payload) => {
+          async (payload: any) => {
             if (payload.eventType === "INSERT") {
               if (consolidatedMode || payload.new.agent_id === agentId) {
-                console.log('INSERTING using the subscription', payload.new);
                 const shouldShowConversation = payload.new.status === 'AI' ||
                   (payload.new.status === 'human' && (userRole === 'owner' || userRole === 'admin' || payload.new.handed_off_to === user.id));
 
@@ -306,9 +307,6 @@ export default function AgentActivity({
                 }
               }
             } else if (payload.eventType === "UPDATE") {
-              console.log('UPDATING using the subscription', payload.new);
-
-              // Check if updated conversation matches current filters
               const currentFilters = currentFiltersRef.current;
               const conversationMatchesCurrentFilters = conversationMatchesFilters(payload.new, currentFilters);
               const shouldShowConversation = payload.new.status === 'AI' ||
@@ -349,7 +347,6 @@ export default function AgentActivity({
 
                 if (updatedConversation) {
                   const latestMessage = updatedConversation.latest_message?.[0];
-                  console.log('updated the latest message:', latestMessage);
                   const conversationWithTimestamp = {
                     ...updatedConversation,
                     last_message: truncateMessage(latestMessage?.message || ""),
@@ -375,7 +372,6 @@ export default function AgentActivity({
               fetchUpdatedConversation();
               
             } else if (payload.eventType === "DELETE") {
-              console.log('DELETING using the subscription', payload.old);
               setTickets((prev) =>
                 prev.filter((ticket) => ticket.id !== payload.old.id)
               );
@@ -394,7 +390,7 @@ export default function AgentActivity({
             schema: "public",
             table: "conversation_details",
           },
-          async (payload) => {
+          async (payload: any) => {
             // Check if this message belongs to a conversation for this agent
             const { data: conversation } = await supabase
               .from("conversations")
@@ -487,7 +483,6 @@ export default function AgentActivity({
 
       subscription = { conversations: conversationsSubscription, details: conversationDetailsSubscription };
     };
-    console.log('setupSubscription');
     setupSubscription();
 
     fetchTickets(0, false, {
@@ -500,7 +495,6 @@ export default function AgentActivity({
 
     return () => {
       if (subscription) {
-        const supabase = createClient();
         if (subscription.conversations) {
           supabase.removeChannel(subscription.conversations);
         }
@@ -509,7 +503,7 @@ export default function AgentActivity({
         }
       }
     };
-  }, [organizationId, agentId]);
+  }, [user, agentId]);
 
   useEffect(() => {
     if (conversationIdFromUrl && tickets.length > 0) {
@@ -557,26 +551,20 @@ export default function AgentActivity({
     }
   }, [conversationIdFromUrl, loading, tickets.length]);
 
+  if(user === null) {
+    return (
+      <div>
+        <Loader
+          title="Loading..."
+          subtitle="Please wait while we load the conversations"
+          />
+      </div>
+    );
+  }
+
   const fetchSpecificConversation = async (conversationId: string) => {
-    console.log("Fetching specific conversation:", conversationId);
-
-    if (!organizationId) return;
-
     try {
-      const supabase = createClient();
-
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data: userData } = await supabase
-        .from("users")
-        .select("role")
-        .eq("user_id", user.id)
-        .single();
-
-      const userRole = userData?.role;
+      const userRole = user?.user_metadata.role;
 
       let query = supabase
         .from("conversations")
@@ -606,7 +594,7 @@ export default function AgentActivity({
         `
         )
         .eq("id", conversationId)
-        .eq("organization_id", organizationId);
+        .eq("organization_id", user.user_metadata.organization_id);
 
       if (!consolidatedMode) {
         query = query.eq("agent_id", agentId);
@@ -634,9 +622,7 @@ export default function AgentActivity({
               data.handed_off_to === user.id));
 
         if (!shouldShowConversation) {
-          console.log(
-            "User does not have permission to view this conversation"
-          );
+         
           return;
         }
 
@@ -691,25 +677,11 @@ export default function AgentActivity({
       assignees?: string[]; // NEW
     }
   ) => {
-    console.log("🔍 Checking filters for conversation:", conversation.id, {
-      channel: conversation.channel,
-      status: conversation.status,
-      is_closed: conversation.is_closed,
-      filterChannels: filters.channels,
-      filterStatuses: filters.statuses,
-      filterHandlers: filters.handlers,
-    });
-
+    
     if (
       filters.channels.length > 0 &&
       !filters.channels.includes(conversation.channel)
     ) {
-      console.log(
-        "❌ Channel filter failed:",
-        conversation.channel,
-        "not in",
-        filters.channels
-      );
       return false;
     }
 
@@ -722,9 +694,7 @@ export default function AgentActivity({
         !filters.statuses.includes("closed") &&
         !isOpen
       ) {
-        console.log(
-          "❌ Status filter failed: conversation is closed but only open filter is active"
-        );
+       
         return false;
       }
       if (
@@ -732,9 +702,7 @@ export default function AgentActivity({
         !filters.statuses.includes("open") &&
         !isClosed
       ) {
-        console.log(
-          "❌ Status filter failed: conversation is open but only closed filter is active"
-        );
+        
         return false;
       }
     }
@@ -744,12 +712,6 @@ export default function AgentActivity({
         h === "human" ? h.toLowerCase() : h.toUpperCase()
       );
       if (!handlerStatuses.includes(conversation.status)) {
-        console.log(
-          "❌ Handler filter failed:",
-          conversation.status,
-          "not in",
-          handlerStatuses
-        );
         return false;
       }
     }
@@ -758,9 +720,6 @@ export default function AgentActivity({
       const conversationDate = new Date(conversation.created_at);
 
       if (filters.dateRange.from && conversationDate < filters.dateRange.from) {
-        console.log(
-          "❌ Date filter failed: conversation date is before from date"
-        );
         return false;
       }
 
@@ -768,9 +727,6 @@ export default function AgentActivity({
         const endDate = new Date(filters.dateRange.to);
         endDate.setHours(23, 59, 59, 999);
         if (conversationDate > endDate) {
-          console.log(
-            "❌ Date filter failed: conversation date is after to date"
-          );
           return false;
         }
       }
@@ -779,17 +735,9 @@ export default function AgentActivity({
     if (filters.assignees && filters.assignees.length > 0) {
       const handedTo = conversation.handed_off_to;
       if (!filters.assignees.includes(handedTo)) {
-        console.log(
-          "❌ Assignee filter failed:",
-          handedTo,
-          "not in",
-          filters.assignees
-        );
         return false;
       }
     }
-
-    console.log("✅ Conversation matches all filters");
     return true;
   };
 
@@ -1023,17 +971,6 @@ export default function AgentActivity({
       )
     );
   };
-
-  if (user === null) {
-    return (
-      <div>
-        <Loader
-          title="Loading..."
-          subtitle="Please wait while we load the conversations"
-        />
-      </div>
-    );
-  }
 
   const handleAssignUser = async (conversationId: string, userId: string) => {
     try {
