@@ -186,8 +186,6 @@ function AgentsPageContent() {
     );
   }
 
-  console.log("user", user);
-
   const fetchAgents = async () => {
     try {
       const [subscriptionRes, summaryRes] = await Promise.all([
@@ -216,7 +214,7 @@ function AgentsPageContent() {
           .from("agents")
           .select("id, is_active, human_handoff")
           .in("id", ids);
-        if (error) { console.log('agent query failed', error)
+        if (error) { console.error('agent query failed', error)
           throw error};
         agentsData = data ?? [];
       }
