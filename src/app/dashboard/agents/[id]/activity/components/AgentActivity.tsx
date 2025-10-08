@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import { useSearchParams } from "next/navigation";
-import { createClient } from "../../../../../../../supabase/client";
 import ChatView from "@/components/ChatView";
 import ChatList from "@/components/ChatList";
 import { SubscriptionCheck } from "@/utils/subscription-check";
