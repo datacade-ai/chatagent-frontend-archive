@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Bot, MessageCircle, Globe,  X, User, ChevronDown, HelpCircle, FileText, Info, Trash2, Pencil } from 'lucide-react';
-import ResponseGuidelinesSection from '@/components/config/ResponseGuidelinesSection';
+import ResponseGuidelinesSection from '@/components/agent-config/ResponseGuidelinesSection';
 import ComplexIssues from './ComplexIssues';
 import ResolutionSection from './ResolutionSection';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
