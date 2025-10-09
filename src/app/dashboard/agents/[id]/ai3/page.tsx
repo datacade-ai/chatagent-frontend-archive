@@ -7,8 +7,6 @@ import { Badge } from '@/components/ui/badge';
 import { Bot, Loader2, Tag} from 'lucide-react';
 import { PersonalitySection } from '@/components/agent-config/PersonalitySection';
 import { ContactReasons } from '@/components/agent-config/ContactReason';
-import { ScenarioHandlingSection } from '@/components/agent-config/ScenarioControlSection';
-import { PromptPreview } from '@/components/agent-config/PromptPreview';
 import { toast } from '@/hooks/use-toast';
 import { createClient } from '../../../../../../supabase/client';
 import { useParams } from 'next/navigation';
@@ -460,16 +458,6 @@ const Index = () => {
           </CardContent>
         </Card>
 
-        {/* Prompt Preview Modal */}
-        <PromptPreview 
-          isOpen={showPromptPreview} 
-          onClose={() => setShowPromptPreview(false)}
-          onModify={() => setIsModified(true)}
-          scenarios={scenarios}
-          personalityData={personalityData}
-          mainJson={mainJson}
-          mainPrompt={mainPrompt}
-        />
       </div>
     </div>
   );
