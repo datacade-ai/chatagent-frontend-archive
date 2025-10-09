@@ -17,6 +17,7 @@ import { useUser } from "@/app/context/UserContext";
 import Loader from "@/components/styling/Loader";
 import { Conversation } from "@/server-side-logic/models/inbox.repository";
 import { useToast } from "@/hooks/use-toast";
+import { fetchTicketsCalls, SpecificConversationCall, AssignUserCall, ConversationByAgentCall, ConversationWithDetailsCall } from "../activitySB/ActivityCalls";
 
 // Add animation styles
 const styles = `
@@ -166,22 +167,8 @@ export default function AgentActivity({
     setLoading(true);
   }
     setLoadingMore(true);
-    try {
-      const res = await fetch(
-        `/api/inbox/private?page=${page}&pageSize=${pageSize}&orgId=${user.user_metadata.organization_id}&userId=${user?.id}&userRole=${userRole}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(filters),
-        }
-      );
-
-      const result = await res.json();
-
-      if (!res.ok) throw new Error(result.error || "Failed to fetch tickets");
-
+    fetchTicketsCalls(page, pageSize, filters, userRole as string, user).then((result) => {
       const { data, totalCount } = result;
-
       if (append) {
         setTickets((prev) => [...prev, ...data]);
       } else {
@@ -191,13 +178,13 @@ export default function AgentActivity({
       setTotalCount(totalCount);
       setHasMore((page + 1) * pageSize < totalCount);
       setCurrentPage(page);
-    } catch (err) {
+    }).catch((err) => {
       console.error("Error fetching tickets:", err);
       setError("Failed to fetch tickets");
-    } finally {
+    }).finally(() => {
       setLoading(false);
       setLoadingMore(false);
-    }
+    });
   };
 
   const loadMoreConversations = async () => {
@@ -220,19 +207,9 @@ export default function AgentActivity({
     } | null = null;
 
     const setupSubscription = async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
 
-      const { data: userData } = await supabase
-        .from("users")
-        .select("organization_id, role")
-        .eq("user_id", user.id)
-        .single();
-
-      const orgId = userData?.organization_id;
-      const userRole = userData?.role;
+      const orgId = user.user_metadata.organization_id;
+      const userRole = user.user_metadata.role;
       if (!orgId) return;
 
       const conversationsSubscription = supabase
@@ -564,54 +541,21 @@ export default function AgentActivity({
   const fetchSpecificConversation = async (conversationId: string) => {
     try {
       const userRole = user?.user_metadata.role;
-
-      let query = supabase
-        .from("conversations")
-        .select(
-          `
-          *,
-          customer:customer_id(
-            whatsapp_phone_number,
-            name
-          ),
-          latest_message:conversation_details!conversation_id(
-            message,
-            sender_type,
-            created_at
-          ),
-          sentiment,
-          conversation_tags:conversation_tags!conversation_id(
-            id,
-            tag_name,
-            subtags
-          ),
-          assigned_user:handed_off_to(
-            id,
-            full_name,
-            user_id
-          )
-        `
-        )
-        .eq("id", conversationId)
-        .eq("organization_id", user.user_metadata.organization_id);
-
-      if (!consolidatedMode) {
-        query = query.eq("agent_id", agentId);
-      }
-
-      const { data, error } = await query
-        .order("created_at", {
-          foreignTable: "conversation_details",
-          ascending: false,
-        })
-        .limit(1, { foreignTable: "conversation_details" })
-        .single();
-
+  
+      // Use the extracted API call
+      const { data, error } = await SpecificConversationCall(
+        supabase,
+        conversationId,
+        user.user_metadata.organization_id,
+        agentId,
+        consolidatedMode
+      );
+  
       if (error) {
         console.error("Error fetching specific conversation:", error);
         return;
       }
-
+  
       if (data) {
         const shouldShowConversation =
           data.status === "AI" ||
@@ -619,12 +563,11 @@ export default function AgentActivity({
             (userRole === "owner" ||
               userRole === "admin" ||
               data.handed_off_to === user.id));
-
+  
         if (!shouldShowConversation) {
-         
           return;
         }
-
+  
         const latestMessage = data.latest_message?.[0];
         const conversationWithTimestamp = {
           ...data,
@@ -634,7 +577,7 @@ export default function AgentActivity({
         };
         setSelectedTicket(conversationWithTimestamp);
         setShowChatList(true);
-
+  
         setTimeout(() => {
           const conversationElement = document.querySelector(
             `[data-conversation-id="${conversationId}"]`
@@ -645,12 +588,12 @@ export default function AgentActivity({
               "border-l-4",
               "border-blue-500"
             );
-
+  
             conversationElement.scrollIntoView({
               behavior: "smooth",
               block: "center",
             });
-
+  
             setTimeout(() => {
               conversationElement.classList.remove(
                 "bg-blue-50",
@@ -973,25 +916,16 @@ export default function AgentActivity({
 
   const handleAssignUser = async (conversationId: string, userId: string) => {
     try {
-      const response = await fetch('/api/conversation/assign-user', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ conversationId, userId }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to assign conversation');
+      const response = await AssignUserCall(conversationId, userId);
+  
+      if (response.error) {
+        toast({
+          title: "Error",
+          description: response.error,
+          variant: "destructive",
+        });
       }
-
-      toast({
-        title: "Success",
-        description: "Conversation assigned successfully",
-      });
-
+  
       // The real-time subscription will handle updating the UI
     } catch (error: any) {
       console.error('Error assigning conversation:', error);
