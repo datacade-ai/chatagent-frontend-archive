@@ -83,7 +83,7 @@ export default function AgentActivity({
   const [pageSize] = useState(20);
   const [hasMore, setHasMore] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
-  const [userR, setUserR] = useState<string | null>(null);
+  const [userRole, setUserRole] = useState<string | null>(null);
   const [selectedChannels, setSelectedChannels] = useState<string[]>([
     "whatsapp",
     "instagram",
@@ -118,7 +118,7 @@ export default function AgentActivity({
   }, []);
 
   useEffect(() => {
-    setUserR(user?.user_metadata.role);
+    setUserRole(user?.user_metadata.role);
   }, [user]);
 
   useEffect(() => {
@@ -168,7 +168,7 @@ export default function AgentActivity({
     setLoadingMore(true);
     try {
       const res = await fetch(
-        `/api/inbox/private?page=${page}&pageSize=${pageSize}&orgId=${user.user_metadata.organization_id}&userId=${user?.id}&userRole=${userR}`,
+        `/api/inbox/private?page=${page}&pageSize=${pageSize}&orgId=${user.user_metadata.organization_id}&userId=${user?.id}&userRole=${userRole}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1019,7 +1019,7 @@ export default function AgentActivity({
                     <h2 className="text-lg font-semibold text-gray-900">
                       Conversations
                     </h2>
-                    {(userR === "owner" || userR === "admin") && (
+                    {(userRole === "owner" || userRole === "admin") && (
                       <div className="flex items-center gap-2">
                         <Button
                           variant="outline"
@@ -1416,7 +1416,7 @@ export default function AgentActivity({
                 hasMore={hasMore}
                 onLoadMore={loadMoreConversations}
                 totalCount={totalCount}
-                userRole={userR}
+                userRole={userRole}
                 orgUsers={orgUsers}
                 onAssignUser={handleAssignUser}
               />
