@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CheckCircle2 } from "lucide-react";
 import { v4 as uuidv4 } from 'uuid';
+import { da } from "date-fns/locale";
 // Test Notification Window Component
 
 // Real-time URL Processing Status Tracker
@@ -524,7 +525,7 @@ export default function KnowledgeBaseForm({
       // 3. Process text input (if any) - only if there are also files or URLs
       if (textInput && (selectedFiles.length > 0 || urls.length > 0)) {
         const textFileId = uuidv4();
-        const textFileName = `${agentId}/${textFileId}.txt`;
+        const textFileName = `${textFileId}.txt`;
         const textFile = new File([textInput], textFileName, { type: "text/plain" });
         const formData = new FormData();
         formData.append("organization_id", organizationId);
@@ -540,7 +541,7 @@ export default function KnowledgeBaseForm({
 
           if (response.ok) {
             const data = await response.json();
-            uploadedResults.push({ id: data.id, name: textFileName });
+            uploadedResults.push({ id: data.id, name: data.id });
           }
         } catch (err) {
           console.error("Error uploading text content:", err);
@@ -620,12 +621,11 @@ export default function KnowledgeBaseForm({
     setUploadSuccess("");
 
     const textFileId = uuidv4();
-    const textFileName = `${agentId}/${textFileId}.txt`;
-    
+    const textFileName = `${textFileId}.txt`;
     const textFile = new File([textInput], textFileName, { type: "text/plain" });
     setSelectedFiles([textFile]);
 
-    // Use the file upload mechanism
+
     const formData = new FormData();
     formData.append("organization_id", organizationId);
     formData.append("agent_id", agentId);
@@ -666,7 +666,7 @@ export default function KnowledgeBaseForm({
             organization_id: organizationId,
             user_id: userId,
             agent_id: agentId,
-            name: textFileName,
+            name: data.id,
             status: "completed",
           })
           .select("id, name, created_at, status")
