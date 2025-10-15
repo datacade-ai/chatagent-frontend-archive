@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import { useSearchParams } from "next/navigation";
-import { createClient } from "../../../../../../../supabase/client";
 import ChatView from "@/components/ChatView";
 import ChatList from "@/components/ChatList";
 import { SubscriptionCheck } from "@/utils/subscription-check";
@@ -18,6 +17,7 @@ import { useUser } from "@/app/context/UserContext";
 import Loader from "@/components/styling/Loader";
 import { Conversation } from "@/server-side-logic/models/inbox.repository";
 import { useToast } from "@/hooks/use-toast";
+import { fetchTicketsCalls, SpecificConversationCall, AssignUserCall, ConversationByAgentCall, ConversationWithDetailsCall } from "../activitySB/ActivityCalls";
 
 // Add animation styles
 const styles = `
@@ -34,6 +34,14 @@ const styles = `
   }
 `;
 
+const availableChannels = [
+  "widget",
+  "whatsapp",
+  "instagram",
+  "playground",
+  "messenger",
+];
+
 interface AgentActivityProps {
   params: {
     id: string;
@@ -46,27 +54,12 @@ export default function AgentActivity({
   consolidatedMode = false,
 }: AgentActivityProps) {
   const searchParams = useSearchParams();
-  const { users, organizationId } = useOrganization();
-  const { user } = useUser();
+  const { users } = useOrganization();
   const { toast } = useToast();
-  const [tickets, setTickets] = useState<Conversation[]>([]);
+  const { user, supabase } = useUser();
 
-  useEffect(() => {
-    const assignee = searchParams.get("assignee");
-    if (assignee) {
-      setSelectedAssignees([assignee]);
-      setSelectedChannels(["whatsapp", "instagram", "widget", "messenger"]);
-      setStatusFilter(["open"]);
-      setHandlerFilter(["human"]);
-      fetchTickets(0, false, {
-        channels: selectedChannels,
-        statuses: statusFilter,
-        handlers: handlerFilter,
-        dateRange: dateRange,
-        assignees: selectedAssignees,
-      });
-    }
-  }, []);
+
+  const [tickets, setTickets] = useState<Conversation[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<Conversation | null>(
     null
   );
@@ -91,12 +84,7 @@ export default function AgentActivity({
   const [pageSize] = useState(20);
   const [hasMore, setHasMore] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
-  const [userR, setUserR] = useState<string | null>(null);
-
-  useEffect(() => {
-    setUserR(user?.user_metadata.role);
-  }, [user]);
-
+  const [userRole, setUserRole] = useState<string | null>(null);
   const [selectedChannels, setSelectedChannels] = useState<string[]>([
     "whatsapp",
     "instagram",
@@ -113,28 +101,26 @@ export default function AgentActivity({
     assignees: selectedAssignees,
   });
 
-  // Normalize org users from OrganizationContext (handles array or single object or { users: [...] })
-  const orgUsers: any[] = Array.isArray((users as any)?.users)
-    ? (users as any).users
-    : Array.isArray(users)
-      ? (users as any[])
-      : users
-        ? [users]
-        : [];
+  useEffect(() => {
+    const assignee = searchParams.get("assignee");
+    if (assignee) {
+      setSelectedAssignees([assignee]);
+      setSelectedChannels(["whatsapp", "instagram", "widget", "messenger"]);
+      setStatusFilter(["open"]);
+      setHandlerFilter(["human"]);
+      fetchTickets(0, false, {
+        channels: selectedChannels,
+        statuses: statusFilter,
+        handlers: handlerFilter,
+        dateRange: dateRange,
+        assignees: selectedAssignees,
+      });
+    }
+  }, []);
 
-  const agentUsers = orgUsers.filter(
-    (u) => (u?.role || "").toLowerCase() === "agent"
-  );
-
-  const availableChannels = [
-    "widget",
-    "whatsapp",
-    "instagram",
-    "playground",
-    "messenger",
-  ];
-
-  const conversationIdFromUrl = searchParams.get("conversationId");
+  useEffect(() => {
+    setUserRole(user?.user_metadata.role);
+  }, [user]);
 
   useEffect(() => {
     currentFiltersRef.current = {
@@ -152,6 +138,20 @@ export default function AgentActivity({
     selectedAssignees,
   ]);
 
+  const orgUsers: any[] = Array.isArray((users as any)?.users)
+    ? (users as any).users
+    : Array.isArray(users)
+      ? (users as any[])
+      : users
+        ? [users]
+        : [];
+
+  const agentUsers = orgUsers.filter(
+    (u) => (u?.role || "").toLowerCase() === "agent"
+  );
+
+  const conversationIdFromUrl = searchParams.get("conversationId");
+
   const fetchTickets = async (
     page: number = 0,
     append: boolean = false,
@@ -163,24 +163,12 @@ export default function AgentActivity({
       assignees?: string[];
     }
   ) => {
+    if(!append) {
     setLoading(true);
+  }
     setLoadingMore(true);
-    try {
-      const res = await fetch(
-        `/api/inbox/private?page=${page}&pageSize=${pageSize}&orgId=${organizationId}&userId=${user?.id}&userRole=${userR}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(filters),
-        }
-      );
-
-      const result = await res.json();
-
-      if (!res.ok) throw new Error(result.error || "Failed to fetch tickets");
-
+    fetchTicketsCalls(page, pageSize, filters, userRole as string, user).then((result) => {
       const { data, totalCount } = result;
-
       if (append) {
         setTickets((prev) => [...prev, ...data]);
       } else {
@@ -190,17 +178,17 @@ export default function AgentActivity({
       setTotalCount(totalCount);
       setHasMore((page + 1) * pageSize < totalCount);
       setCurrentPage(page);
-    } catch (err) {
+    }).catch((err) => {
       console.error("Error fetching tickets:", err);
       setError("Failed to fetch tickets");
-    } finally {
+    }).finally(() => {
       setLoading(false);
       setLoadingMore(false);
-    }
+    });
   };
 
   const loadMoreConversations = async () => {
-    if (!loadingMore && hasMore && organizationId) {
+    if (!loadingMore && hasMore && user.user_metadata.organization_id) {
       await fetchTickets(currentPage + 1, true, {
         channels: selectedChannels,
         statuses: statusFilter,
@@ -212,26 +200,16 @@ export default function AgentActivity({
   };
 
   useEffect(() => {
-    const supabase = createClient();
+    if(user === null) return;
     let subscription: {
       conversations: RealtimeChannel;
       details: RealtimeChannel;
     } | null = null;
 
     const setupSubscription = async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
 
-      const { data: userData } = await supabase
-        .from("users")
-        .select("organization_id, role")
-        .eq("user_id", user.id)
-        .single();
-
-      const orgId = userData?.organization_id;
-      const userRole = userData?.role;
+      const orgId = user.user_metadata.organization_id;
+      const userRole = user.user_metadata.role;
       if (!orgId) return;
 
       const conversationsSubscription = supabase
@@ -244,10 +222,9 @@ export default function AgentActivity({
             table: "conversations",
             filter: `organization_id=eq.${orgId}`,
           },
-          async (payload) => {
+          async (payload: any) => {
             if (payload.eventType === "INSERT") {
               if (consolidatedMode || payload.new.agent_id === agentId) {
-                console.log('INSERTING using the subscription', payload.new);
                 const shouldShowConversation = payload.new.status === 'AI' ||
                   (payload.new.status === 'human' && (userRole === 'owner' || userRole === 'admin' || payload.new.handed_off_to === user.id));
 
@@ -306,9 +283,6 @@ export default function AgentActivity({
                 }
               }
             } else if (payload.eventType === "UPDATE") {
-              console.log('UPDATING using the subscription', payload.new);
-
-              // Check if updated conversation matches current filters
               const currentFilters = currentFiltersRef.current;
               const conversationMatchesCurrentFilters = conversationMatchesFilters(payload.new, currentFilters);
               const shouldShowConversation = payload.new.status === 'AI' ||
@@ -349,7 +323,6 @@ export default function AgentActivity({
 
                 if (updatedConversation) {
                   const latestMessage = updatedConversation.latest_message?.[0];
-                  console.log('updated the latest message:', latestMessage);
                   const conversationWithTimestamp = {
                     ...updatedConversation,
                     last_message: truncateMessage(latestMessage?.message || ""),
@@ -375,7 +348,6 @@ export default function AgentActivity({
               fetchUpdatedConversation();
               
             } else if (payload.eventType === "DELETE") {
-              console.log('DELETING using the subscription', payload.old);
               setTickets((prev) =>
                 prev.filter((ticket) => ticket.id !== payload.old.id)
               );
@@ -394,7 +366,7 @@ export default function AgentActivity({
             schema: "public",
             table: "conversation_details",
           },
-          async (payload) => {
+          async (payload: any) => {
             // Check if this message belongs to a conversation for this agent
             const { data: conversation } = await supabase
               .from("conversations")
@@ -487,7 +459,6 @@ export default function AgentActivity({
 
       subscription = { conversations: conversationsSubscription, details: conversationDetailsSubscription };
     };
-    console.log('setupSubscription');
     setupSubscription();
 
     fetchTickets(0, false, {
@@ -500,7 +471,6 @@ export default function AgentActivity({
 
     return () => {
       if (subscription) {
-        const supabase = createClient();
         if (subscription.conversations) {
           supabase.removeChannel(subscription.conversations);
         }
@@ -509,7 +479,7 @@ export default function AgentActivity({
         }
       }
     };
-  }, [organizationId, agentId]);
+  }, [user, agentId]);
 
   useEffect(() => {
     if (conversationIdFromUrl && tickets.length > 0) {
@@ -557,74 +527,35 @@ export default function AgentActivity({
     }
   }, [conversationIdFromUrl, loading, tickets.length]);
 
+  if(user === null) {
+    return (
+      <div>
+        <Loader
+          title="Loading..."
+          subtitle="Please wait while we load the conversations"
+          />
+      </div>
+    );
+  }
+
   const fetchSpecificConversation = async (conversationId: string) => {
-    console.log("Fetching specific conversation:", conversationId);
-
-    if (!organizationId) return;
-
     try {
-      const supabase = createClient();
-
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data: userData } = await supabase
-        .from("users")
-        .select("role")
-        .eq("user_id", user.id)
-        .single();
-
-      const userRole = userData?.role;
-
-      let query = supabase
-        .from("conversations")
-        .select(
-          `
-          *,
-          customer:customer_id(
-            whatsapp_phone_number,
-            name
-          ),
-          latest_message:conversation_details!conversation_id(
-            message,
-            sender_type,
-            created_at
-          ),
-          sentiment,
-          conversation_tags:conversation_tags!conversation_id(
-            id,
-            tag_name,
-            subtags
-          ),
-          assigned_user:handed_off_to(
-            id,
-            full_name,
-            user_id
-          )
-        `
-        )
-        .eq("id", conversationId)
-        .eq("organization_id", organizationId);
-
-      if (!consolidatedMode) {
-        query = query.eq("agent_id", agentId);
-      }
-
-      const { data, error } = await query
-        .order("created_at", {
-          foreignTable: "conversation_details",
-          ascending: false,
-        })
-        .limit(1, { foreignTable: "conversation_details" })
-        .single();
-
+      const userRole = user?.user_metadata.role;
+  
+      // Use the extracted API call
+      const { data, error } = await SpecificConversationCall(
+        supabase,
+        conversationId,
+        user.user_metadata.organization_id,
+        agentId,
+        consolidatedMode
+      );
+  
       if (error) {
         console.error("Error fetching specific conversation:", error);
         return;
       }
-
+  
       if (data) {
         const shouldShowConversation =
           data.status === "AI" ||
@@ -632,14 +563,11 @@ export default function AgentActivity({
             (userRole === "owner" ||
               userRole === "admin" ||
               data.handed_off_to === user.id));
-
+  
         if (!shouldShowConversation) {
-          console.log(
-            "User does not have permission to view this conversation"
-          );
           return;
         }
-
+  
         const latestMessage = data.latest_message?.[0];
         const conversationWithTimestamp = {
           ...data,
@@ -649,7 +577,7 @@ export default function AgentActivity({
         };
         setSelectedTicket(conversationWithTimestamp);
         setShowChatList(true);
-
+  
         setTimeout(() => {
           const conversationElement = document.querySelector(
             `[data-conversation-id="${conversationId}"]`
@@ -660,12 +588,12 @@ export default function AgentActivity({
               "border-l-4",
               "border-blue-500"
             );
-
+  
             conversationElement.scrollIntoView({
               behavior: "smooth",
               block: "center",
             });
-
+  
             setTimeout(() => {
               conversationElement.classList.remove(
                 "bg-blue-50",
@@ -691,25 +619,11 @@ export default function AgentActivity({
       assignees?: string[]; // NEW
     }
   ) => {
-    console.log("🔍 Checking filters for conversation:", conversation.id, {
-      channel: conversation.channel,
-      status: conversation.status,
-      is_closed: conversation.is_closed,
-      filterChannels: filters.channels,
-      filterStatuses: filters.statuses,
-      filterHandlers: filters.handlers,
-    });
-
+    
     if (
       filters.channels.length > 0 &&
       !filters.channels.includes(conversation.channel)
     ) {
-      console.log(
-        "❌ Channel filter failed:",
-        conversation.channel,
-        "not in",
-        filters.channels
-      );
       return false;
     }
 
@@ -722,9 +636,7 @@ export default function AgentActivity({
         !filters.statuses.includes("closed") &&
         !isOpen
       ) {
-        console.log(
-          "❌ Status filter failed: conversation is closed but only open filter is active"
-        );
+       
         return false;
       }
       if (
@@ -732,9 +644,7 @@ export default function AgentActivity({
         !filters.statuses.includes("open") &&
         !isClosed
       ) {
-        console.log(
-          "❌ Status filter failed: conversation is open but only closed filter is active"
-        );
+        
         return false;
       }
     }
@@ -744,12 +654,6 @@ export default function AgentActivity({
         h === "human" ? h.toLowerCase() : h.toUpperCase()
       );
       if (!handlerStatuses.includes(conversation.status)) {
-        console.log(
-          "❌ Handler filter failed:",
-          conversation.status,
-          "not in",
-          handlerStatuses
-        );
         return false;
       }
     }
@@ -758,9 +662,6 @@ export default function AgentActivity({
       const conversationDate = new Date(conversation.created_at);
 
       if (filters.dateRange.from && conversationDate < filters.dateRange.from) {
-        console.log(
-          "❌ Date filter failed: conversation date is before from date"
-        );
         return false;
       }
 
@@ -768,9 +669,6 @@ export default function AgentActivity({
         const endDate = new Date(filters.dateRange.to);
         endDate.setHours(23, 59, 59, 999);
         if (conversationDate > endDate) {
-          console.log(
-            "❌ Date filter failed: conversation date is after to date"
-          );
           return false;
         }
       }
@@ -779,17 +677,9 @@ export default function AgentActivity({
     if (filters.assignees && filters.assignees.length > 0) {
       const handedTo = conversation.handed_off_to;
       if (!filters.assignees.includes(handedTo)) {
-        console.log(
-          "❌ Assignee filter failed:",
-          handedTo,
-          "not in",
-          filters.assignees
-        );
         return false;
       }
     }
-
-    console.log("✅ Conversation matches all filters");
     return true;
   };
 
@@ -1024,38 +914,18 @@ export default function AgentActivity({
     );
   };
 
-  if (user === null) {
-    return (
-      <div>
-        <Loader
-          title="Loading..."
-          subtitle="Please wait while we load the conversations"
-        />
-      </div>
-    );
-  }
-
   const handleAssignUser = async (conversationId: string, userId: string) => {
     try {
-      const response = await fetch('/api/conversation/assign-user', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ conversationId, userId }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to assign conversation');
+      const response = await AssignUserCall(conversationId, userId);
+  
+      if (response.error) {
+        toast({
+          title: "Error",
+          description: response.error,
+          variant: "destructive",
+        });
       }
-
-      toast({
-        title: "Success",
-        description: "Conversation assigned successfully",
-      });
-
+  
       // The real-time subscription will handle updating the UI
     } catch (error: any) {
       console.error('Error assigning conversation:', error);
@@ -1083,7 +953,7 @@ export default function AgentActivity({
                     <h2 className="text-lg font-semibold text-gray-900">
                       Conversations
                     </h2>
-                    {(userR === "owner" || userR === "admin") && (
+                    {(userRole === "owner" || userRole === "admin") && (
                       <div className="flex items-center gap-2">
                         <Button
                           variant="outline"
@@ -1480,7 +1350,7 @@ export default function AgentActivity({
                 hasMore={hasMore}
                 onLoadMore={loadMoreConversations}
                 totalCount={totalCount}
-                userRole={userR}
+                userRole={userRole}
                 orgUsers={orgUsers}
                 onAssignUser={handleAssignUser}
               />
