@@ -1,0 +1,159 @@
+
+//Fetch tickets
+export const fetchTicketsCalls = async (
+  page: number,
+  pageSize: number,
+  filters: any,
+  userRole?: string,
+  user?: any
+) => {
+  const res = await fetch(
+    `/api/inbox/private?page=${page}&pageSize=${pageSize}&orgId=${user.user_metadata.organization_id}&userId=${user?.id}&userRole=${userRole}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(filters),
+    }
+  )
+    .then((res) => res.json())
+    .catch((err) => {
+      console.error("Error fetching tickets:", err);
+      return {
+        data: [],
+        totalCount: 0,
+      };
+    });
+
+  return res;
+};
+
+//Fetch conversation with relations (used in multiple places)
+export const ConversationWithDetailsCall = async (
+  supabase: any,
+  conversationId: string
+) => {
+  const { data, error } = await supabase
+    .from("conversations")
+    .select(
+      `
+        *,
+        customer:customer_id(
+          whatsapp_phone_number,
+          name
+        ),
+        latest_message:conversation_details!conversation_id(
+          message,
+          sender_type,
+          created_at
+        ),
+        assigned_user:handed_off_to(
+          id,
+          full_name,
+          user_id
+        )
+      `
+    )
+    .eq("id", conversationId)
+    .order("created_at", {
+      foreignTable: "conversation_details",
+      ascending: false,
+    })
+    .limit(1, { foreignTable: "conversation_details" })
+    .single();
+
+  return { data, error };
+};
+
+//Fetch conversation by agent/org
+export const ConversationByAgentCall = async (
+  supabase: any,
+  conversationId: string,
+  organizationId: string,
+  agentId?: string
+) => {
+  let query = supabase
+    .from("conversations")
+    .select("agent_id, organization_id, status, handed_off_to")
+    .eq("id", conversationId)
+    .eq("organization_id", organizationId);
+
+  if (agentId) {
+    query = query.eq("agent_id", agentId);
+  }
+
+  const { data, error } = await query.single();
+
+  return { data, error };
+};
+
+//Fetch specific conversation with full details
+export const SpecificConversationCall = async (
+  supabase: any,
+  conversationId: string,
+  organizationId: string,
+  agentId?: string,
+  consolidatedMode?: boolean
+) => {
+  let query = supabase
+    .from("conversations")
+    .select(
+      `
+        *,
+        customer:customer_id(
+          whatsapp_phone_number,
+          name
+        ),
+        latest_message:conversation_details!conversation_id(
+          message,
+          sender_type,
+          created_at
+        ),
+        sentiment,
+        conversation_tags:conversation_tags!conversation_id(
+          id,
+          tag_name,
+          subtags
+        ),
+        assigned_user:handed_off_to(
+          id,
+          full_name,
+          user_id
+        )
+      `
+    )
+    .eq("id", conversationId)
+    .eq("organization_id", organizationId);
+
+  if (!consolidatedMode && agentId) {
+    query = query.eq("agent_id", agentId);
+  }
+
+  const { data, error } = await query
+    .order("created_at", {
+      foreignTable: "conversation_details",
+      ascending: false,
+    })
+    .limit(1, { foreignTable: "conversation_details" })
+    .single();
+
+  return { data, error };
+};
+
+//Assign user to conversation
+export const AssignUserCall = async (conversationId: string, userId: string) => {
+
+    const res = await fetch('/api/conversation/assign-user', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ conversationId, userId }),
+    }).then((res) => res.json()).catch((err) => {
+      console.error("Error assigning user to conversation:", err);
+      return {
+        error: "Failed to assign user to conversation",
+      };
+    });
+
+  return res;
+};
