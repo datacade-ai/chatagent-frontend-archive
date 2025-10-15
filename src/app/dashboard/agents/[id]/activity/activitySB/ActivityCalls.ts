@@ -27,7 +27,33 @@ export const fetchTicketsCalls = async (
   return res;
 };
 
-//Fetch conversation with relations (used in multiple places)
+export const searchTicketsCalls = async (
+  page: number,
+  pageSize: number,
+  filters: any,
+  userRole?: string,
+  user?: any
+) => {
+  const res = await fetch(
+    `/api/inbox/search?page=${page}&pageSize=${pageSize}&orgId=${user.user_metadata.organization_id}&userId=${user?.id}&userRole=${userRole}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(filters),
+    }
+  )
+    .then((res) => res.json())
+    .catch((err) => {
+      console.error("Error searching tickets:", err);
+      return {
+        data: [],
+        totalCount: 0,
+      };
+    });
+
+  return res;
+};
+
 export const ConversationWithDetailsCall = async (
   supabase: any,
   conversationId: string
@@ -64,7 +90,6 @@ export const ConversationWithDetailsCall = async (
   return { data, error };
 };
 
-//Fetch conversation by agent/org
 export const ConversationByAgentCall = async (
   supabase: any,
   conversationId: string,
@@ -86,7 +111,6 @@ export const ConversationByAgentCall = async (
   return { data, error };
 };
 
-//Fetch specific conversation with full details
 export const SpecificConversationCall = async (
   supabase: any,
   conversationId: string,
@@ -139,7 +163,6 @@ export const SpecificConversationCall = async (
   return { data, error };
 };
 
-//Assign user to conversation
 export const AssignUserCall = async (conversationId: string, userId: string) => {
 
     const res = await fetch('/api/conversation/assign-user', {

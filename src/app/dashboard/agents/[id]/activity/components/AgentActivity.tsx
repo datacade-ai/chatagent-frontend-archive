@@ -8,7 +8,7 @@ import DashboardLayout from "@/components/dashboard-layout";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
-import { X, Filter, ChevronUp, ChevronDown, Users } from "lucide-react";
+import { X, Filter, ChevronUp, ChevronDown, Users, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -17,7 +17,7 @@ import { useUser } from "@/app/context/UserContext";
 import Loader from "@/components/styling/Loader";
 import { Conversation } from "@/server-side-logic/models/inbox.repository";
 import { useToast } from "@/hooks/use-toast";
-import { fetchTicketsCalls, SpecificConversationCall, AssignUserCall, ConversationByAgentCall, ConversationWithDetailsCall } from "../activitySB/ActivityCalls";
+import { fetchTicketsCalls, searchTicketsCalls, SpecificConversationCall, AssignUserCall, ConversationByAgentCall, ConversationWithDetailsCall } from "../activitySB/ActivityCalls";
 
 // Add animation styles
 const styles = `
@@ -92,6 +92,7 @@ export default function AgentActivity({
     "messenger",
   ]);
   const [selectedAssignees, setSelectedAssignees] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState<string>("");
 
   const currentFiltersRef = useRef({
     channels: selectedChannels,
@@ -99,6 +100,7 @@ export default function AgentActivity({
     handlers: handlerFilter,
     dateRange: dateRange,
     assignees: selectedAssignees,
+    searchQuery: searchQuery,
   });
 
   useEffect(() => {
@@ -114,6 +116,7 @@ export default function AgentActivity({
         handlers: handlerFilter,
         dateRange: dateRange,
         assignees: selectedAssignees,
+        searchQuery: searchQuery,
       });
     }
   }, []);
@@ -129,6 +132,7 @@ export default function AgentActivity({
       handlers: handlerFilter,
       dateRange: dateRange,
       assignees: selectedAssignees,
+      searchQuery: searchQuery,
     };
   }, [
     selectedChannels,
@@ -136,6 +140,7 @@ export default function AgentActivity({
     handlerFilter,
     dateRange,
     selectedAssignees,
+    searchQuery,
   ]);
 
   const orgUsers: any[] = Array.isArray((users as any)?.users)
@@ -161,13 +166,19 @@ export default function AgentActivity({
       handlers?: string[];
       dateRange?: { from?: Date; to?: Date };
       assignees?: string[];
+      searchQuery?: string;
     }
   ) => {
     if(!append) {
     setLoading(true);
   }
     setLoadingMore(true);
-    fetchTicketsCalls(page, pageSize, filters, userRole as string, user).then((result) => {
+    
+    const apiCall = filters?.searchQuery?.trim() 
+      ? searchTicketsCalls 
+      : fetchTicketsCalls;
+    
+    apiCall(page, pageSize, filters, userRole as string, user).then((result) => {
       const { data, totalCount } = result;
       if (append) {
         setTickets((prev) => [...prev, ...data]);
@@ -195,6 +206,7 @@ export default function AgentActivity({
         handlers: handlerFilter,
         dateRange: dateRange,
         assignees: selectedAssignees,
+        searchQuery: searchQuery,
       });
     }
   };
@@ -462,11 +474,12 @@ export default function AgentActivity({
     setupSubscription();
 
     fetchTickets(0, false, {
-      channels: ["whatsapp", "instagram", "widget", "facebook"],
-      statuses: ["open"],
-      handlers: ["human"],
-      dateRange: { from: undefined, to: undefined },
+      channels: selectedChannels,
+      statuses: statusFilter,
+      handlers: handlerFilter,
+      dateRange: dateRange,
       assignees: selectedAssignees,
+      searchQuery: searchQuery,
     });
 
     return () => {
@@ -522,10 +535,10 @@ export default function AgentActivity({
   }, [conversationIdFromUrl, tickets]);
 
   useEffect(() => {
-    if (conversationIdFromUrl && !loading && tickets.length === 0) {
+    if (conversationIdFromUrl && !loading && (tickets?.length || 0) === 0) {
       fetchSpecificConversation(conversationIdFromUrl);
     }
-  }, [conversationIdFromUrl, loading, tickets.length]);
+  }, [conversationIdFromUrl, loading, tickets?.length]);
 
   if(user === null) {
     return (
@@ -617,6 +630,7 @@ export default function AgentActivity({
       handlers: string[];
       dateRange: { from: Date | undefined; to: Date | undefined };
       assignees?: string[]; // NEW
+      searchQuery?: string;
     }
   ) => {
     
@@ -680,6 +694,7 @@ export default function AgentActivity({
         return false;
       }
     }
+
     return true;
   };
 
@@ -714,6 +729,7 @@ export default function AgentActivity({
         handlers: handlerFilter,
         dateRange: dateRange,
         assignees: [], // NEW
+        searchQuery: searchQuery,
       });
       return;
     }
@@ -729,6 +745,7 @@ export default function AgentActivity({
       handlers: [],
       dateRange: { from: undefined, to: undefined },
       assignees: selectedAssignees, // NEW
+      searchQuery: searchQuery,
     });
   };
 
@@ -747,6 +764,7 @@ export default function AgentActivity({
       handlers: [],
       dateRange: { from: undefined, to: undefined },
       assignees: [], // NEW
+      searchQuery: searchQuery,
     });
   };
 
@@ -768,6 +786,7 @@ export default function AgentActivity({
       handlers: handlerFilter,
       dateRange: dateRange,
       assignees: selectedAssignees,
+      searchQuery: searchQuery,
     });
   };
 
@@ -785,6 +804,7 @@ export default function AgentActivity({
       handlers: handlerFilter,
       dateRange: dateRange,
       assignees: selectedAssignees,
+      searchQuery: searchQuery,
     });
   };
 
@@ -802,6 +822,7 @@ export default function AgentActivity({
       handlers: newHandlers,
       dateRange: dateRange,
       assignees: selectedAssignees,
+      searchQuery: searchQuery,
     });
   };
 
@@ -817,6 +838,33 @@ export default function AgentActivity({
       handlers: handlerFilter,
       dateRange: dateRange,
       assignees: newAssignees,
+      searchQuery: searchQuery,
+    });
+  };
+  const handleSearch = () => {
+    if (searchQuery.trim()) {
+      resetPagination();
+      fetchTickets(0, false, {
+        channels: selectedChannels,
+        statuses: statusFilter,
+        handlers: handlerFilter,
+        dateRange: dateRange,
+        assignees: selectedAssignees,
+        searchQuery: searchQuery.trim(),
+      });
+    }
+  };
+
+  const handleClearSearch = () => {
+    setSearchQuery("");
+    resetPagination();
+    fetchTickets(0, false, {
+      channels: selectedChannels,
+      statuses: statusFilter,
+      handlers: handlerFilter,
+      dateRange: dateRange,
+      assignees: selectedAssignees,
+      searchQuery: "", // Clear the search query
     });
   };
 
@@ -953,6 +1001,7 @@ export default function AgentActivity({
                     <h2 className="text-lg font-semibold text-gray-900">
                       Conversations
                     </h2>
+                        
                     {(userRole === "owner" || userRole === "admin") && (
                       <div className="flex items-center gap-2">
                         <Button
@@ -1014,6 +1063,31 @@ export default function AgentActivity({
                     )}
                   </div>
                 </div>
+    <div className="flex-1 max-w-md mx-4">
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+        <input
+          type="text"
+          placeholder="Search by conversation ID, customer name, or phone..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              handleSearch();
+            }
+          }}
+          className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+        />
+        {searchQuery && (
+          <button
+            onClick={handleClearSearch}
+            className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+    </div>
 
                 {showAgents && (
                   <div className="p-4 bg-gray-50 border-b border-gray-200">
