@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import { useSearchParams } from "next/navigation";
-import ChatView from "@/components/ChatView";
-import ChatList from "@/components/ChatList";
+import ChatView from "@/app/dashboard/agents/[id]/activity/components/ChatView";
+import ChatList from "@/app/dashboard/agents/[id]/activity/components/ChatList";
 import { SubscriptionCheck } from "@/utils/subscription-check";
 import DashboardLayout from "@/components/dashboard-layout";
 import { RealtimeChannel } from "@supabase/supabase-js";
@@ -17,8 +17,13 @@ import { useUser } from "@/app/context/UserContext";
 import Loader from "@/components/styling/Loader";
 import { Conversation } from "@/server-side-logic/models/inbox.repository";
 import { useToast } from "@/hooks/use-toast";
-import { fetchTicketsCalls, searchTicketsCalls, SpecificConversationCall, AssignUserCall, ConversationByAgentCall, ConversationWithDetailsCall } from "../activitySB/ActivityCalls";
-
+import {
+  fetchTicketsCalls,
+  searchTicketsCalls,
+  SpecificConversationCall,
+  AssignUserCall,
+} from "../activitySB/ActivityCalls";
+import { Input as AntdInput } from "antd";
 // Add animation styles
 const styles = `
   @keyframes borderFlow {
@@ -57,7 +62,6 @@ export default function AgentActivity({
   const { users } = useOrganization();
   const { toast } = useToast();
   const { user, supabase } = useUser();
-
 
   const [tickets, setTickets] = useState<Conversation[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<Conversation | null>(
@@ -169,34 +173,36 @@ export default function AgentActivity({
       searchQuery?: string;
     }
   ) => {
-    if(!append) {
-    setLoading(true);
-  }
+    if (!append) {
+      setLoading(true);
+    }
     setLoadingMore(true);
-    
-    const hasSearchQuery = filters?.searchQuery && filters.searchQuery.trim().length > 0;
-    const apiCall = hasSearchQuery 
-      ? searchTicketsCalls 
-      : fetchTicketsCalls;
-    
-    apiCall(page, pageSize, filters, userRole as string, user).then((result) => {
-      const { data, totalCount } = result;
-      if (append) {
-        setTickets((prev) => [...prev, ...data]);
-      } else {
-        setTickets(data);
-      }
 
-      setTotalCount(totalCount);
-      setHasMore((page + 1) * pageSize < totalCount);
-      setCurrentPage(page);
-    }).catch((err) => {
-      console.error("Error fetching tickets:", err);
-      setError("Failed to fetch tickets");
-    }).finally(() => {
-      setLoading(false);
-      setLoadingMore(false);
-    });
+    const hasSearchQuery =
+      filters?.searchQuery && filters.searchQuery.trim().length > 0;
+    const apiCall = hasSearchQuery ? searchTicketsCalls : fetchTicketsCalls;
+
+    apiCall(page, pageSize, filters, userRole as string, user)
+      .then((result) => {
+        const { data, totalCount } = result;
+        if (append) {
+          setTickets((prev) => [...prev, ...data]);
+        } else {
+          setTickets(data);
+        }
+
+        setTotalCount(totalCount);
+        setHasMore((page + 1) * pageSize < totalCount);
+        setCurrentPage(page);
+      })
+      .catch((err) => {
+        console.error("Error fetching tickets:", err);
+        setError("Failed to fetch tickets");
+      })
+      .finally(() => {
+        setLoading(false);
+        setLoadingMore(false);
+      });
   };
 
   const loadMoreConversations = async () => {
@@ -213,14 +219,13 @@ export default function AgentActivity({
   };
 
   useEffect(() => {
-    if(user === null) return;
+    if (user === null) return;
     let subscription: {
       conversations: RealtimeChannel;
       details: RealtimeChannel;
     } | null = null;
 
     const setupSubscription = async () => {
-
       const orgId = user.user_metadata.organization_id;
       const userRole = user.user_metadata.role;
       if (!orgId) return;
@@ -238,8 +243,12 @@ export default function AgentActivity({
           async (payload: any) => {
             if (payload.eventType === "INSERT") {
               if (consolidatedMode || payload.new.agent_id === agentId) {
-                const shouldShowConversation = payload.new.status === 'AI' ||
-                  (payload.new.status === 'human' && (userRole === 'owner' || userRole === 'admin' || payload.new.handed_off_to === user.id));
+                const shouldShowConversation =
+                  payload.new.status === "AI" ||
+                  (payload.new.status === "human" &&
+                    (userRole === "owner" ||
+                      userRole === "admin" ||
+                      payload.new.handed_off_to === user.id));
 
                 if (shouldShowConversation) {
                   const currentFilters = currentFiltersRef.current;
@@ -297,11 +306,21 @@ export default function AgentActivity({
               }
             } else if (payload.eventType === "UPDATE") {
               const currentFilters = currentFiltersRef.current;
-              const conversationMatchesCurrentFilters = conversationMatchesFilters(payload.new, currentFilters);
-              const shouldShowConversation = payload.new.status === 'AI' ||
-                (payload.new.status === 'human' && (userRole === 'owner' || userRole === 'admin' || payload.new.handed_off_to === user.id));
-              if (!conversationMatchesCurrentFilters || !shouldShowConversation) {
-                setTickets((prev) => prev.filter(ticket => ticket.id !== payload.new.id));
+              const conversationMatchesCurrentFilters =
+                conversationMatchesFilters(payload.new, currentFilters);
+              const shouldShowConversation =
+                payload.new.status === "AI" ||
+                (payload.new.status === "human" &&
+                  (userRole === "owner" ||
+                    userRole === "admin" ||
+                    payload.new.handed_off_to === user.id));
+              if (
+                !conversationMatchesCurrentFilters ||
+                !shouldShowConversation
+              ) {
+                setTickets((prev) =>
+                  prev.filter((ticket) => ticket.id !== payload.new.id)
+                );
                 return;
               }
               const fetchUpdatedConversation = async () => {
@@ -345,7 +364,9 @@ export default function AgentActivity({
                       updatedConversation.created_at,
                   };
                   setTickets((prev) => {
-                    const existingTicketIndex = prev.findIndex(ticket => ticket.id === payload.new.id);
+                    const existingTicketIndex = prev.findIndex(
+                      (ticket) => ticket.id === payload.new.id
+                    );
                     if (existingTicketIndex >= 0) {
                       const updatedTickets = [...prev];
                       updatedTickets[existingTicketIndex] =
@@ -359,7 +380,6 @@ export default function AgentActivity({
               };
 
               fetchUpdatedConversation();
-              
             } else if (payload.eventType === "DELETE") {
               setTickets((prev) =>
                 prev.filter((ticket) => ticket.id !== payload.old.id)
@@ -470,7 +490,10 @@ export default function AgentActivity({
         )
         .subscribe();
 
-      subscription = { conversations: conversationsSubscription, details: conversationDetailsSubscription };
+      subscription = {
+        conversations: conversationsSubscription,
+        details: conversationDetailsSubscription,
+      };
     };
     setupSubscription();
 
@@ -556,15 +579,23 @@ export default function AgentActivity({
     }, 500); // 500ms debounce
 
     return () => clearTimeout(timeoutId);
-  }, [searchQuery, selectedChannels, statusFilter, handlerFilter, dateRange, selectedAssignees, user]);
+  }, [
+    searchQuery,
+    selectedChannels,
+    statusFilter,
+    handlerFilter,
+    dateRange,
+    selectedAssignees,
+    user,
+  ]);
 
-  if(user === null) {
+  if (user === null) {
     return (
       <div>
         <Loader
           title="Loading..."
           subtitle="Please wait while we load the conversations"
-          />
+        />
       </div>
     );
   }
@@ -572,7 +603,7 @@ export default function AgentActivity({
   const fetchSpecificConversation = async (conversationId: string) => {
     try {
       const userRole = user?.user_metadata.role;
-  
+
       // Use the extracted API call
       const { data, error } = await SpecificConversationCall(
         supabase,
@@ -581,12 +612,12 @@ export default function AgentActivity({
         agentId,
         consolidatedMode
       );
-  
+
       if (error) {
         console.error("Error fetching specific conversation:", error);
         return;
       }
-  
+
       if (data) {
         const shouldShowConversation =
           data.status === "AI" ||
@@ -594,11 +625,11 @@ export default function AgentActivity({
             (userRole === "owner" ||
               userRole === "admin" ||
               data.handed_off_to === user.id));
-  
+
         if (!shouldShowConversation) {
           return;
         }
-  
+
         const latestMessage = data.latest_message?.[0];
         const conversationWithTimestamp = {
           ...data,
@@ -608,7 +639,7 @@ export default function AgentActivity({
         };
         setSelectedTicket(conversationWithTimestamp);
         setShowChatList(true);
-  
+
         setTimeout(() => {
           const conversationElement = document.querySelector(
             `[data-conversation-id="${conversationId}"]`
@@ -619,12 +650,12 @@ export default function AgentActivity({
               "border-l-4",
               "border-blue-500"
             );
-  
+
             conversationElement.scrollIntoView({
               behavior: "smooth",
               block: "center",
             });
-  
+
             setTimeout(() => {
               conversationElement.classList.remove(
                 "bg-blue-50",
@@ -651,7 +682,6 @@ export default function AgentActivity({
       searchQuery?: string;
     }
   ) => {
-    
     if (
       filters.channels.length > 0 &&
       !filters.channels.includes(conversation.channel)
@@ -668,7 +698,6 @@ export default function AgentActivity({
         !filters.statuses.includes("closed") &&
         !isOpen
       ) {
-       
         return false;
       }
       if (
@@ -676,7 +705,6 @@ export default function AgentActivity({
         !filters.statuses.includes("open") &&
         !isClosed
       ) {
-        
         return false;
       }
     }
@@ -965,7 +993,7 @@ export default function AgentActivity({
   const handleAssignUser = async (conversationId: string, userId: string) => {
     try {
       const response = await AssignUserCall(conversationId, userId);
-  
+
       if (response.error) {
         toast({
           title: "Error",
@@ -973,10 +1001,10 @@ export default function AgentActivity({
           variant: "destructive",
         });
       }
-  
+
       // The real-time subscription will handle updating the UI
     } catch (error: any) {
-      console.error('Error assigning conversation:', error);
+      console.error("Error assigning conversation:", error);
       toast({
         title: "Error",
         description: error.message || "Failed to assign conversation",
@@ -1001,7 +1029,7 @@ export default function AgentActivity({
                     <h2 className="text-lg font-semibold text-gray-900">
                       Conversations
                     </h2>
-                        
+
                     {(userRole === "owner" || userRole === "admin") && (
                       <div className="flex items-center gap-2">
                         <Button
@@ -1063,36 +1091,8 @@ export default function AgentActivity({
                     )}
                   </div>
                 </div>
-<<<<<<< Updated upstream
-    <div className="flex-1 max-w-md mx-4">
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-        <input
-          type="text"
-          placeholder="Search by conversation ID, customer name, or phone..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              handleSearch();
-            }
-          }}
-          className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
-        />
-        {searchQuery && (
-          <button
-            onClick={handleClearSearch}
-            className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
-      </div>
-    </div>
-=======
                 <div className="flex-1 max-w-md mx-4">
                   <div className="relative my-2">
-                    {/* <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" /> */}
                     <AntdInput.Search
                       placeholder="Search by conversation ID, customer name, or phone..."
                       value={searchQuery}
@@ -1101,7 +1101,6 @@ export default function AgentActivity({
                     />
                   </div>
                 </div>
->>>>>>> Stashed changes
 
                 {showAgents && (
                   <div className="p-4 bg-gray-50 border-b border-gray-200">
