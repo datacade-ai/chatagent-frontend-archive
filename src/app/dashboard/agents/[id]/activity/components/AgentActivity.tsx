@@ -174,7 +174,8 @@ export default function AgentActivity({
   }
     setLoadingMore(true);
     
-    const apiCall = filters?.searchQuery?.trim() 
+    const hasSearchQuery = filters?.searchQuery && filters.searchQuery.trim().length > 0;
+    const apiCall = hasSearchQuery 
       ? searchTicketsCalls 
       : fetchTicketsCalls;
     
@@ -540,6 +541,23 @@ export default function AgentActivity({
     }
   }, [conversationIdFromUrl, loading, tickets?.length]);
 
+  useEffect(() => {
+    if (!user || !user.user_metadata.organization_id) return;
+
+    const timeoutId = setTimeout(() => {
+      fetchTickets(0, false, {
+        channels: selectedChannels,
+        statuses: statusFilter,
+        handlers: handlerFilter,
+        dateRange: dateRange,
+        assignees: selectedAssignees,
+        searchQuery: searchQuery,
+      });
+    }, 500); // 500ms debounce
+
+    return () => clearTimeout(timeoutId);
+  }, [searchQuery, selectedChannels, statusFilter, handlerFilter, dateRange, selectedAssignees, user]);
+
   if(user === null) {
     return (
       <div>
@@ -842,30 +860,12 @@ export default function AgentActivity({
     });
   };
   const handleSearch = () => {
-    if (searchQuery.trim()) {
-      resetPagination();
-      fetchTickets(0, false, {
-        channels: selectedChannels,
-        statuses: statusFilter,
-        handlers: handlerFilter,
-        dateRange: dateRange,
-        assignees: selectedAssignees,
-        searchQuery: searchQuery.trim(),
-      });
-    }
+    resetPagination();
   };
 
   const handleClearSearch = () => {
     setSearchQuery("");
     resetPagination();
-    fetchTickets(0, false, {
-      channels: selectedChannels,
-      statuses: statusFilter,
-      handlers: handlerFilter,
-      dateRange: dateRange,
-      assignees: selectedAssignees,
-      searchQuery: "", // Clear the search query
-    });
   };
 
   const groupConversationsByDate = (conversations: Conversation[]) => {
