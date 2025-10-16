@@ -45,15 +45,7 @@ export class InboxRepository extends BaseManager<any> {
     page = 0,
     pageSize = 20
   ) {
-    console.log("📬 [getConversations] called with:", {
-      orgId,
-      filters,
-      page,
-      pageSize,
-    });
-
     const client = await this.getClient();
-    console.log("🧠 [Supabase] client ready");
 
     // Base query
     let baseQuery = client
@@ -81,12 +73,8 @@ export class InboxRepository extends BaseManager<any> {
       .eq("organization_id", orgId)
       .order("created_at", { ascending: false });
 
-    console.log("🧩 [Query] Base query built");
-
     // Apply filters
     const query = applyInboxFilters(baseQuery, filters);
-    console.log("🧩 [Query] Filters applied ✅");
-
     // Count query
     const countPromise = client
       .from(this.tablename)
@@ -94,20 +82,12 @@ export class InboxRepository extends BaseManager<any> {
       .eq("organization_id", orgId);
 
     const countQuery = applyInboxFilters(countPromise, filters);
-    console.log("🧮 [CountQuery] Ready");
-
     let countRes, dataRes;
     try {
       [countRes, dataRes] = await Promise.all([
         countQuery,
         query.range(page * pageSize, (page + 1) * pageSize - 1),
       ]);
-      console.log(
-        "⚙️ [Query Results] countRes:",
-        countRes,
-        "dataRes:",
-        dataRes
-      );
     } catch (err) {
       console.error("💥 [Promise.all Error in getConversations]", err);
       throw err;
@@ -127,10 +107,6 @@ export class InboxRepository extends BaseManager<any> {
 
     const count = countRes.count || 0;
     const data = dataRes.data || [];
-    console.log(
-      `📊 [Results] Total count: ${count}, Data length: ${data.length}`
-    );
-
     if (!data.length) {
       console.warn("⚠️ [No Conversations Found]");
       return { data: [], totalCount: count };
@@ -138,8 +114,6 @@ export class InboxRepository extends BaseManager<any> {
 
     // RPC: get_latest_messages
     const conversationIds = data.map((conv: any) => conv.id);
-    console.log("💬 [Conversation IDs]:", conversationIds);
-
     const { data: details, error: detailsError } = await client.rpc(
       "get_latest_messages",
       { conversation_ids: conversationIds }
@@ -149,8 +123,6 @@ export class InboxRepository extends BaseManager<any> {
       console.error("💥 [RPC Error: get_latest_messages]", detailsError);
       throw detailsError;
     }
-
-    console.log("🗃️ [RPC Data]", details);
 
     // 🧩 Group RPC results by conversation_id
     const detailsMap = new Map<
@@ -192,8 +164,6 @@ export class InboxRepository extends BaseManager<any> {
         latest_message_timestamp: detail?.latest_message_timestamp || null,
       };
     });
-
-    console.log("✅ [Merged Conversations] Sample:", merged[0]);
     return { data: merged, totalCount: count };
   }
 }
