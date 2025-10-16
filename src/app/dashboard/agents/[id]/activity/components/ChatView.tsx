@@ -47,7 +47,6 @@ import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
 import Image from "next/image";
 import ToolCallView from "../../../../../../components/ToolCallView";
-import { listBucketFiles } from "../../../../../../components/chat-components/ListBucketFiles";
 import { AudioPlayer } from "../../../../../../components/chat-components/AudioPlayer";
 import { ImageMessage } from "../../../../../../components/chat-components/ImageMessage";
 
@@ -169,10 +168,6 @@ export default function ChatView({
     return () => clearInterval(interval);
   }, []);
 
-  // Debug: List bucket files on component mount
-  useEffect(() => {
-    listBucketFiles();
-  }, []);
 
   // Sync localTags with tags prop
   useEffect(() => {
@@ -1237,200 +1232,217 @@ export default function ChatView({
             style={{ wordBreak: "break-word", overflowWrap: "break-word" }}
           >
             {(() => {
-              if (message.message_type === "audio" && message.file_url) {
-                return <AudioPlayer fileUrl={message.file_url} />;
-              } else if (message.message_type === "image" && message.file_url) {
-                return (
-                  <ImageMessage
-                    fileUrl={message.file_url}
-                    alt={message.message}
-                  />
-                );
-              } else {
-                // If message is empty, show a placeholder text
-                const displayMessage =
-                  message.message?.trim() ||
-                  (message.message_type === "audio"
-                    ? "Audio message"
-                    : message.message_type === "image"
-                      ? "Image message"
-                      : "Empty message");
-                return (
-                  <ReactMarkdown
-                    remarkPlugins={[remarkGfm]}
-                    components={{
-                      code({ node, inline, className, children, ...props }) {
-                        const match = /language-(\w+)/.exec(className || "");
-                        return !inline && match ? (
-                          <div className="relative group">
-                            <div className="absolute right-2 top-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className={`h-6 w-6 p-0 ${isUser ? "hover:bg-zinc-700" : "hover:bg-zinc-800"}`}
-                                onClick={() =>
-                                  navigator.clipboard.writeText(
-                                    String(children)
-                                  )
-                                }
-                              >
-                                <Copy className="h-3 w-3" />
-                              </Button>
-                            </div>
-                            <SyntaxHighlighter
-                              language={match[1]}
-                              style={vscDarkPlus}
-                              PreTag="div"
-                              customStyle={{
-                                margin: 0,
-                                padding: "1rem",
-                                fontSize: "0.875rem",
-                                lineHeight: "1.5",
-                                background: isUser ? "#1f2937" : "#C9C9C9",
-                              }}
-                            >
-                              {String(children).replace(/\n$/, "")}
-                            </SyntaxHighlighter>
-                          </div>
-                        ) : (
-                          <code
-                            className={`${isUser ? "bg-zinc-800 text-white" : "bg-[#C9C9C9] text-zinc-900"} px-1.5 py-0.5 rounded text-sm font-mono`}
-                            {...props}
-                          >
-                            {children}
-                          </code>
-                        );
-                      },
-                      table: ({ children, ...props }) => (
-                        <div className="overflow-x-auto my-2">
-                          <table className="w-full border-collapse" {...props}>
-                            {children}
-                          </table>
-                        </div>
-                      ),
-                      th: ({ children, ...props }) => (
-                        <th
-                          className={`border p-2 font-semibold text-left ${isUser ? "border-zinc-700" : "border-border"}`}
-                          {...props}
-                        >
-                          {children}
-                        </th>
-                      ),
-                      td: ({ children, ...props }) => (
-                        <td
-                          className={`border p-2 ${isUser ? "border-zinc-700" : "border-border"}`}
-                          {...props}
-                        >
-                          {children}
-                        </td>
-                      ),
-                      blockquote: ({ children, ...props }) => (
-                        <blockquote
-                          className={`border-l-4 pl-4 my-2 ${isUser ? "border-white/20" : "border-primary/20"}`}
-                          {...props}
-                        >
-                          {children}
-                        </blockquote>
-                      ),
-                      a: ({ href, children, ...props }) => (
-                        <a
-                          href={href}
-                          className={`${isUser ? "text-blue-300 hover:text-blue-200" : "text-primary hover:underline"}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          {...props}
-                        >
-                          {children}
-                        </a>
-                      ),
-                      img: ({ src, alt, ...props }) => (
-                        <img
-                          src={src}
-                          alt={alt}
-                          className="rounded-lg max-w-full h-auto my-2"
-                          {...props}
+              const hasMedia = (message.message_type === "audio" || message.message_type === "image") && message.file_url;
+              const hasText = message.message?.trim();
+              
+              return (
+                <div className="space-y-3">
+                  {/* Render media if present */}
+                  {hasMedia && message.file_url && (
+                    <>
+                      {message.message_type === "audio" && (
+                        <AudioPlayer fileUrl={message.file_url} />
+                      )}
+                      {message.message_type === "image" && (
+                        <ImageMessage
+                          fileUrl={message.file_url}
+                          alt={message.message || "Image"}
                         />
-                      ),
-                      ul: ({ children, ...props }) => (
-                        <ul
-                          className="list-disc pl-6 space-y-1 my-2"
-                          {...props}
-                        >
-                          {children}
-                        </ul>
-                      ),
-                      ol: ({ children, ...props }) => (
-                        <ol
-                          className="list-decimal pl-6 space-y-1 my-2"
-                          {...props}
-                        >
-                          {children}
-                        </ol>
-                      ),
-                      li: ({ children, ...props }) => (
-                        <li className="mb-0.5" {...props}>
-                          {children}
-                        </li>
-                      ),
-                      p: ({ children, ...props }) => (
-                        <p className="my-2 leading-relaxed" {...props}>
-                          {children}
-                        </p>
-                      ),
-                      h1: ({ children, ...props }) => (
-                        <h1
-                          className={`text-2xl font-bold mb-2 mt-3 ${isUser ? "text-white" : "text-primary"}`}
-                          {...props}
-                        >
-                          {children}
-                        </h1>
-                      ),
-                      h2: ({ children, ...props }) => (
-                        <h2
-                          className={`text-xl font-bold mb-2 mt-3 ${isUser ? "text-white" : "text-primary/90"}`}
-                          {...props}
-                        >
-                          {children}
-                        </h2>
-                      ),
-                      h3: ({ children, ...props }) => (
-                        <h3
-                          className={`text-lg font-bold mb-2 mt-3 ${isUser ? "text-white" : "text-primary/80"}`}
-                          {...props}
-                        >
-                          {children}
-                        </h3>
-                      ),
-                      h4: ({ children, ...props }) => (
-                        <h4
-                          className={`text-base font-bold mb-2 mt-3 ${isUser ? "text-white" : ""}`}
-                          {...props}
-                        >
-                          {children}
-                        </h4>
-                      ),
-                      h5: ({ children, ...props }) => (
-                        <h5
-                          className={`text-sm font-bold mb-2 mt-3 ${isUser ? "text-white" : ""}`}
-                          {...props}
-                        >
-                          {children}
-                        </h5>
-                      ),
-                      h6: ({ children, ...props }) => (
-                        <h6
-                          className={`text-xs font-bold mb-2 mt-3 ${isUser ? "text-white" : ""}`}
-                          {...props}
-                        >
-                          {children}
-                        </h6>
-                      ),
-                    }}
-                  >
-                    {displayMessage}
-                  </ReactMarkdown>
-                );
-              }
+                      )}
+                    </>
+                  )}
+                  
+                  {/* Render text if present */}
+                  {hasText && (
+                    <div>
+                      <ReactMarkdown
+                        remarkPlugins={[remarkGfm]}
+                        components={{
+                          code({ node, inline, className, children, ...props }) {
+                            const match = /language-(\w+)/.exec(className || "");
+                            return !inline && match ? (
+                              <div className="relative group">
+                                <div className="absolute right-2 top-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className={`h-6 w-6 p-0 ${isUser ? "hover:bg-zinc-700" : "hover:bg-zinc-800"}`}
+                                    onClick={() =>
+                                      navigator.clipboard.writeText(
+                                        String(children)
+                                      )
+                                    }
+                                  >
+                                    <Copy className="h-3 w-3" />
+                                  </Button>
+                                </div>
+                                <SyntaxHighlighter
+                                  language={match[1]}
+                                  style={vscDarkPlus}
+                                  PreTag="div"
+                                  customStyle={{
+                                    margin: 0,
+                                    padding: "1rem",
+                                    fontSize: "0.875rem",
+                                    lineHeight: "1.5",
+                                    background: isUser ? "#1f2937" : "#C9C9C9",
+                                  }}
+                                >
+                                  {String(children).replace(/\n$/, "")}
+                                </SyntaxHighlighter>
+                              </div>
+                            ) : (
+                              <code
+                                className={`${isUser ? "bg-zinc-800 text-white" : "bg-[#C9C9C9] text-zinc-900"} px-1.5 py-0.5 rounded text-sm font-mono`}
+                                {...props}
+                              >
+                                {children}
+                              </code>
+                            );
+                          },
+                          table: ({ children, ...props }) => (
+                            <div className="overflow-x-auto my-2">
+                              <table className="w-full border-collapse" {...props}>
+                                {children}
+                              </table>
+                            </div>
+                          ),
+                          th: ({ children, ...props }) => (
+                            <th
+                              className={`border p-2 font-semibold text-left ${isUser ? "border-zinc-700" : "border-border"}`}
+                              {...props}
+                            >
+                              {children}
+                            </th>
+                          ),
+                          td: ({ children, ...props }) => (
+                            <td
+                              className={`border p-2 ${isUser ? "border-zinc-700" : "border-border"}`}
+                              {...props}
+                            >
+                              {children}
+                            </td>
+                          ),
+                          blockquote: ({ children, ...props }) => (
+                            <blockquote
+                              className={`border-l-4 pl-4 my-2 ${isUser ? "border-white/20" : "border-primary/20"}`}
+                              {...props}
+                            >
+                              {children}
+                            </blockquote>
+                          ),
+                          a: ({ href, children, ...props }) => (
+                            <a
+                              href={href}
+                              className={`${isUser ? "text-blue-300 hover:text-blue-200" : "text-primary hover:underline"}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              {...props}
+                            >
+                              {children}
+                            </a>
+                          ),
+                          img: ({ src, alt, ...props }) => (
+                            <img
+                              src={src}
+                              alt={alt}
+                              className="rounded-lg max-w-full h-auto my-2"
+                              {...props}
+                            />
+                          ),
+                          ul: ({ children, ...props }) => (
+                            <ul
+                              className="list-disc pl-6 space-y-1 my-2"
+                              {...props}
+                            >
+                              {children}
+                            </ul>
+                          ),
+                          ol: ({ children, ...props }) => (
+                            <ol
+                              className="list-decimal pl-6 space-y-1 my-2"
+                              {...props}
+                            >
+                              {children}
+                            </ol>
+                          ),
+                          li: ({ children, ...props }) => (
+                            <li className="mb-0.5" {...props}>
+                              {children}
+                            </li>
+                          ),
+                          p: ({ children, ...props }) => (
+                            <p className="my-2 leading-relaxed" {...props}>
+                              {children}
+                            </p>
+                          ),
+                          h1: ({ children, ...props }) => (
+                            <h1
+                              className={`text-2xl font-bold mb-2 mt-3 ${isUser ? "text-white" : "text-primary"}`}
+                              {...props}
+                            >
+                              {children}
+                            </h1>
+                          ),
+                          h2: ({ children, ...props }) => (
+                            <h2
+                              className={`text-xl font-bold mb-2 mt-3 ${isUser ? "text-white" : "text-primary/90"}`}
+                              {...props}
+                            >
+                              {children}
+                            </h2>
+                          ),
+                          h3: ({ children, ...props }) => (
+                            <h3
+                              className={`text-lg font-bold mb-2 mt-3 ${isUser ? "text-white" : "text-primary/80"}`}
+                              {...props}
+                            >
+                              {children}
+                            </h3>
+                          ),
+                          h4: ({ children, ...props }) => (
+                            <h4
+                              className={`text-base font-bold mb-2 mt-3 ${isUser ? "text-white" : ""}`}
+                              {...props}
+                            >
+                              {children}
+                            </h4>
+                          ),
+                          h5: ({ children, ...props }) => (
+                            <h5
+                              className={`text-sm font-bold mb-2 mt-3 ${isUser ? "text-white" : ""}`}
+                              {...props}
+                            >
+                              {children}
+                            </h5>
+                          ),
+                          h6: ({ children, ...props }) => (
+                            <h6
+                              className={`text-xs font-bold mb-2 mt-3 ${isUser ? "text-white" : ""}`}
+                              {...props}
+                            >
+                              {children}
+                            </h6>
+                          ),
+                        }}
+                      >
+                        {message.message}
+                      </ReactMarkdown>
+                    </div>
+                  )}
+                  
+                  {/* Show placeholder if neither media nor text is present */}
+                  {!hasMedia && !hasText && (
+                    <div className="text-gray-500 italic">
+                      {message.message_type === "audio"
+                        ? "Audio message"
+                        : message.message_type === "image"
+                          ? "Image message"
+                          : "Empty message"}
+                    </div>
+                  )}
+                </div>
+              );
             })()}
           </div>
 
