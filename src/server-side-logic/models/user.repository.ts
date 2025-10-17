@@ -12,6 +12,7 @@ export interface User {
     user_id: string;
     handed_off_count: number;
     status: UserStatus;
+    max_conversations_count: number;
 }
 
 class UserManager extends BaseManager<User> {
@@ -25,32 +26,12 @@ class UserManager extends BaseManager<User> {
         return this.findOne({ user_id: userId });
     }
   
-    async findLeastLoadedUser(organizationId: string): Promise<string> {
-        const client = await this.getClient();
-    
-        const { data, error } = await client
-          .from("users")
-          .select("user_id")
-          .eq("organization_id", organizationId)
-          .eq("status", "online")
-          .not("role", "in", "(owner,admin)")
-          .order("handed_off_count", { ascending: true, nullsFirst: true })
-          .order("created_at", { ascending: true })
-          .limit(1)
-          .maybeSingle();
-    
-        if (error) throw error;
-        if (!data) throw new Error("No available users found for assignment");
-    
-        return data.user_id;
-      }
-
     async findAllAvailableUsers(organizationIds: string[]){
         const client = await this.getClient();
     
         const { data, error } = await client
           .from("users")
-          .select("user_id,organization_id")
+          .select("user_id,organization_id,max_conversations_count,handed_off_count")
           .in("organization_id", organizationIds)
           .eq("status", "online")
           .not("role", "in", "(owner,admin)")
