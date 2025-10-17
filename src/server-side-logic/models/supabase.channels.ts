@@ -52,6 +52,22 @@ class SupabaseChannels {
           }
         });
     }
+
+    async offerConversationToUser(userId:string, conversationId:string, timeInSeconds:number){
+        await this.supabase
+        .channel(`user-${userId}`, {
+          config: { broadcast: { self: false } },
+        })
+        .send({
+          type: "broadcast",
+          event:SupabaseEvent.NOTIFICATION,
+          payload: {  
+            notificationType: NotificationType.HUMAN_HANDOFF,
+            conversationId,
+            timeInSeconds
+          }
+        });
+    }
 }
 
 export const supabaseChannels = new SupabaseChannels()  

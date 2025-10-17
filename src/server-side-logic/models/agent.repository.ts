@@ -32,15 +32,3 @@ class AgentManager extends BaseManager<Agent> {
     const agentManager = new AgentManager(isAdmin);
     return agentManager;
   }
-
-  export function canHandoverConversations(agentId: string) {
-    const agentManager = getAgentManager()
-    const agent = agentManager.getById(agentId)
-
-    if( !agent ) throw new Error("Agent not found")
-
-    
-    
-    
-    
-  }
