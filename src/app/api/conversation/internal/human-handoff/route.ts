@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { conversationService } from "@/server-side-logic/service/conversation.service";
-import { APISource } from "@/enum/api.channel.enum";
+import { conversationHandoffService } from "@/server-side-logic/service/conversation-handoff.service";
+
 export async function POST(request: NextRequest) {
     try {
         const body = await request.json();
@@ -13,9 +13,9 @@ export async function POST(request: NextRequest) {
             );
         }
         
-        const result = await conversationService.changeStatusToHuman(conversationId, APISource.INTERNAL);
+        await conversationHandoffService.handOffConversation(conversationId);
         
-        return NextResponse.json(result);
+        return NextResponse.json({ message: "Conversation handed off successfully" });
     } catch (error: any) {
         console.error("Error in human message API:", error);
         return NextResponse.json(
