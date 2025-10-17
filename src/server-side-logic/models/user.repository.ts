@@ -38,7 +38,7 @@ class UserManager extends BaseManager<User> {
           .order("handed_off_count", { ascending: true, nullsFirst: true })
           .order("created_at", { ascending: true })
 
-        if (error) throw error;
+        if (error) return [];
         return data as unknown as User[];
     }
 
