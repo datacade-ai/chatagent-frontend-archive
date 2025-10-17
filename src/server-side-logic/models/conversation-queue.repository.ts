@@ -27,8 +27,8 @@ class ConversationQueueManager extends BaseManager<ConversationQueue> {
         return this.createOne({ conversation_id: conversationId, cut_off_time: cutOffTime, status: ConversationQueueStatus.QUEUED });
     }
 
-    async updateConversationQueue(conversationId: string, status: ConversationQueueStatus){
-        return this.update({ conversation_id: conversationId }, { status });
+    async updateConversationQueue(conversationId: string, conversationInQueue: Partial<ConversationQueue>){
+        return this.update({ conversation_id: conversationId }, conversationInQueue);
     }
 
     async getConversationQueue(conversationId: string){
