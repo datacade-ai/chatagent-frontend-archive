@@ -82,12 +82,15 @@ class ConversationHandoffService {
             if (!selectedUserId) continue;
     
             const existing = ledgerList.find((l: any) => l.user_id === selectedUserId);
-            let operations: Promise<unknown>[] = [ supabaseChannels.offerConversationToUser(selectedUserId, conversationId,timeToOfferConversation) ];
+            let operations: Promise<unknown>[] = [ 
+                supabaseChannels.offerConversationToUser(selectedUserId, conversationId,timeToOfferConversation),
+                conversationQueueManager.updateConversationQueue(conversationId, { cut_off_time: new Date(Date.now() + timeToOfferConversation * 1000) })
+            ];
             
             if (existing) {
                 operations.push( conversationQueueUserLedgerManager.updateConversationQueueUserLedger(conversationId, selectedUserId, existing.count + 1) );
                 await Promise.all(operations);
-                return;
+                continue;
             } 
                 
             operations.push( conversationQueueUserLedgerManager.insertConversationQueueUserLedger(conversationId, selectedUserId, 1) );
