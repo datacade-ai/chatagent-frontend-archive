@@ -17,9 +17,6 @@ class ConversationHandoffService {
         
         const conversation = await conversationService.getConversationById(conversationId);
 
-        if ( conversation.status !== ConversationStatus.AI ) {
-            throw new Error("Conversation is not an AI conversation");
-        }
 
         const [organization, userId] = await Promise.all([
             organizationManager.getById(conversation.organization_id),
@@ -121,9 +118,8 @@ class ConversationHandoffService {
         const conversation = await conversationService.getConversationById(conversationId);
         if (! conversation) throw new Error("Conversation not found");
 
-        const { status, channel, organization_id } = conversation;
+        const {  channel, organization_id } = conversation;
 
-        if (status !== ConversationStatus.AI) throw new Error("Conversation is not an AI conversation");
 
         const summary = await conversationService.summarizeConversation( conversationId );
 
