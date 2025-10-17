@@ -28,7 +28,7 @@ class ConversationHandoffService {
 
         await Promise.all([
             conversationQueueManager.insertConversationQueue(conversationId, new Date(Date.now() + organization.time_to_offer_conversation * 1000)),
-            conversationQueueUserLedgerManager.insertConversationQueueUserLedger(conversationId, userId, 1),
+            ...( userId ? [ conversationQueueUserLedgerManager.insertConversationQueueUserLedger(conversationId, userId, 1) ] : [] ),
             conversationService.updateConversation(conversationId, { status: ConversationStatus.HUMAN }),
             ...( userId ? [ supabaseChannels.offerConversationToUser(userId, conversationId, organization.time_to_offer_conversation) ] : [] )
         ]);
