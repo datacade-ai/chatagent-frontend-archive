@@ -1,9 +1,15 @@
 import { BaseManager } from "./baseManager";
 
 export enum UserStatus {
-    ONLINE = "online",
-    OFFLINE = "offline",
-    AUX = "aux",
+  ONLINE = "online",
+  OFFLINE = "offline",
+  AUX = "aux",
+}
+
+export enum UserRole{
+  OWNER = "owner",
+  ADMIN = "admin",
+  AGENT = "agent"
 }
 
 export interface User {
@@ -13,6 +19,7 @@ export interface User {
     handed_off_count: number;
     status: UserStatus;
     max_conversations_count: number;
+    role: UserRole
 }
 
 class UserManager extends BaseManager<User> {

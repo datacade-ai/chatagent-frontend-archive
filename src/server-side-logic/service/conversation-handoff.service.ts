@@ -8,6 +8,7 @@ import { userService } from "./user.service";
 import { supabaseChannels } from "../models/supabase.channels";
 import { conversationTagService } from "./conversation-tag.service";
 import { ConversationTransferLog, getConversationTransferLogManager, LogAction } from "../models/conversation_transfer_log.repository";
+import { UserRole  } from "../models/user.repository";
 
 class ConversationHandoffService {
     
@@ -139,7 +140,7 @@ class ConversationHandoffService {
                 ?  [ conversationService.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, organization_id, { apiSource: apiChannel } ) ] : [] ),
             ...summary.tags.map(( tag ) => conversationTagService.tagConversation( conversationId, tag.tagName, tag.subTags, organization_id )),
             userService.updateUserHandOffCount(userId, handedOffCount),
-            conversationTransferLogManager.insertConversationTransferLog({ conversation_id: conversationId,to_user_id: userId, action: LogAction.ACCEPT }),
+            conversationTransferLogManager.insertConversationTransferLog({ conversation_id: conversationId, to_user_id: userId, action: LogAction.ACCEPT, action_executor_user_id: userId }),
             conversationQueueManager.deleteConversationQueue(conversationId)
         ];
 
@@ -148,31 +149,41 @@ class ConversationHandoffService {
         return conversation;
     }
 
-    async tranferConversation(conversationId: string,toUserId: string, fromUserId: string ) {
+    async tranferConversation(conversationId: string,toUserId: string, actionExecutorUserId: string ) {
         const conversationTransferLogManager = getConversationTransferLogManager(true);
         
-        const {isAvailable, handedOffCount} = await userService.checkIfUserIsAvailable(toUserId);
+        const [newAssignee, actionExecutor] = await Promise.all([
+            userService.checkIfUserIsAvailable(toUserId),
+            userService.findUserById(actionExecutorUserId)
+        ])
         
-        if (!isAvailable) throw new Error("User is not available");
+        const { isAvailable: isNewAssigneeAvailable, handedOffCount: newAssigneeHandedOffCount } = newAssignee;
+        if (! isNewAssigneeAvailable) throw new Error("Assignee is not available");
+
+        if ( ! [ UserRole.ADMIN,UserRole.OWNER ].includes(actionExecutor.role)) {
+            throw new Error("Action executor is not authorized to transfer conversations");
+        }
 
         const conversation = await conversationService.getConversationById(conversationId);
         
-        if (!conversation) throw new Error("Conversation not found");
-
-        if (conversation.handed_off_to !== fromUserId) throw new Error("Conversation is not assigned to the from user");
+        if ( ! conversation ) throw new Error("Conversation not found");
 
         const trasnferLog: Partial<ConversationTransferLog> = {
             conversation_id: conversationId,
             to_user_id: toUserId,
-            from_user_id: fromUserId,
-            action: LogAction.TRANSFER
+            from_user_id: conversation.handed_off_to ?? "",
+            action: LogAction.TRANSFER,
+            action_executor_user_id: actionExecutorUserId
+        }
+
+        if (conversation.handed_off_to) {
+            await userService.subtractHandedOffCount( conversation.handed_off_to );
         }
 
         await Promise.all([
-        conversationService.updateConversation(conversationId, { handed_off_to: toUserId }),
-        userService.updateUserHandOffCount(toUserId, handedOffCount + 1),
-        ...[ conversation.handed_off_to === fromUserId ? userService.subtractHandedOffCount( fromUserId ) : []],
-        conversationTransferLogManager.insertConversationTransferLog(trasnferLog)
+            conversationService.updateConversation(conversationId, { handed_off_to: toUserId }),
+            userService.updateUserHandOffCount(toUserId, newAssigneeHandedOffCount + 1),
+            conversationTransferLogManager.insertConversationTransferLog(trasnferLog)
         ]);
     }
 
@@ -182,7 +193,8 @@ class ConversationHandoffService {
         const trasnferLog: Partial<ConversationTransferLog> = {
             conversation_id: conversationId,
             from_user_id: fromUserId,
-            action: LogAction.DECLINE
+            action: LogAction.DECLINE,
+            action_executor_user_id: fromUserId
         }
 
         Promise.all([
@@ -190,7 +202,6 @@ class ConversationHandoffService {
             userService.makeUserOffline(fromUserId)
         ]);
     }
-
 }
 
 export const conversationHandoffService = new ConversationHandoffService();

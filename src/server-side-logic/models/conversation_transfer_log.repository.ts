@@ -11,6 +11,7 @@ export interface ConversationTransferLog {
     conversation_id:string;
     from_user_id:string;
     to_user_id:string;
+    action_executor_user_id:string;
     created_at:Date;
     action:LogAction;
 }

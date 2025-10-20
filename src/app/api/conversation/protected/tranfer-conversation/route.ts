@@ -4,16 +4,16 @@ import { conversationHandoffService } from "@/server-side-logic/service/conversa
 export async function POST(request: NextRequest) {
     try {
         const body = await request.json();
-        const { conversationId, toUserId, fromUserId } = body;
+        const { conversationId, toUserId, actionExecutorUserId } = body;
 
-        if (! conversationId || !toUserId ) {
+        if (! conversationId || !toUserId || !actionExecutorUserId ) {
             return NextResponse.json(
                 { error: "Conversation ID is required" },
                 { status: 400 }
             );
         }
         
-        const result = await conversationHandoffService.tranferConversation( conversationId, toUserId, fromUserId );
+        const result = await conversationHandoffService.tranferConversation( conversationId, toUserId, actionExecutorUserId );
         
         return NextResponse.json(result);
     } catch (error: any) {
