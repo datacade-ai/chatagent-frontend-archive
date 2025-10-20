@@ -6,14 +6,34 @@ export async function POST(request: NextRequest) {
     try {
         const { conversationId, isClosed } = await request.json()
 
-        if ( !conversationId || !isClosed ) {
+        if (!conversationId || typeof isClosed === "undefined") {
             return NextResponse.json(
                 { error: "conversationId and isClosed are required" },
                 { status: 400 }
             );
         }
-        const result = await conversationService.changeConversationResolution(conversationId, isClosed, APISource.USER )
-        return NextResponse.json(result);
+
+        const protocol = request.headers.get("x-forwarded-proto") || "https";
+        const host = request.headers.get("host");
+        if (!host) {
+            return NextResponse.json({ error: "Missing host header" }, { status: 500 });
+        }
+
+        const baseUrl = `${protocol}://${host}`;
+        const url = `${baseUrl}/api/conversation/internal/close-conversation`;
+
+        fetch(url, {
+            method: "POST",
+            headers: { "content-type": "application/json", "api-key": process.env.INTERNAL_API_KEY || "" },
+            body: JSON.stringify({ conversationId, isClosed })
+        }).then(async (res) => {
+            if (!res.ok) {
+                const text = await res.text().catch(() => "<no body>");
+                console.error("internal close error body:", text);
+            }
+        }).catch((err) => console.error("Failed to trigger internal close:", err));
+        
+        return NextResponse.json({ queued: true }, { status: 202 });
     } catch (error: any) {
         console.error("Error in human message API:", error);
         return NextResponse.json(
