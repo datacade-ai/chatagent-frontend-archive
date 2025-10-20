@@ -163,18 +163,25 @@ export const SpecificConversationCall = async (
   return { data, error };
 };
 
-export const AssignUserCall = async (conversationId: string, userId: string) => {
-
-    const res = await fetch('/api/conversation/assign-user', {
+export const AssignUserCall = async (
+  conversationId: string, 
+  userId: string, 
+  actionExecutorUserId: string
+) => {
+    const res = await fetch('/api/conversation/protected/tranfer-conversation', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ conversationId, userId }),
+      body: JSON.stringify({ 
+        conversationId, 
+        toUserId: userId,
+        actionExecutorUserId
+      }),
     }).then((res) => res.json()).catch((err) => {
-      console.error("Error assigning user to conversation:", err);
+      console.error("Error transferring conversation:", err);
       return {
-        error: "Failed to assign user to conversation",
+        error: "Failed to transfer conversation",
       };
     });
 

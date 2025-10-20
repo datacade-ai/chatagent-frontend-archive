@@ -990,9 +990,10 @@ export default function AgentActivity({
     );
   };
 
-  const handleAssignUser = async (conversationId: string, userId: string) => {
+  const handleAssignUser = async (conversationId: string, toUserId: string) => {
     try {
-      const response = await AssignUserCall(conversationId, userId);
+      const actionExecutorUserId = user.id; 
+      const response = await AssignUserCall(conversationId, toUserId, actionExecutorUserId);
 
       if (response.error) {
         toast({
