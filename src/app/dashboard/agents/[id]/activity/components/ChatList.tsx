@@ -382,7 +382,7 @@ function ChatList({
                                       : 'bg-green-100 text-green-800'
                                   }`}>
                                     <span className="truncate max-w-[200px]">
-                                      👤 Assigned to {ticket.assigned_user.full_name || 'Unknown'}
+                                      👤 {ticket.assigned_user.full_name || 'Unknown'}
                                     </span>
                                   </span>
                                 )}
