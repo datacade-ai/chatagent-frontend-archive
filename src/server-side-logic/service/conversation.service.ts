@@ -33,6 +33,9 @@ import {
   supabaseChannels,
 } from "../models/supabase.channels";
 import { NotificationOptions } from "./conversation-factory/base.conversation";
+import { InstagramService } from "./instagram-rest.service";
+import { getInstagramAccountManager } from "../models/instagram-account.repository";
+
 class ConversationService {
   private async sendNotificationToChannel(
     message: string,
@@ -414,8 +417,21 @@ class ConversationService {
       );
 
     if (!customer) {
+      const instagramAccountManager = getInstagramAccountManager(true);
+      const instagramAccount = await instagramAccountManager.getInstagramAccountByAccountId(instagramAccountId);
+      
+      const instagramAccountDetails = await InstagramService.getInstagramAccountDetails({
+        accessToken: instagramAccount.access_token,
+        instagramAccountId: senderId,
+        fields:["name","username"]
+      });
+
+      if (!instagramAccountDetails.success) throw new Error("Failed to get Instagram account details");
+      const { name, username } = instagramAccountDetails.data;
+      
       const createCustomer: CreateInstagramCustomer = {
         instagram_account_id: senderId,
+        name: name,
       };
 
       newCustomer = await customerManager.createCustomer(createCustomer);

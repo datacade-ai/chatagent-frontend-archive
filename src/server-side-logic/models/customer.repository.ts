@@ -19,6 +19,7 @@ export interface CreateWhatsappCustomer {
 
 export interface CreateInstagramCustomer {
   instagram_account_id: string;
+  name: string;
 }
 
 export interface CreateWidgetCustomer {
