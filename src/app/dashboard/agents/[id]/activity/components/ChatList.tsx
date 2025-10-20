@@ -374,7 +374,7 @@ function ChatList({
                             {/* Assignment Status - Only show for admin/owner */}
                             {(userRole === 'owner' || userRole === 'admin') && ticket.status === 'human' && !ticket.is_closed && (
                               <div className="flex items-center gap-1">
-                                {/* Show assigned user badge */}
+                                {/* Show assigned user badge - now shows alongside dropdown */}
                                 {ticket.assigned_user && (
                                   <span className={`inline-flex items-center px-2.5 py-1 text-xs rounded-full ${
                                     selectedTicket?.id === ticket.id
@@ -387,8 +387,8 @@ function ChatList({
                                   </span>
                                 )}
                                 
-                                {/* Assignment Dropdown - Only show for unassigned conversations */}
-                                {!ticket.assigned_user && assignableUsers.length > 0 && (
+                                {/* Assignment Dropdown - Now shows for ALL conversations (assigned or unassigned) */}
+                                {assignableUsers.length > 0 && (
                                   <TooltipProvider>
                                     <Tooltip>
                                       <TooltipTrigger asChild>
@@ -407,18 +407,25 @@ function ChatList({
                                               <UserPlus className={`h-3.5 w-3.5 ${
                                                 assigningConversation === ticket.id ? 'animate-pulse' : ''
                                               }`} />
-                                              <span>Assign</span>
+                                              <span>{ticket.assigned_user ? 'Reassign' : 'Assign'}</span>
                                             </SelectTrigger>
                                             <SelectContent 
                                               onClick={(e) => e.stopPropagation()}
-                                              className="z-[9999]"
+                                              className="z-[9999] max-h-[300px] overflow-y-auto"
                                             >
                                               {assignableUsers.map((user) => {
                                                 const userId = user?.user_id || user?.id;
                                                 const displayName = user?.full_name || user?.email || userId;
+                                                const isCurrentlyAssigned = ticket.assigned_user && 
+                                                  (ticket.assigned_user.id === userId || ticket.assigned_user.user_id === userId);
+                                                
                                                 return (
-                                                  <SelectItem key={userId} value={userId}>
-                                                    {displayName}
+                                                  <SelectItem 
+                                                    key={userId} 
+                                                    value={userId}
+                                                    className={isCurrentlyAssigned ? 'bg-green-50 font-medium' : ''}
+                                                  >
+                                                    {displayName} {isCurrentlyAssigned ? '(Current)' : ''}
                                                   </SelectItem>
                                                 );
                                               })}
@@ -427,7 +434,11 @@ function ChatList({
                                         </div>
                                       </TooltipTrigger>
                                       <TooltipContent>
-                                        <p className="text-xs">Assign conversation to a team member</p>
+                                        <p className="text-xs">
+                                          {ticket.assigned_user 
+                                            ? 'Reassign conversation to another team member' 
+                                            : 'Assign conversation to a team member'}
+                                        </p>
                                       </TooltipContent>
                                     </Tooltip>
                                   </TooltipProvider>

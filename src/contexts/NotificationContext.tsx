@@ -268,12 +268,12 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          userId: userId
+          userId: userId,
+          conversationId: conversationId
         }),
       });
 
       console.log('📡 API response status:', response.status);
-      
       if (response.ok) {
         const result = await response.json();
         console.log('✅ Conversation declined successfully:', result);
@@ -497,28 +497,64 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
     console.log('🔊 Playing notification sound...');
     playNotificationSound();
 
-    console.log('🖥️ Creating desktop notification...');
-    await createDesktopNotification(notificationData, title, message);
-
-    if (!enableDesktopNotifications || desktopPermission !== 'granted') {
-      console.log('⚠️ Desktop notifications disabled, showing fallback alert');
-      console.log('⚠️ Desktop permission:', desktopPermission);
-      console.log('⚠️ Enable desktop notifications:', enableDesktopNotifications);
+    // Function to persistently request permission
+    const ensurePermission = async (): Promise<boolean> => {
+      let currentPermission = Notification.permission;
       
-      const userChoice = confirm(
-        `${title}\n\n${message}\n\nClick OK to accept the conversation or Cancel to dismiss.`
-      );
-      
-      console.log('⚠️ User response to fallback alert:', userChoice);
-      
-      if (userChoice) {
-        console.log('✅ User chose to accept via fallback alert');
-        await handleAcceptConversation(notificationData.conversationId);
-      } else {
-        console.log('❌ User chose to dismiss via fallback alert');
+      while (currentPermission === 'default' || currentPermission === 'denied') {
+        console.log(`🔔 Current permission: ${currentPermission}, requesting...`);
+        
+        // Show alert explaining why we need permission
+        const shouldRetry = confirm(
+          `🔔 Notification Permission Required\n\n` +
+          `You have a new ${title}!\n\n` +
+          `To see this and future notifications with Accept/Dismiss buttons, ` +
+          `please allow notifications when prompted.\n\n` +
+          `Click OK to grant permission (you'll see a browser prompt).`
+        );
+        
+        if (!shouldRetry) {
+          console.log('⚠️ User cancelled permission request');
+          return false;
+        }
+        
+        // Request permission
+        const granted = await requestDesktopPermission();
+        currentPermission = Notification.permission;
+        
+        if (granted) {
+          console.log('✅ Permission granted!');
+          return true;
+        }
+        
+        console.log('⚠️ Permission still not granted, will ask again...');
       }
+      
+      return currentPermission === 'granted';
+    };
+
+    // If permission not granted, request it persistently
+    if (desktopPermission !== 'granted') {
+      console.log('🔔 Permission not granted, requesting now...');
+      const granted = await ensurePermission();
+      
+      if (!granted) {
+        console.log('⚠️ User refused to grant permission after multiple attempts');
+        return;
+      }
+      // Permission was granted, continue to create notification below
+    }
+
+    // Show the notification now that we have permission
+    if (enableDesktopNotifications && desktopPermission === 'granted') {
+      console.log('🖥️ Creating desktop notification...');
+      await createDesktopNotification(notificationData, title, message);
     } else {
-      console.log('✅ Desktop notifications enabled, no fallback needed');
+      // Permission was just granted, but enableDesktopNotifications might not be updated yet
+      // Force enable and create notification
+      console.log('🖥️ Creating desktop notification (permission just granted)...');
+      setEnableDesktopNotifications(true);
+      await createDesktopNotification(notificationData, title, message);
     }
   };
 
