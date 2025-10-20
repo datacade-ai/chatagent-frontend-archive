@@ -54,6 +54,7 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
   const serviceWorkerRegistration = useRef<ServiceWorkerRegistration | null>(null);
   const processingConversations = useRef<Set<string>>(new Set());
   const messageHandlerRef = useRef<((event: MessageEvent) => void) | null>(null);
+  const notificationTimeouts = useRef<Map<string, NodeJS.Timeout>>(new Map());
 
   // Register service worker ONCE on mount
   useEffect(() => {
@@ -246,6 +247,51 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
     }
   }, [userId, navigateToConversation]);
 
+  const handleDeclineConversation = useCallback(async (conversationId: string) => {
+    console.log('🚫 handleDeclineConversation called for conversation:', conversationId);
+    
+    // Prevent duplicate API calls
+    if (processingConversations.current.has(conversationId)) {
+      console.log('⚠️ Already processing this conversation, skipping duplicate call');
+      return;
+    }
+    
+    // Mark as processing
+    processingConversations.current.add(conversationId);
+    console.log('🔒 Marked conversation as processing (decline):', conversationId);
+    
+    try {
+      console.log('📡 Making API call to decline conversation...');
+      const response = await fetch('/api/conversation/protected/decline-conversation', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userId: userId
+        }),
+      });
+
+      console.log('📡 API response status:', response.status);
+      
+      if (response.ok) {
+        const result = await response.json();
+        console.log('✅ Conversation declined successfully:', result);
+      } else {
+        const error = await response.json();
+        console.error('❌ Failed to decline conversation:', error);
+      }
+    } catch (error) {
+      console.error('❌ Error declining conversation:', error);
+    } finally {
+      // Remove from processing after a delay to prevent rapid re-triggering
+      setTimeout(() => {
+        processingConversations.current.delete(conversationId);
+        console.log('🔓 Removed conversation from processing (decline):', conversationId);
+      }, 2000);
+    }
+  }, [userId]);
+
   // Update message handler ref when handleAcceptConversation changes
   useEffect(() => {
     messageHandlerRef.current = async (event: MessageEvent) => {
@@ -254,13 +300,37 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
       if (event.data.type === 'ACCEPT_CONVERSATION') {
         const { conversationId } = event.data;
         console.log('✅ Accepting conversation from service worker:', conversationId);
+        
+        // Clear any pending timeouts for this conversation
+        notificationTimeouts.current.forEach((timeout, key) => {
+          if (key.startsWith(conversationId)) {
+            clearTimeout(timeout);
+            notificationTimeouts.current.delete(key);
+            console.log('⏰ Cleared timeout for accepted conversation:', key);
+          }
+        });
+        
         await handleAcceptConversation(conversationId);
+      } else if (event.data.type === 'DECLINE_CONVERSATION') {
+        const { conversationId } = event.data;
+        console.log('🚫 Declining conversation from service worker:', conversationId);
+        
+        // Clear any pending timeouts for this conversation
+        notificationTimeouts.current.forEach((timeout, key) => {
+          if (key.startsWith(conversationId)) {
+            clearTimeout(timeout);
+            notificationTimeouts.current.delete(key);
+            console.log('⏰ Cleared timeout for declined conversation:', key);
+          }
+        });
+        
+        await handleDeclineConversation(conversationId);
       } else if (event.data.type === 'NAVIGATE') {
         console.log('🚀 Navigating from service worker:', event.data.url);
         router.push(event.data.url);
       }
     };
-  }, [handleAcceptConversation, router]);
+  }, [handleAcceptConversation, handleDeclineConversation, router]);
 
   const createDesktopNotification = async (notificationData: NotificationPayload, title: string, message: string) => {
     console.log('🖥️ createDesktopNotification called');
@@ -313,6 +383,28 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
         await serviceWorkerRegistration.current.showNotification(title, notificationOptions);
         console.log('✅ Service Worker notification created successfully');
         
+        // Set timeout to auto-decline if no user interaction
+        const timeoutMs = notificationData.timeInSeconds * 1000;
+        console.log(`⏰ Setting auto-decline timeout for ${notificationData.timeInSeconds} seconds (${timeoutMs}ms)`);
+        
+        const timeoutId = setTimeout(async () => {
+          console.log('⏰ Notification timeout reached, calling decline API');
+          await handleDeclineConversation(notificationData.conversationId);
+          
+          // Close all notifications with this tag
+          const notifications = await serviceWorkerRegistration.current?.getNotifications({ tag: notificationId });
+          notifications?.forEach(n => {
+            console.log('⏰ Closing notification:', n.tag);
+            n.close();
+          });
+          
+          notificationTimeouts.current.delete(notificationId);
+          console.log('⏰ Auto-declined conversation due to timeout');
+        }, timeoutMs);
+        
+        notificationTimeouts.current.set(notificationId, timeoutId);
+        console.log('⏰ Timeout stored for notification:', notificationId);
+        
         // Note: Service Worker notifications don't return a notification object
         // They're managed by the service worker
         return null;
@@ -338,6 +430,14 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
       event.preventDefault();
       window.focus();
       
+      // Clear timeout since user is interacting
+      const timeout = notificationTimeouts.current.get(notificationId);
+      if (timeout) {
+        clearTimeout(timeout);
+        notificationTimeouts.current.delete(notificationId);
+        console.log('⏰ Cleared timeout due to user interaction');
+      }
+      
       // Show accept/dismiss dialog
       const userChoice = confirm(
         `${title}\n\n${message}\n\nClick OK to accept the conversation or Cancel to dismiss.`
@@ -349,7 +449,8 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
         console.log('✅ User chose to accept via notification click');
         handleAcceptConversation(notificationData.conversationId);
       } else {
-        console.log('❌ User chose to dismiss via notification click');
+        console.log('🚫 User chose to dismiss via notification click');
+        handleDeclineConversation(notificationData.conversationId);
       }
       
       notification.close();
@@ -365,15 +466,20 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
     };
 
     const timeoutMs = notificationData.timeInSeconds * 1000;
-    console.log(`⏰ Setting auto-close timeout for ${notificationData.timeInSeconds} seconds (${timeoutMs}ms)`);
-    setTimeout(() => {
+    console.log(`⏰ Setting auto-decline timeout for ${notificationData.timeInSeconds} seconds (${timeoutMs}ms)`);
+    const timeoutId = setTimeout(async () => {
       if (activeNotifications.current.has(notificationId)) {
-        console.log('⏰ Auto-closing notification after timeout');
+        console.log('⏰ Notification timeout reached, calling decline API');
+        await handleDeclineConversation(notificationData.conversationId);
         notification.close();
         activeNotifications.current.delete(notificationId);
-        console.log('⏰ Auto-closed notification, active count:', activeNotifications.current.size);
+        notificationTimeouts.current.delete(notificationId);
+        console.log('⏰ Auto-declined and closed notification, active count:', activeNotifications.current.size);
       }
     }, timeoutMs);
+    
+    notificationTimeouts.current.set(notificationId, timeoutId);
+    console.log('⏰ Timeout stored for notification:', notificationId);
 
     return notification;
   };
@@ -517,10 +623,22 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
 
   useEffect(() => {
     return () => {
+      console.log('🧹 Cleaning up all notifications and timeouts');
+      
+      // Clear all active notifications
       activeNotifications.current.forEach(notification => {
         notification.close();
       });
       activeNotifications.current.clear();
+      
+      // Clear all pending timeouts
+      notificationTimeouts.current.forEach((timeout, key) => {
+        clearTimeout(timeout);
+        console.log('🧹 Cleared timeout:', key);
+      });
+      notificationTimeouts.current.clear();
+      
+      console.log('🧹 Cleanup complete');
     };
   }, []);
 
