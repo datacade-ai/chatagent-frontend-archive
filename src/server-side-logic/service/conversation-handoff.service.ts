@@ -176,10 +176,12 @@ class ConversationHandoffService {
             action_executor_user_id: actionExecutorUserId
         }
 
-        if (conversation.handed_off_to) {
-            await userService.subtractHandedOffCount( conversation.handed_off_to );
+        if ( ! conversation.handed_off_to ) {
+            await this.changeStatusToHuman(conversationId, APISource.INTERNAL, toUserId);
+            return;
         }
 
+        await userService.subtractHandedOffCount( conversation.handed_off_to );
         await Promise.all([
             conversationService.updateConversation(conversationId, { handed_off_to: toUserId }),
             userService.updateUserHandOffCount(toUserId, newAssigneeHandedOffCount + 1),
