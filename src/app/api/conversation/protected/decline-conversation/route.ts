@@ -1,27 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '../../../../../../supabase/server';
+import { conversationHandoffService } from '@/server-side-logic/service/conversation-handoff.service';
 
 export async function POST(request: NextRequest) {
     try {
-        const { userId } = await request.json();
-        const supabase = await createClient();
-        const { data: { session } } = await supabase.auth.getSession();
+        const { userId, conversationId } = await request.json();
         
-        if (!session) {
+        if (!userId || !conversationId) {
             return NextResponse.json(
-                { error: 'Unauthorized' },
-                { status: 401 }
+                { error: "userId and conversationId are required" },
+                { status: 400 }
             );
         }
-        
-        const { data, error } = await supabase.from('users').update({
-            status: 'offline'
-        }).eq('id', userId);
-        
-        if (error) {
-            throw new Error(`Failed to update user status: ${error.message}`);
-        }
-        
+
+        await conversationHandoffService.declineConversation(conversationId, userId);
+
         return NextResponse.json({ 
             success: true, 
             message: 'User status updated to offline' 

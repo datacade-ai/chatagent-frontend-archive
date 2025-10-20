@@ -42,8 +42,8 @@ class UserManager extends BaseManager<User> {
         return data as unknown as User[];
     }
 
-    async updateUserHandedOffCount( userId: string,newCount: number){
-        return this.update({ user_id: userId }, { handed_off_count: newCount });
+    async updateUser( userId: string,userToUpdate: Partial<User>){
+        return this.update({ user_id: userId }, userToUpdate);
     }
   }
   

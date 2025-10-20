@@ -1,11 +1,18 @@
 import { BaseManager } from "./baseManager";
 
+export enum  LogAction{
+    TRANSFER = "TRANSFER",
+    ACCEPT = "ACCEPT",
+    DECLINE = "DECLINE"
+}
+
 export interface ConversationTransferLog {
     id: string;
     conversation_id:string;
     from_user_id:string;
     to_user_id:string;
     created_at:Date;
+    action:LogAction;
 }
 
 class ConversationTransferLogRepository extends BaseManager<ConversationTransferLog> {

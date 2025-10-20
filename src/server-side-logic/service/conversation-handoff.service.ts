@@ -7,9 +7,10 @@ import { APISource } from "@/enum/api.channel.enum";
 import { userService } from "./user.service";
 import { supabaseChannels } from "../models/supabase.channels";
 import { conversationTagService } from "./conversation-tag.service";
-import { ConversationTransferLog, getConversationTransferLogManager } from "../models/conversation_transfer_log.repository";
+import { ConversationTransferLog, getConversationTransferLogManager, LogAction } from "../models/conversation_transfer_log.repository";
 
 class ConversationHandoffService {
+    
     async handOffConversation(conversationId: string) {
         const conversationQueueManager = getConversationQueueManager(true);
         const conversationQueueUserLedgerManager = getConversationQueueUserLedgerManager(true);
@@ -138,7 +139,7 @@ class ConversationHandoffService {
                 ?  [ conversationService.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, organization_id, { apiSource: apiChannel } ) ] : [] ),
             ...summary.tags.map(( tag ) => conversationTagService.tagConversation( conversationId, tag.tagName, tag.subTags, organization_id )),
             userService.updateUserHandOffCount(userId, handedOffCount),
-            conversationTransferLogManager.insertConversationTransferLog({ conversation_id: conversationId,to_user_id: userId }),
+            conversationTransferLogManager.insertConversationTransferLog({ conversation_id: conversationId,to_user_id: userId, action: LogAction.ACCEPT }),
             conversationQueueManager.deleteConversationQueue(conversationId)
         ];
 
@@ -147,8 +148,9 @@ class ConversationHandoffService {
         return conversation;
     }
 
-    async tranferConversation(conversationId: string,toUserId: string, fromUserId?: string | null ) {
+    async tranferConversation(conversationId: string,toUserId: string, fromUserId: string ) {
         const conversationTransferLogManager = getConversationTransferLogManager(true);
+        
         const {isAvailable, handedOffCount} = await userService.checkIfUserIsAvailable(toUserId);
         
         if (!isAvailable) throw new Error("User is not available");
@@ -162,17 +164,33 @@ class ConversationHandoffService {
         const trasnferLog: Partial<ConversationTransferLog> = {
             conversation_id: conversationId,
             to_user_id: toUserId,
-            ...(fromUserId ? { from_user_id: fromUserId } : {})
+            from_user_id: fromUserId,
+            action: LogAction.TRANSFER
         }
 
         await Promise.all([
         conversationService.updateConversation(conversationId, { handed_off_to: toUserId }),
         userService.updateUserHandOffCount(toUserId, handedOffCount + 1),
-        ...[fromUserId ? userService.subtractHandedOffCount(fromUserId) : []],
+        ...[ conversation.handed_off_to === fromUserId ? userService.subtractHandedOffCount( fromUserId ) : []],
         conversationTransferLogManager.insertConversationTransferLog(trasnferLog)
         ]);
-
     }
+
+    async declineConversation(conversationId: string, fromUserId: string) {
+        const conversationTransferLogManager = getConversationTransferLogManager(true);
+        
+        const trasnferLog: Partial<ConversationTransferLog> = {
+            conversation_id: conversationId,
+            from_user_id: fromUserId,
+            action: LogAction.DECLINE
+        }
+
+        Promise.all([
+            conversationTransferLogManager.insertConversationTransferLog(trasnferLog),
+            userService.makeUserOffline(fromUserId)
+        ]);
+    }
+
 }
 
 export const conversationHandoffService = new ConversationHandoffService();
