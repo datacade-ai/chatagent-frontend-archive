@@ -12,7 +12,7 @@ import { waitUntil } from "@vercel/functions";
 import { createAdminClient } from "../../../../supabase/server";
 import { NotificationOptions } from "./base.conversation";
 import { conversationService } from "../conversation.service";
-import { APISource } from "@/enum/api.channel.enum";
+import { conversationHandoffService } from "../conversation-handoff.service";
 
 interface PhoneNumberFormatRules {
   includePlusPrefix: boolean;
@@ -137,7 +137,7 @@ export class WhatsappConversation extends BaseConversation {
 
         waitUntil(this.processIncomingMessages(conversation))
         if (this.messages.some(message => [MessageType.DOCUMENT, MessageType.VIDEO].includes(message.messageType))){
-            await conversationService.changeStatusToHuman(conversation.id, APISource.INTERNAL)
+            await conversationHandoffService.handOffConversation(conversation.id)
         }
         
         const aiConversationDetail = await this.trasnferMessagesToAI(conversation, conversation.agent_id, metadata)
