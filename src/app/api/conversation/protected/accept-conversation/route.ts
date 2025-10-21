@@ -28,9 +28,9 @@ export async function POST(request: NextRequest) {
 
         const userId = session.user.id;
         
-        const result = await conversationHandoffService.changeStatusToHuman( conversationId, APISource.INTERNAL, userId );
+        await conversationHandoffService.handleConversationAcceptance( conversationId, APISource.INTERNAL, userId );
         
-        return NextResponse.json(result);
+        return NextResponse.json({ message: "Conversation accepted successfully" });
     } catch (error: any) {
         console.error("Error in human handoff API:", error);
         return NextResponse.json(

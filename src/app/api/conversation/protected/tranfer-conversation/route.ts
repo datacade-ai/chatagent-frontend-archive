@@ -13,9 +13,9 @@ export async function POST(request: NextRequest) {
             );
         }
         
-        const result = await conversationHandoffService.tranferConversation( conversationId, toUserId, actionExecutorUserId );
+        await conversationHandoffService.tranferConversation( conversationId, toUserId, actionExecutorUserId );
         
-        return NextResponse.json(result);
+        return NextResponse.json({ message: "Conversation transferred successfully" });
     } catch (error: any) {
         console.error("Error in human handoff API:", error);
         return NextResponse.json(
