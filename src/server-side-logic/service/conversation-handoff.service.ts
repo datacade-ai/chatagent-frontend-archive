@@ -130,6 +130,8 @@ class ConversationHandoffService {
         }
 
         const conversation = await conversationService.getConversationById(conversationId);
+        console.log('--------------conversationId from handoff service-----------', conversationId);
+        console.log('--------------conversation log from handoff service-----------', conversation);
         if (! conversation) throw new Error("Conversation not found");
 
         const {  channel, organization_id } = conversation;
