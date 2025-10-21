@@ -23,6 +23,9 @@ import { inngest } from "@/inngest/client";
 import { SendEventOutput } from "inngest/types";
 import { rpcService } from "../models/rpc.service";
 import { NotificationOptions } from "./conversation-factory/base.conversation";
+import { InstagramService } from "./instagram-rest.service";
+import { getInstagramAccountManager } from "../models/instagram-account.repository";
+
 import { userService } from "./user.service";
 class ConversationService {
 
@@ -223,7 +226,23 @@ class ConversationService {
     const { instagram_account, customer, conversation } = await rpcService.getInstagramConversationDetail( instagramAccountId,senderId );
 
     if (!customer) {
-      const createCustomer: CreateInstagramCustomer = { instagram_account_id: senderId };
+      const instagramAccountManager = getInstagramAccountManager(true);
+      const instagramAccount = await instagramAccountManager.getInstagramAccountByAccountId(instagramAccountId);
+      
+      const instagramAccountDetails = await InstagramService.getInstagramAccountDetails({
+        accessToken: instagramAccount.access_token,
+        instagramAccountId: senderId,
+        fields:["name","username"]
+      });
+
+      if (!instagramAccountDetails.success) throw new Error("Failed to get Instagram account details");
+      const { name, username } = instagramAccountDetails.data;
+      
+      const createCustomer: CreateInstagramCustomer = {
+        instagram_account_id: senderId,
+        name: name,
+      };
+
       newCustomer = await customerManager.createCustomer(createCustomer);
     }
 
