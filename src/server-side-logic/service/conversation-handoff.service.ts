@@ -9,6 +9,7 @@ import { supabaseChannels } from "../models/supabase.channels";
 import { conversationTagService } from "./conversation-tag.service";
 import { ConversationTransferLog, getConversationTransferLogManager, LogAction } from "../models/conversation_transfer_log.repository";
 import { UserRole  } from "../models/user.repository";
+import { inngest } from "@/inngest/client";
 
 class ConversationHandoffService {
     
@@ -97,6 +98,17 @@ class ConversationHandoffService {
         }
     }
 
+    async handleConversationAcceptance( conversationId: string,apiChannel: APISource, userId: string ) {
+        await inngest.send({
+            name: 'conversation/acceptance',
+            data: {
+                conversationId,
+                userId,
+                apiChannel
+            }
+        });
+    }
+
     async changeStatusToHuman( conversationId: string, apiChannel: APISource, userId: string ) {
         const conversationQueueManager = getConversationQueueManager(true);
         const conversationTransferLogManager = getConversationTransferLogManager(true);
@@ -177,7 +189,7 @@ class ConversationHandoffService {
         }
 
         if ( ! conversation.handed_off_to ) {
-            await this.changeStatusToHuman(conversationId, APISource.INTERNAL, toUserId);
+            await this.handleConversationAcceptance(conversationId, APISource.INTERNAL, toUserId);
             return;
         }
 
