@@ -329,7 +329,13 @@ class ConversationService {
     ];
 
     if (isClosed && handed_off_to) {
-      operations.push( userService.subtractHandedOffCount(handed_off_to) );
+      await inngest.send({
+        name: 'user/handoff-count-update',
+        data: {
+          userId: handed_off_to,
+          operation: "decrement"
+        }
+      });
     }
 
     await Promise.all(operations);
