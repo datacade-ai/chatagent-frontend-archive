@@ -14,6 +14,7 @@ export interface ConversationQueue {
     organization_id:string;
     status: ConversationQueueStatus;
     conversation:Conversation;
+    last_offered_to: string | null;
 }
 
 class ConversationQueueManager extends BaseManager<ConversationQueue> {
@@ -23,8 +24,8 @@ class ConversationQueueManager extends BaseManager<ConversationQueue> {
       super(isAdmin);
     }
 
-    async insertConversationQueue(conversationId: string, cutOffTime: Date){
-        return this.createOne({ conversation_id: conversationId, cut_off_time: cutOffTime, status: ConversationQueueStatus.QUEUED });
+    async insertConversationQueue(conversationId: string, cutOffTime: Date, lastOfferedTo: string|null){
+        return this.createOne({ conversation_id: conversationId, cut_off_time: cutOffTime, status: ConversationQueueStatus.QUEUED, last_offered_to: lastOfferedTo });
     }
 
     async updateConversationQueue(conversationId: string, conversationInQueue: Partial<ConversationQueue>){

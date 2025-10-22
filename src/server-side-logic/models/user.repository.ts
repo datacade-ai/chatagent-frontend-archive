@@ -52,6 +52,19 @@ class UserManager extends BaseManager<User> {
     async updateUser( userId: string,userToUpdate: Partial<User>){
         return this.update({ user_id: userId }, userToUpdate);
     }
+
+    async updateManyUsers(usersIds: string[], userToUpdate: Partial<User>){
+        const client = await this.getClient();
+
+        const { data, error } = await client
+          .from("users")
+          .update(userToUpdate)
+          .in("user_id", usersIds);
+        
+          if (error) return [];
+        
+        return data as unknown as User[];
+    }
   }
   
   export function getUserManager(isAdmin: boolean = false) {

@@ -27,7 +27,7 @@ class ConversationHandoffService {
         ]);
 
         await Promise.all([
-            conversationQueueManager.insertConversationQueue(conversationId, new Date(Date.now() + organization.time_to_offer_conversation * 1000)),
+            conversationQueueManager.insertConversationQueue(conversationId, new Date(Date.now() + organization.time_to_offer_conversation * 1000), userId),
             ...( userId ? [ conversationQueueUserLedgerManager.insertConversationQueueUserLedger(conversationId, userId, 1) ] : [] ),
             conversationService.updateConversation(conversationId, { status: ConversationStatus.HUMAN }),
             ...( userId ? [ supabaseChannels.offerConversationToUser(userId, conversationId, organization.time_to_offer_conversation) ] : [] )
@@ -38,10 +38,21 @@ class ConversationHandoffService {
         const conversationQueueManager = getConversationQueueManager(true);
         const conversationQueueUserLedgerManager = getConversationQueueUserLedgerManager(true);
         const availableUsersByOrganizationId = new Map<string, string[]>();
+        const organizationIdsSet = new Set<string>();
+        const offlineUsers = new Set<string>();
     
         const conversationInQueue = await conversationQueueManager.getCuttoffConversations();
     
-        const organizationIds = Array.from(new Set( (conversationInQueue as ConversationQueue[]).map((q) => q?.conversation?.organization_id)));
+        for (const queueConversation of conversationInQueue as ConversationQueue[]) {
+            organizationIdsSet.add(queueConversation?.conversation?.organization_id);
+
+            if ( queueConversation.last_offered_to ) {
+                offlineUsers.add(queueConversation.last_offered_to);
+            }
+        }
+
+        await userService.makeUsersOffline(Array.from(offlineUsers));
+        const organizationIds = Array.from(organizationIdsSet);
 
         if (!organizationIds.length) return;
     
@@ -60,7 +71,6 @@ class ConversationHandoffService {
             const {time_to_offer_conversation:timeToOfferConversation} = organization;
             
             if (!orgId) continue;
-    
             const available = availableUsersByOrganizationId.get(orgId) || [];
             if (!available.length) continue;
     
@@ -84,7 +94,7 @@ class ConversationHandoffService {
             const existing = ledgerList.find((l: any) => l.user_id === selectedUserId);
             let operations: Promise<unknown>[] = [ 
                 supabaseChannels.offerConversationToUser(selectedUserId, conversationId,timeToOfferConversation),
-                conversationQueueManager.updateConversationQueue(conversationId, { cut_off_time: new Date(Date.now() + timeToOfferConversation * 1000) })
+                conversationQueueManager.updateConversationQueue(conversationId, { cut_off_time: new Date(Date.now() + timeToOfferConversation * 1000), last_offered_to: selectedUserId })
             ];
             
             if (existing) {
