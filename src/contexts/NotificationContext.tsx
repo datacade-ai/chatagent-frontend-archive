@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, useRef, useCallback } f
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/app/context/UserContext';
 import { toast } from 'sonner';
+import { useNotificationPermission } from '@/hooks/use-notification-permission';
 
 interface NotificationPayload {
   notificationType: string;
@@ -46,6 +47,11 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const processingConversations = useRef<Set<string>>(new Set());
   const notificationTimeouts = useRef<Map<string, NodeJS.Timeout>>(new Map());
+  const activeDesktopNotifications = useRef<Map<string, Notification>>(new Map());
+  const clickedNotifications = useRef<Set<string>>(new Set());
+  
+  // Get notification permission state
+  const { permission, isSupported, requestPermission } = useNotificationPermission();
 
 
   // Initialize audio element
@@ -62,6 +68,16 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
       }
     };
   }, []);
+
+  // Request notification permission when user logs in
+  useEffect(() => {
+    if (userId && isSupported && permission === 'default') {
+      console.log('🔔 Requesting notification permission for user:', userId);
+      requestPermission().then((result) => {
+        console.log('🔔 Notification permission result:', result);
+      });
+    }
+  }, [userId, isSupported, permission, requestPermission]);
 
 
   const playNotificationSound = () => {
@@ -244,6 +260,113 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
     console.log('⏰ Timeout stored for toast notification:', notificationId);
   };
 
+  const showDesktopNotification = async (notificationData: NotificationPayload, title: string, message: string) => {
+    console.log('💻 showDesktopNotification called');
+    console.log('💻 Desktop notification settings:', {
+      notificationType: notificationData.notificationType,
+      conversationId: notificationData.conversationId,
+      timeInSeconds: notificationData.timeInSeconds
+    });
+
+    const notificationId = `desktop-${notificationData.conversationId}-${Date.now()}`;
+    const timeoutMs = notificationData.timeInSeconds * 1000;
+
+    try {
+      // Create desktop notification
+      const notification = new Notification(title, {
+        body: message,
+        icon: '/logo-new.png',
+        badge: '/logo-new.png',
+        tag: notificationData.conversationId,
+        requireInteraction: true, // Keep notification visible until user interacts
+        silent: true, // We play our own sound
+      });
+
+      console.log('💻 Desktop notification created:', notificationId);
+      activeDesktopNotifications.current.set(notificationId, notification);
+
+      // Handle notification click (Accept)
+      notification.onclick = async (event) => {
+        event.preventDefault();
+        console.log('✅ Desktop notification clicked - accepting conversation');
+        
+        // Mark as clicked to prevent decline on close
+        clickedNotifications.current.add(notificationId);
+        
+        // Clear timeout
+        const timeout = notificationTimeouts.current.get(notificationId);
+        if (timeout) {
+          clearTimeout(timeout);
+          notificationTimeouts.current.delete(notificationId);
+          console.log('⏰ Cleared timeout for clicked notification');
+        }
+        
+        // Close the notification
+        notification.close();
+        
+        // Accept the conversation
+        await handleAcceptConversation(notificationData.conversationId);
+      };
+
+      // Handle notification close (Decline if not clicked)
+      notification.onclose = async () => {
+        console.log('💻 Desktop notification closed');
+        
+        // Clean up
+        activeDesktopNotifications.current.delete(notificationId);
+        
+        // Only decline if notification wasn't clicked
+        if (!clickedNotifications.current.has(notificationId)) {
+          console.log('🚫 Notification closed without click - declining conversation');
+          await handleDeclineConversation(notificationData.conversationId);
+        } else {
+          console.log('ℹ️ Notification was clicked, skipping decline on close');
+          clickedNotifications.current.delete(notificationId);
+        }
+      };
+
+      // Handle notification error
+      notification.onerror = (error) => {
+        console.error('❌ Desktop notification error:', error);
+        activeDesktopNotifications.current.delete(notificationId);
+        
+        // Fallback to toast on error
+        console.log('📱 Falling back to toast notification due to error');
+        showToastNotification(notificationData, title, message);
+      };
+
+      // Set timeout to auto-decline if no user interaction
+      console.log(`⏰ Setting auto-decline timeout for ${notificationData.timeInSeconds} seconds (${timeoutMs}ms)`);
+      const timeoutId = setTimeout(async () => {
+        console.log('⏰ Desktop notification timeout reached');
+        
+        // Close the notification
+        if (activeDesktopNotifications.current.has(notificationId)) {
+          notification.close();
+        }
+        
+        // Decline if not already clicked
+        if (!clickedNotifications.current.has(notificationId)) {
+          console.log('⏰ Auto-declining conversation due to timeout');
+          await handleDeclineConversation(notificationData.conversationId);
+        }
+        
+        // Clean up
+        notificationTimeouts.current.delete(notificationId);
+        clickedNotifications.current.delete(notificationId);
+      }, timeoutMs);
+
+      notificationTimeouts.current.set(notificationId, timeoutId);
+      console.log('⏰ Timeout stored for desktop notification:', notificationId);
+    } catch (error) {
+      console.error('❌ Error creating desktop notification:', error);
+      
+      // Fallback to toast on error
+      console.log('📱 Falling back to toast notification due to error');
+      await showToastNotification(notificationData, title, message);
+    }
+  };
+
   const handleIncomingNotification = async (notificationData: NotificationPayload, title: string, message: string) => {
     console.log('🔔 handleIncomingNotification called');
     console.log('🔔 Notification received:', {
@@ -257,9 +380,15 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
     console.log('🔊 Playing notification sound...');
     playNotificationSound();
 
-    // Show toast notification
-    console.log('📱 Showing toast notification...');
-    await showToastNotification(notificationData, title, message);
+    // Check notification permission and show appropriate notification
+    if (isSupported && permission === 'granted') {
+      console.log('💻 Desktop notifications enabled - showing desktop notification');
+      await showDesktopNotification(notificationData, title, message);
+    } else {
+      console.log('📱 Desktop notifications not available - showing toast notification');
+      console.log('📱 Permission status:', permission, 'Is supported:', isSupported);
+      await showToastNotification(notificationData, title, message);
+    }
   };
 
   useEffect(() => {
@@ -371,6 +500,16 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
         console.log('🧹 Cleared timeout:', key);
       });
       notificationTimeouts.current.clear();
+      
+      // Close all active desktop notifications
+      activeDesktopNotifications.current.forEach((notification, key) => {
+        notification.close();
+        console.log('🧹 Closed desktop notification:', key);
+      });
+      activeDesktopNotifications.current.clear();
+      
+      // Clear clicked notifications tracking
+      clickedNotifications.current.clear();
       
       console.log('🧹 Cleanup complete');
     };
