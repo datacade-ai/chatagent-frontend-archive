@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useState, useRef } from "r
 import { createClient } from "../../supabase/client";
 import { UserStatus } from "@/types/supabase";
 import { useUser } from "../app/context/UserContext";
+import { toast } from "sonner";
 
 interface UserStatusContextType {
   userStatus: UserStatus;
@@ -104,9 +105,17 @@ export function UserStatusProvider({ children }: { children: React.ReactNode }) 
               return;
             }
 
-            // This is a backend-initiated change - just update the status
+            // This is a backend-initiated change - update the status
             setUserStatus(newStatus);
             lastStatusRef.current = newStatus;
+
+            // Show notification if user was set to offline due to failing to accept conversation
+            if (newStatus === "offline" && oldStatus !== "offline") {
+              toast.error("Status Changed to Offline", {
+                description: "Your status has been set to offline as you failed to accept the conversation.",
+                duration: 5000,
+              });
+            }
           }
         }
       )
