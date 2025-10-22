@@ -195,10 +195,23 @@ class ConversationHandoffService {
             return;
         }
 
-        await userService.subtractHandedOffCount( conversation.handed_off_to );
+        await inngest.send({
+            name: 'user/handoff-count-update',
+            data: {
+                userId: conversation.handed_off_to,
+                operation: "decrement"
+            }
+        });
+        
         await Promise.all([
             conversationService.updateConversation(conversationId, { handed_off_to: toUserId }),
-            userService.updateUserHandOffCount(toUserId, newAssigneeHandedOffCount + 1),
+            inngest.send({
+                name: 'user/handoff-count-update',
+                data: {
+                    userId: toUserId,
+                    operation: "increment"
+                }
+            }),
             conversationTransferLogManager.insertConversationTransferLog(trasnferLog)
         ]);
     }

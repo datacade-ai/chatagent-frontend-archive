@@ -25,8 +25,7 @@ import { rpcService } from "../models/rpc.service";
 import { NotificationOptions } from "./conversation-factory/base.conversation";
 import { InstagramService } from "./instagram-rest.service";
 import { getInstagramAccountManager } from "../models/instagram-account.repository";
-
-import { userService } from "./user.service";
+import { MessengerRestService } from "./messenger-rest.service";
 class ConversationService {
 
   async sendNotificationToChannel( message: string, channel: ConversationChannel,conversationId: string,organizationId: string,options: NotificationOptions) {
@@ -200,7 +199,10 @@ class ConversationService {
     if (!messengerAccount) throw new Error("Messenger account not found");
 
     if (!customer) {
-      newCustomer = await customerManager.upsertAndReturn({ messenger_user_id: senderId },"messenger_user_id");
+      const data = await MessengerRestService.getFacebookFirstName(senderId,messengerAccount.access_token);
+      if (!data) throw new Error("Failed to fetch Facebook user details");
+      const { firstName, lastName } = data;
+      newCustomer = await customerManager.upsertAndReturn({ messenger_user_id: senderId, name: `${firstName} ${lastName}` },"messenger_user_id");
     }
 
     const customerId = newCustomer ? newCustomer.id : customer.id;
@@ -329,7 +331,13 @@ class ConversationService {
     ];
 
     if (isClosed && handed_off_to) {
-      operations.push( userService.subtractHandedOffCount(handed_off_to) );
+      await inngest.send({
+        name: 'user/handoff-count-update',
+        data: {
+          userId: handed_off_to,
+          operation: "decrement"
+        }
+      });
     }
 
     await Promise.all(operations);
