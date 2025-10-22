@@ -71,8 +71,13 @@ class ConversationHandoffService {
             const {time_to_offer_conversation:timeToOfferConversation} = organization;
             
             if (!orgId) continue;
+
             const available = availableUsersByOrganizationId.get(orgId) || [];
-            if (!available.length) continue;
+
+            if (! available.length){
+                conversationQueueManager.updateConversationQueue(conversationId, {last_offered_to: null })
+                continue;
+            }
     
             const ledgerList = conversationQueueUserLedger || [];
             const ledgerMap = new Map<string, number>();
