@@ -3,7 +3,7 @@ import { conversationHandoffService } from "@/server-side-logic/service/conversa
 
 export async function POST(request: NextRequest) {
     try {
-        await conversationHandoffService.followUpConversations()
+        // await conversationHandoffService.followUpConversations()
         return NextResponse.json({ message: "Conversations followed up successfully" });
     } catch (error: any) {
         console.error("Error in conversation queue cron API:", error);

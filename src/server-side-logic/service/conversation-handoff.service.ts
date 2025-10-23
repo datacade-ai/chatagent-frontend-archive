@@ -1,116 +1,60 @@
-import { ConversationQueue, getConversationQueueManager } from "../models/conversation-queue.repository";
+import { ConversationQueue, ConversationQueueStatus, getConversationQueueManager } from "../models/conversation-queue.repository";
 import { getConversationQueueUserLedgerManager } from "../models/conversation-queue-user-ledger";
 import { conversationService } from "./conversation.service";
-import { ConversationChannel, ConversationHandoverBy, ConversationStatus } from "../models/conversation.repository";
+import { Conversation, ConversationChannel, ConversationHandoverBy, ConversationStatus } from "../models/conversation.repository";
 import { getOrganizationManager } from "../models/organization.repository";
 import { APISource } from "@/enum/api.channel.enum";
 import { userService } from "./user.service";
 import { supabaseChannels } from "../models/supabase.channels";
 import { conversationTagService } from "./conversation-tag.service";
 import { ConversationTransferLog, getConversationTransferLogManager, LogAction } from "../models/conversation_transfer_log.repository";
-import { UserRole  } from "../models/user.repository";
+import { User, UserRole, UserStatus  } from "../models/user.repository";
 import { inngest } from "@/inngest/client";
 
+
+interface OfferConversationData {
+    userId: string;
+    conversationQueue:ConversationQueue;
+    organizationId: string;
+    timeInSeconds: number;
+}
+
 class ConversationHandoffService {
+
+    pickMinUser(availableUsers: User[],usersNotifiedCountMap: Map<string, number>){
+        let minUserId: string | null = null;
+        let minCount = Infinity;
     
-    async handOffConversation(conversationId: string) {
-        const conversationQueueManager = getConversationQueueManager(true);
-        const conversationQueueUserLedgerManager = getConversationQueueUserLedgerManager(true);
-        const organizationManager = getOrganizationManager(true);
+        for (const u of availableUsers) {
+          const uid = u.user_id;
         
+          const c = usersNotifiedCountMap.get(uid) ?? 0;
+          if (c < minCount) {
+            minCount = c;
+            minUserId = uid;
+          }
+
+        }
+
+        return minUserId;
+    };
+
+    async addConversationToQueue( conversationId: string ) {
+        const conversationQueueManager = getConversationQueueManager(true);
         const conversation = await conversationService.getConversationById(conversationId);
 
+        if ( ! conversation) throw new Error("Conversation not found");
 
-        const [organization, userId] = await Promise.all([
-            organizationManager.getById(conversation.organization_id),
-            userService.findLeastLoadedUser(conversation.organization_id)
-        ]);
-
+        const { organization_id: organizationId } = conversation;
         await Promise.all([
-            conversationQueueManager.insertConversationQueue(conversationId, new Date(Date.now() + organization.time_to_offer_conversation * 1000), userId),
-            ...( userId ? [ conversationQueueUserLedgerManager.insertConversationQueueUserLedger(conversationId, userId, 1) ] : [] ),
-            conversationService.updateConversation(conversationId, { status: ConversationStatus.HUMAN }),
-            ...( userId ? [ supabaseChannels.offerConversationToUser(userId, conversationId, organization.time_to_offer_conversation) ] : [] )
-        ]);
-    }
-
-    async followUpConversations(){
-        const conversationQueueManager = getConversationQueueManager(true);
-        const conversationQueueUserLedgerManager = getConversationQueueUserLedgerManager(true);
-        const availableUsersByOrganizationId = new Map<string, string[]>();
-        const organizationIdsSet = new Set<string>();
-        const offlineUsers = new Set<string>();
-    
-        const conversationInQueue = await conversationQueueManager.getCuttoffConversations();
-    
-        for (const queueConversation of conversationInQueue as ConversationQueue[]) {
-            organizationIdsSet.add(queueConversation?.conversation?.organization_id);
-
-            if ( queueConversation.last_offered_to ) {
-                offlineUsers.add(queueConversation.last_offered_to);
-            }
-        }
-
-        await userService.makeUsersOffline(Array.from(offlineUsers));
-        const organizationIds = Array.from(organizationIdsSet);
-
-        if (!organizationIds.length) return;
-    
-        const users = await userService.findAllAvailableUsers(organizationIds);
-       
-        for (const user of users) {
-            const list = availableUsersByOrganizationId.get(user.organization_id) || [];
-            list.push(user.user_id);
-            availableUsersByOrganizationId.set(user.organization_id, list);
-        }
-    
-        for (const queueConversation of conversationInQueue as ConversationQueue[]) {
-            
-            const orgId = queueConversation?.conversation?.organization_id;
-            const {id:conversationId, conversation_queue_user_ledger:conversationQueueUserLedger,organization:organization} = queueConversation?.conversation;
-            const {time_to_offer_conversation:timeToOfferConversation} = organization;
-            
-            if (!orgId) continue;
-
-            const available = availableUsersByOrganizationId.get(orgId) || [];
-
-            if (! available.length){
-                conversationQueueManager.updateConversationQueue(conversationId, {last_offered_to: null })
-                continue;
-            }
-    
-            const ledgerList = conversationQueueUserLedger || [];
-            const ledgerMap = new Map<string, number>();
-            for (const l of ledgerList) ledgerMap.set(l.user_id, l.count);
-
-            let selectedUserId: string | null = null;
-            let minCount = Number.POSITIVE_INFINITY;
-           
-            for (const userId of available) {
-                const c = ledgerMap.get(userId) ?? 0;
-                if (c < minCount) {
-                    minCount = c;
-                    selectedUserId = userId;
+            conversationQueueManager.insertConversationQueue(conversationId, organizationId),
+            inngest.send({
+                name: 'conversation/queue/process',
+                data: {
+                    organizationId: organizationId
                 }
-            }
-
-            if (!selectedUserId) continue;
-    
-            const existing = ledgerList.find((l: any) => l.user_id === selectedUserId);
-            let operations: Promise<unknown>[] = [ 
-                supabaseChannels.offerConversationToUser(selectedUserId, conversationId,timeToOfferConversation),
-                conversationQueueManager.updateConversationQueue(conversationId, { cut_off_time: new Date(Date.now() + timeToOfferConversation * 1000), last_offered_to: selectedUserId })
-            ];
-            
-            if (existing) {
-                operations.push( conversationQueueUserLedgerManager.updateConversationQueueUserLedger(conversationId, selectedUserId, existing.count + 1) );
-                await Promise.all(operations);
-                continue;
-            } 
-                
-            operations.push( conversationQueueUserLedgerManager.insertConversationQueueUserLedger(conversationId, selectedUserId, 1) );
-            await Promise.all(operations);
-        }
+            })
+        ]);
     }
 
     async handleConversationAcceptance( conversationId: string,apiChannel: APISource, userId: string ) {
@@ -145,8 +89,7 @@ class ConversationHandoffService {
         }
 
         const conversation = await conversationService.getConversationById(conversationId);
-        console.log('--------------conversationId from handoff service-----------', conversationId);
-        console.log('--------------conversation log from handoff service-----------', conversation);
+
         if (! conversation) throw new Error("Conversation not found");
 
         const {  channel, organization_id } = conversation;
@@ -197,7 +140,7 @@ class ConversationHandoffService {
         
         if ( ! conversation ) throw new Error("Conversation not found");
 
-        const trasnferLog: Partial<ConversationTransferLog> = {
+        const transferLog: Partial<ConversationTransferLog> = {
             conversation_id: conversationId,
             to_user_id: toUserId,
             from_user_id: conversation.handed_off_to ?? "",
@@ -227,25 +170,140 @@ class ConversationHandoffService {
                     operation: "increment"
                 }
             }),
-            conversationTransferLogManager.insertConversationTransferLog(trasnferLog)
+            conversationTransferLogManager.insertConversationTransferLog(transferLog)
         ]);
     }
 
-    async declineConversation(conversationId: string, fromUserId: string) {
+    async rejectConversation(conversationId: string,organizationId: string, userId: string) {
+        const conversationQueueManager = getConversationQueueManager(true);
         const conversationTransferLogManager = getConversationTransferLogManager(true);
-        
-        const trasnferLog: Partial<ConversationTransferLog> = {
+
+        const transferLog: Partial<ConversationTransferLog> = {
             conversation_id: conversationId,
-            from_user_id: fromUserId,
+            from_user_id: userId,
             action: LogAction.DECLINE,
-            action_executor_user_id: fromUserId
+            action_executor_user_id: userId
         }
 
-        Promise.all([
-            conversationTransferLogManager.insertConversationTransferLog(trasnferLog),
-            userService.makeUserOffline(fromUserId)
-        ]);
+
+        await Promise.all([
+            await userService.makeUserOffline(userId),
+            await inngest.send({
+                name: 'conversation/queue/process',
+                data: {
+                    organizationId: organizationId
+                }
+            }),
+            conversationQueueManager.updateConversationQueue(conversationId, { status: ConversationQueueStatus.PENDING, last_offered_to: null }),
+            conversationTransferLogManager.insertConversationTransferLog(transferLog),
+        ])
     }
 }
 
 export const conversationHandoffService = new ConversationHandoffService();
+
+
+export const processConversationQueueByOrganization = inngest.createFunction(
+    {
+      id: 'process-conversation-queue-by-organization',
+      retries:2,
+      concurrency:{
+        limit:1,
+        key:'event.data.organizationId'
+      }
+    },
+    { event: 'conversation/queue/process' },
+    async ({ event }) => {      
+      const { organizationId } = event.data;
+      const conversationQueueManager = getConversationQueueManager(true);
+      const usersNotifiedCountMap = new Map<string, number>();
+      const usersLimit = new Map<string, number>();
+      
+      const conversations = await conversationQueueManager.getPendingConversationsByOrganization(organizationId);
+      let availableUsers = await userService.findAllAvailableUsers([ organizationId ]);
+
+      if ( ! availableUsers.length ) return;
+
+
+      for (const user of availableUsers) {
+        usersLimit.set(user.user_id, user.max_conversations_count - user.handed_off_count);
+        usersNotifiedCountMap.set(user.user_id, 0);
+      }
+
+
+      for (const conversationQueue of conversations) {
+        const { conversation_id } = conversationQueue;
+
+        const userId = conversationHandoffService.pickMinUser(availableUsers, usersNotifiedCountMap);
+
+        if (!userId) continue;
+
+        await conversationQueueManager.updateConversationQueue(conversation_id, { status: ConversationQueueStatus.OFFERED, last_offered_to: userId });    
+        await inngest.send({
+            name: 'conversation/offer',
+            data: {
+                userId: userId,
+                conversation: conversationQueue,
+                organizationId: organizationId,
+                timeInSeconds: conversationQueue.conversation.organization.time_to_offer_conversation
+            }
+        });
+
+        const conversationOfferedCount = usersNotifiedCountMap.get(userId)
+        usersNotifiedCountMap.set(userId, (conversationOfferedCount ?? 0)+1);
+
+        if ( (conversationOfferedCount ?? 0) + 1  >= (usersLimit.get(userId) ?? 0)) {
+            availableUsers = availableUsers.filter((user) => user.user_id !== userId);
+        };
+      }
+    }
+);
+
+export const offerConversation = inngest.createFunction(
+    {
+      id: 'offer-conversation',
+      retries:2,
+      concurrency:{
+        limit:1,
+        key:'event.data.userId'
+      }
+    },
+    { event: 'conversation/offer' },
+    async ({ event, step }) => {      
+        const { userId,conversationQueue,organizationId,timeInSeconds } : OfferConversationData  = event.data;
+        const conversationQueueUserLedgerManager = getConversationQueueUserLedgerManager(true);
+                
+        const user = await userService.findUserById(userId);
+
+        if ( ! user ) throw new Error("User not found");
+
+        if ( user.status !== UserStatus.ONLINE ) {
+            await conversationHandoffService.rejectConversation(conversationQueue.conversation_id,organizationId, userId);
+            return;
+        }
+
+        const doesUserExistInLedger = conversationQueue.conversation.conversation_queue_user_ledger.find((ledger) => ledger.user_id === userId);
+
+        if ( ! doesUserExistInLedger ) {
+            await conversationQueueUserLedgerManager.insertConversationQueueUserLedger(conversationQueue.conversation_id, userId, 1);
+        }
+        else {
+            await conversationQueueUserLedgerManager.updateConversationQueueUserLedger(conversationQueue.conversation_id, userId, doesUserExistInLedger.count + 1);
+        }
+
+        await supabaseChannels.offerConversationToUser(userId, conversationQueue.conversation_id, timeInSeconds);
+
+        const conversationAccepted = step.waitForEvent(
+            "waiting-for-conversation-acceptance",
+            {
+                timeout: timeInSeconds * 1000,
+                event: 'conversation/acceptance'
+            }
+        );
+
+        if ( ! conversationAccepted ) {
+            await conversationHandoffService.rejectConversation(conversationQueue.conversation_id,organizationId, userId);
+            return;
+        }
+    }
+);

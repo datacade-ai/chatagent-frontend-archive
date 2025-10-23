@@ -137,7 +137,7 @@ export class WhatsappConversation extends BaseConversation {
 
         waitUntil(this.processIncomingMessages(conversation))
         if (this.messages.some(message => [MessageType.DOCUMENT, MessageType.VIDEO].includes(message.messageType))){
-            await conversationHandoffService.handOffConversation(conversation.id)
+            await conversationHandoffService.addConversationToQueue(conversation.id)
             conversation.status = ConversationStatus.HUMAN;
         }
         

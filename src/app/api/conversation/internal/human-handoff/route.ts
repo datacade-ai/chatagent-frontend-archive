@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
             );
         }
         
-        await conversationHandoffService.handOffConversation(conversationId);
+        await conversationHandoffService.addConversationToQueue(conversationId);
         
         return NextResponse.json({ message: "Conversation handed off successfully" });
     } catch (error: any) {

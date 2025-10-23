@@ -3,13 +3,12 @@ import { ConversationQueueUserLedger } from "./conversation-queue-user-ledger";
 import { Conversation } from "./conversation.repository";
 
 export enum ConversationQueueStatus {
-    ACCEPTED = 'accepted',
-    QUEUED = 'queued'
+    PENDING = 'pending',
+    OFFERED = 'offered'
 }
 
 export interface ConversationQueue {
     id: string;
-    cut_off_time: Date;
     conversation_id:string;
     organization_id:string;
     status: ConversationQueueStatus;
@@ -24,8 +23,8 @@ class ConversationQueueManager extends BaseManager<ConversationQueue> {
       super(isAdmin);
     }
 
-    async insertConversationQueue(conversationId: string, cutOffTime: Date, lastOfferedTo: string|null){
-        return this.createOne({ conversation_id: conversationId, cut_off_time: cutOffTime, status: ConversationQueueStatus.QUEUED, last_offered_to: lastOfferedTo });
+    async insertConversationQueue(conversationId: string, organizationId: string ){
+        return this.createOne({ conversation_id: conversationId,status: ConversationQueueStatus.PENDING, organization_id: organizationId });
     }
 
     async updateConversationQueue(conversationId: string, conversationInQueue: Partial<ConversationQueue>){
@@ -36,14 +35,14 @@ class ConversationQueueManager extends BaseManager<ConversationQueue> {
         return this.findOne({ conversation_id: conversationId });
     }
 
-    async getCuttoffConversations(){
+    async getPendingConversationsByOrganization(organizationId: string){
         const client = await this.getClient();
         
         const { data, error } = await client
             .from(this.tablename)
             .select("*, conversation:conversation_id(id,organization_id,conversation_queue_user_ledger(*),organization:organization_id(id,time_to_offer_conversation))")
-            .eq("status", ConversationQueueStatus.QUEUED)
-            .lt("cut_off_time", new Date().toISOString())
+            .eq("status", ConversationQueueStatus.PENDING)
+            .eq("organization_id", organizationId)
             .order("created_at", { ascending: true });
         
         if (error) throw error;
@@ -54,7 +53,6 @@ class ConversationQueueManager extends BaseManager<ConversationQueue> {
     async deleteConversationQueue(conversationId: string){
         return this.deleteBy({ conversation_id: conversationId });
     }
-
   }
   
   export function getConversationQueueManager(isAdmin: boolean = false) {
