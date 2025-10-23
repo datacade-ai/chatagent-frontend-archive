@@ -46,8 +46,9 @@ class ConversationHandoffService {
         if ( ! conversation) throw new Error("Conversation not found");
 
         const { organization_id: organizationId } = conversation;
+        await conversationQueueManager.insertConversationQueue(conversationId, organizationId),
+
         await Promise.all([
-            conversationQueueManager.insertConversationQueue(conversationId, organizationId),
             inngest.send({
                 name: 'conversation/queue/process',
                 data: {
@@ -188,10 +189,9 @@ class ConversationHandoffService {
             action_executor_user_id: userId
         }
 
-
+        await userService.makeUserOffline(userId);
         await Promise.all([
-            await userService.makeUserOffline(userId),
-            await inngest.send({
+            inngest.send({
                 name: 'conversation/queue/process',
                 data: {
                     organizationId: organizationId
@@ -307,8 +307,10 @@ export const offerConversation = inngest.createFunction(
         console.log("conversationAccepted event received", conversationAccepted);
 
         if ( ! conversationAccepted ) {
-            await conversationHandoffService.rejectConversation(conversationQueue.conversation_id,organizationId, userId);
-            return;
+
+            await step.run("run-rejection-flow", async () => {
+                await conversationHandoffService.rejectConversation(conversationQueue.conversation_id,organizationId, userId);
+            });
         }
     }
 );
