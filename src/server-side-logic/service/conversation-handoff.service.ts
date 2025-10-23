@@ -244,7 +244,7 @@ export const processConversationQueueByOrganization = inngest.createFunction(
             name: 'conversation/offer',
             data: {
                 userId: userId,
-                conversation: conversationQueue,
+                conversationQueue: conversationQueue,
                 organizationId: organizationId,
                 timeInSeconds: conversationQueue.conversation.organization.time_to_offer_conversation
             }
