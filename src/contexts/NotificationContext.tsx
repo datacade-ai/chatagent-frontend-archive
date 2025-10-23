@@ -46,9 +46,7 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
   const channelRef = useRef<any>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const processingConversations = useRef<Set<string>>(new Set());
-  const notificationTimeouts = useRef<Map<string, NodeJS.Timeout>>(new Map());
   const activeDesktopNotifications = useRef<Map<string, Notification>>(new Map());
-  const clickedNotifications = useRef<Set<string>>(new Set());
   
   // Get notification permission state
   const { permission, isSupported, requestPermission } = useNotificationPermission();
@@ -140,30 +138,6 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
     }
   };
 
-  const createNotificationTimeout = (notificationId: string, conversationId: string, timeoutMs: number, isDesktopNotification: boolean = false) => {
-    return setTimeout(async () => {
-      
-      // Check if notification was already handled
-      if (clickedNotifications.current.has(notificationId)) {
-        return;
-      }
-      
-      // Close desktop notification if it's still active
-      if (isDesktopNotification && activeDesktopNotifications.current.has(notificationId)) {
-        const notification = activeDesktopNotifications.current.get(notificationId);
-        if (notification) {
-          notification.close();
-        }
-      }
-      
-      // Auto-decline conversation
-      await handleDeclineConversation(conversationId);
-      
-      // Clean up
-      notificationTimeouts.current.delete(notificationId);
-      clickedNotifications.current.delete(notificationId);
-    }, timeoutMs);
-  };
 
 
   const navigateToConversation = useCallback((conversationId: string, agentId: string) => {
@@ -216,48 +190,10 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
     }
   }, [userId, navigateToConversation]);
 
-  const handleDeclineConversation = useCallback(async (conversationId: string) => {
-    
-    // Prevent duplicate API calls
-    if (processingConversations.current.has(conversationId)) {
-      return;
-    }
-    
-    // Mark as processing
-    processingConversations.current.add(conversationId);
-    
-    try {
-      const response = await fetch('/api/conversation/protected/decline-conversation', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          userId: userId,
-          conversationId: conversationId
-        }),
-      });
-
-      if (response.ok) {
-        const result = await response.json();
-      } else {
-        const error = await response.json();
-        console.error('❌ Failed to decline conversation:', error);
-      }
-    } catch (error) {
-      console.error('❌ Error declining conversation:', error);
-    } finally {
-      // Remove from processing after a delay to prevent rapid re-triggering
-      setTimeout(() => {
-        processingConversations.current.delete(conversationId);
-      }, 2000);
-    }
-  }, [userId]);
 
 
 
   const showToastNotification = async (notificationData: NotificationPayload, title: string, message: string) => {
-    const notificationId = `toast-${notificationData.conversationId}-${Date.now()}`;
     const timeoutMs = notificationData.timeInSeconds * 1000;
 
     // Show interactive toast with action buttons
@@ -267,66 +203,16 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
       action: {
         label: 'Accept',
         onClick: async () => {
-          
-          // Mark as clicked to prevent auto-decline
-          clickedNotifications.current.add(notificationId);
-          
-          // Clear timeout for this notification
-          const timeout = notificationTimeouts.current.get(notificationId);
-          if (timeout) {
-            clearTimeout(timeout);
-            notificationTimeouts.current.delete(notificationId);
-          }
-          
           await handleAcceptConversation(notificationData.conversationId);
         },
       },
-      cancel: {
-        label: 'Dismiss',
-        onClick: async () => {
-          
-          // Mark as clicked to prevent auto-decline
-          clickedNotifications.current.add(notificationId);
-          
-          // Clear timeout for this notification
-          const timeout = notificationTimeouts.current.get(notificationId);
-          if (timeout) {
-            clearTimeout(timeout);
-            notificationTimeouts.current.delete(notificationId);
-          }
-          
-          await handleDeclineConversation(notificationData.conversationId);
-        },
-      },
       onDismiss: () => {
-        
-        // Mark as clicked to prevent auto-decline
-        clickedNotifications.current.add(notificationId);
-        
-        // Clear timeout
-        const timeout = notificationTimeouts.current.get(notificationId);
-        if (timeout) {
-          clearTimeout(timeout);
-          notificationTimeouts.current.delete(notificationId);
-        }
+        // Just clean up when dismissed
       },
-      onAutoClose: async () => {
-        
-        // Only decline if not already handled
-        if (!clickedNotifications.current.has(notificationId)) {
-          await handleDeclineConversation(notificationData.conversationId);
-        }
-        
-        // Clean up
-        notificationTimeouts.current.delete(notificationId);
-        clickedNotifications.current.delete(notificationId);
+      onAutoClose: () => {
+        // Just clean up when auto-closed, no decline action
       },
     });
-
-    // Set timeout using unified function
-    const timeoutId = createNotificationTimeout(notificationId, notificationData.conversationId, timeoutMs, false);
-    
-    notificationTimeouts.current.set(notificationId, timeoutId);
   };
 
   const showDesktopNotification = async (notificationData: NotificationPayload, title: string, message: string) => {
@@ -350,16 +236,6 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
       notification.onclick = async (event) => {
         event.preventDefault();
         
-        // Mark as clicked to prevent decline on close
-        clickedNotifications.current.add(notificationId);
-        
-        // Clear timeout
-        const timeout = notificationTimeouts.current.get(notificationId);
-        if (timeout) {
-          clearTimeout(timeout);
-          notificationTimeouts.current.delete(notificationId);
-        }
-        
         // Close the notification
         notification.close();
         
@@ -367,18 +243,9 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
         await handleAcceptConversation(notificationData.conversationId);
       };
 
-      // Handle notification close (Decline if not clicked)
+      // Handle notification close (just clean up)
       notification.onclose = async () => {
-        
-        // Clean up
         activeDesktopNotifications.current.delete(notificationId);
-        
-        // Only decline if notification wasn't clicked
-        if (!clickedNotifications.current.has(notificationId)) {
-          await handleDeclineConversation(notificationData.conversationId);
-        } else {
-          clickedNotifications.current.delete(notificationId);
-        }
       };
 
       // Handle notification error
@@ -390,10 +257,13 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
         showToastNotification(notificationData, title, message);
       };
 
-      // Set timeout using unified function
-      const timeoutId = createNotificationTimeout(notificationId, notificationData.conversationId, timeoutMs, true);
+      // Auto-close desktop notification after timeout (no decline action)
+      setTimeout(() => {
+        if (activeDesktopNotifications.current.has(notificationId)) {
+          notification.close();
+        }
+      }, timeoutMs);
 
-      notificationTimeouts.current.set(notificationId, timeoutId);
     } catch (error) {
       console.error('❌ Error creating desktop notification:', error);
       
@@ -478,20 +348,11 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
   useEffect(() => {
     return () => {
       
-      // Clear all pending timeouts
-      notificationTimeouts.current.forEach((timeout, key) => {
-        clearTimeout(timeout);
-      });
-      notificationTimeouts.current.clear();
-      
       // Close all active desktop notifications
       activeDesktopNotifications.current.forEach((notification, key) => {
         notification.close();
       });
       activeDesktopNotifications.current.clear();
-      
-      // Clear clicked notifications tracking
-      clickedNotifications.current.clear();
       
     };
   }, []);
