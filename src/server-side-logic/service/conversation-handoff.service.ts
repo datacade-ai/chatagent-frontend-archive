@@ -285,29 +285,31 @@ export const offerConversation = inngest.createFunction(
         console.log("offerConversation event received", event.data);
         const { userId,conversationQueue,organizationId,timeInSeconds } : OfferConversationData  = event.data;
         const conversationQueueUserLedgerManager = getConversationQueueUserLedgerManager(true);
+
+        await step.run("send-notification-to-user", async () => {
+            const user = await userService.findUserById(userId);
+
+            if ( ! user ) throw new Error("User not found");
+    
+            if ( user.status !== UserStatus.ONLINE ) {
+                await conversationHandoffService.rejectConversation(conversationQueue.conversation_id,organizationId, userId);
+                return;
+            }
+    
+            const doesUserExistInLedger = conversationQueue.conversation.conversation_queue_user_ledger.find((ledger) => ledger.user_id === userId);
+    
+            if ( ! doesUserExistInLedger ) {
+                await conversationQueueUserLedgerManager.insertConversationQueueUserLedger(conversationQueue.conversation_id, userId, 1);
+            }
+            else {
+                await conversationQueueUserLedgerManager.updateConversationQueueUserLedger(conversationQueue.conversation_id, userId, doesUserExistInLedger.count + 1);
+            }
+    
+            console.log("offering conversation to user", userId, conversationQueue.conversation_id, timeInSeconds);
+    
+            await supabaseChannels.offerConversationToUser(userId, conversationQueue.conversation_id, timeInSeconds);
+        })
                 
-        const user = await userService.findUserById(userId);
-
-        if ( ! user ) throw new Error("User not found");
-
-        if ( user.status !== UserStatus.ONLINE ) {
-            await conversationHandoffService.rejectConversation(conversationQueue.conversation_id,organizationId, userId);
-            return;
-        }
-
-        const doesUserExistInLedger = conversationQueue.conversation.conversation_queue_user_ledger.find((ledger) => ledger.user_id === userId);
-
-        if ( ! doesUserExistInLedger ) {
-            await conversationQueueUserLedgerManager.insertConversationQueueUserLedger(conversationQueue.conversation_id, userId, 1);
-        }
-        else {
-            await conversationQueueUserLedgerManager.updateConversationQueueUserLedger(conversationQueue.conversation_id, userId, doesUserExistInLedger.count + 1);
-        }
-
-        console.log("offering conversation to user", userId, conversationQueue.conversation_id, timeInSeconds);
-
-        await supabaseChannels.offerConversationToUser(userId, conversationQueue.conversation_id, timeInSeconds);
-
         const conversationAccepted = await step.waitForEvent(
             "waiting-for-conversation-acceptance",
             {
