@@ -53,7 +53,8 @@ class ConversationHandoffService {
                 data: {
                     organizationId: organizationId
                 }
-            })
+            }),
+            conversationService.updateConversation(conversationId, { status: ConversationStatus.HUMAN, handoff_by: ConversationHandoverBy.AI})
         ]);
     }
 
