@@ -222,8 +222,14 @@ export const processConversationQueueByOrganization = inngest.createFunction(
       const usersNotifiedCountMap = new Map<string, number>();
       const usersLimit = new Map<string, number>();
       
+      
       const conversations = await conversationQueueManager.getPendingConversationsByOrganization(organizationId);
+
+      console.log("conversations being processed", conversations);
+      
       let availableUsers = await userService.findAllAvailableUsers([ organizationId ]);
+
+      console.log("availableUsers being processed", availableUsers);
 
       if ( ! availableUsers.length ) return;
 
@@ -258,6 +264,9 @@ export const processConversationQueueByOrganization = inngest.createFunction(
         if ( (conversationOfferedCount ?? 0) + 1  >= (usersLimit.get(userId) ?? 0)) {
             availableUsers = availableUsers.filter((user) => user.user_id !== userId);
         };
+
+        console.log("availableUsers after processing", availableUsers);
+        console.log("usersNotifiedCountMap after processing", usersNotifiedCountMap);
       }
     }
 );
@@ -273,6 +282,7 @@ export const offerConversation = inngest.createFunction(
     },
     { event: 'conversation/offer' },
     async ({ event, step }) => {      
+        console.log("offerConversation event received", event.data);
         const { userId,conversationQueue,organizationId,timeInSeconds } : OfferConversationData  = event.data;
         const conversationQueueUserLedgerManager = getConversationQueueUserLedgerManager(true);
                 
@@ -293,6 +303,8 @@ export const offerConversation = inngest.createFunction(
         else {
             await conversationQueueUserLedgerManager.updateConversationQueueUserLedger(conversationQueue.conversation_id, userId, doesUserExistInLedger.count + 1);
         }
+
+        console.log("offering conversation to user", userId, conversationQueue.conversation_id, timeInSeconds);
 
         await supabaseChannels.offerConversationToUser(userId, conversationQueue.conversation_id, timeInSeconds);
 
