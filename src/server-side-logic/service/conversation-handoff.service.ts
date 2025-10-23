@@ -176,6 +176,8 @@ class ConversationHandoffService {
     }
 
     async rejectConversation(conversationId: string,organizationId: string, userId: string) {
+        console.log("rejectConversation", conversationId, organizationId, userId);
+        
         const conversationQueueManager = getConversationQueueManager(true);
         const conversationTransferLogManager = getConversationTransferLogManager(true);
 
@@ -294,13 +296,15 @@ export const offerConversation = inngest.createFunction(
 
         await supabaseChannels.offerConversationToUser(userId, conversationQueue.conversation_id, timeInSeconds);
 
-        const conversationAccepted = step.waitForEvent(
+        const conversationAccepted = await step.waitForEvent(
             "waiting-for-conversation-acceptance",
             {
                 timeout: timeInSeconds * 1000,
                 event: 'conversation/acceptance'
             }
         );
+
+        console.log("conversationAccepted event received", conversationAccepted);
 
         if ( ! conversationAccepted ) {
             await conversationHandoffService.rejectConversation(conversationQueue.conversation_id,organizationId, userId);
