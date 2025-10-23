@@ -323,7 +323,7 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
               message = `New notification for conversation: ${notificationData.conversationId}`;
               break;
           }
-
+console.log('----new-notification-was-recieved', notificationData);
           await handleIncomingNotification(notificationData, title, message);
         } else {
           //something
