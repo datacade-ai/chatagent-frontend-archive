@@ -19,7 +19,7 @@ const UserStatusContext = createContext<UserStatusContextType>({
 });
 
 export function UserStatusProvider({ children }: { children: React.ReactNode }) {
-  const { user, supabase } = useUser();
+  const { user, supabase, organizationId } = useUser();
   const [userStatus, setUserStatus] = useState<UserStatus>("offline");
   const [isLoading, setIsLoading] = useState(true);
   
@@ -51,28 +51,34 @@ export function UserStatusProvider({ children }: { children: React.ReactNode }) 
 
   // Update user status in database
   const updateUserStatus = async (status: UserStatus) => {
-    if (!user?.id || !supabase) return;
+    if (!user?.id || !organizationId) return;
 
     setIsLoading(true);
     userInitiatedChangeRef.current = true; // Mark as user-initiated
 
     try {
-      const { error } = await supabase
-        .from("users")
-        .update({
+      const response = await fetch('/api/user/protected/update-status', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userId: user.id,
           status: status,
-          updated_at: new Date().toISOString(),
+          organizationId: organizationId
         })
-        .eq("id", user.id);
+      });
 
-      if (error) {
-        throw new Error("Failed to update status");
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to update status');
       }
 
       setUserStatus(status);
       lastStatusRef.current = status;
     } catch (error) {
       console.error("Error updating status:", error);
+      toast.error("Failed to update status");
     } finally {
       setIsLoading(false);
     }
