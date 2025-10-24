@@ -247,6 +247,7 @@ export const processConversationQueueByOrganization = inngest.createFunction(
             availableUsers.push(user);
           }
 
+          usersLimit.set(user.user_id, availablibity);
           usersNotifiedCountMap.set(user.user_id, 0);
         }
 
