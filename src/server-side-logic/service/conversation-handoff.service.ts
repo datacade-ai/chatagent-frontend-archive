@@ -10,6 +10,7 @@ import { conversationTagService } from "./conversation-tag.service";
 import { ConversationTransferLog, getConversationTransferLogManager, LogAction } from "../models/conversation_transfer_log.repository";
 import { User, UserRole, UserStatus  } from "../models/user.repository";
 import { inngest } from "@/inngest/client";
+import { promise } from "zod";
 
 
 interface OfferConversationData {
@@ -304,23 +305,19 @@ export const offerConversation = inngest.createFunction(
             console.log("offering conversation to user", userId, conversationQueue.conversation_id, timeInSeconds);
     
             await supabaseChannels.offerConversationToUser(userId, conversationQueue.conversation_id, timeInSeconds);
-                
-            const conversationAccepted = await step.waitForEvent(
-                "waiting-for-conversation-acceptance",
-                {
-                    event: 'conversation/acceptance',
-                    timeout: timeInSeconds * 1000,
-                    if: `event.data.userId == "${userId}" && event.data.conversationId == "${conversationQueue.conversation_id}"`
-                }
-            );
-            
-             console.log("conversationAccepted event received", conversationAccepted);
+        })
+        
+        await new Promise((resolve) => setTimeout(resolve, timeInSeconds * 1000));
 
-            if ( ! conversationAccepted ) {
-                await step.run("run-rejection-flow", async () => {
-                    await conversationHandoffService.rejectConversation(conversationQueue.conversation_id,organizationId, userId);
-                });
-            }
-        });
+        const m = getConversationQueueManager(true);
+        const stillQueued = await m.getConversationQueue(conversationQueue.conversation_id);
+
+        if (stillQueued) {
+            await conversationHandoffService.rejectConversation(
+                conversationQueue.conversation_id,
+                organizationId,
+                userId
+            );
+        }
     }
 );
