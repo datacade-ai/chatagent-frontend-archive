@@ -248,6 +248,9 @@ export const processConversationQueueByOrganization = inngest.createFunction(
               last_offered_to: userId,
             });
           });
+
+
+          await step.sleep("wait-with-ms",5 * 1000); 
       
           await step.sendEvent(`offer-conversation-${conversation_id}`, {
             name: 'conversation/offer',
