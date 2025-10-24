@@ -80,6 +80,7 @@ class ConversationHandoffService {
         let sendNotificationToChannel: boolean = true;
 
         let { isAvailable, handedOffCount } = await userService.checkIfUserIsAvailable(userId);
+        
         if (!isAvailable) throw new Error("User is not available");
 
         handedOffCount = handedOffCount + 1;
@@ -236,7 +237,8 @@ export const processConversationQueueByOrganization = inngest.createFunction(
         if (!availableUsers.length) return;
       
         for (const user of availableUsers) {
-          usersLimit.set(user.user_id, user.max_conversations_count - user.handed_off_count);
+          const numberOfOfferedConversations = await conversationQueueManager.getNumberOfOfferedConversationByUserId(user.user_id);
+          usersLimit.set(user.user_id, user.max_conversations_count - ( user.handed_off_count + numberOfOfferedConversations.length ));
           usersNotifiedCountMap.set(user.user_id, 0);
         }
      console.log("---userLimit--", usersLimit);

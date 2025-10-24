@@ -35,6 +35,10 @@ class ConversationQueueManager extends BaseManager<ConversationQueue> {
         return this.findOne({ conversation_id: conversationId });
     }
 
+    async getNumberOfOfferedConversationByUserId(userId: string){
+        return this.findMany({ last_offered_to: userId, status: ConversationQueueStatus.OFFERED });
+    }
+
     async getPendingConversationsByOrganization(organizationId: string){
         const client = await this.getClient();
         
