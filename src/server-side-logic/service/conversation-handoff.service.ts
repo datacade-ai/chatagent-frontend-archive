@@ -334,7 +334,6 @@ export const offerConversation = inngest.createFunction(
         })
         
 
-    // Create a promise that can be resolved early when handoff occurs
     let handoffResolver: (() => void) | null = null;
     let timeoutResolver: (() => void) | null = null;
 
@@ -347,7 +346,7 @@ export const offerConversation = inngest.createFunction(
         setTimeout(() => resolve(), (timeInSeconds + 10) * 1000);
     });
     const supabase = createAdminClient();
-    // Set up the listener BEFORE starting the promises
+
 console.log(`Setting up listener for conversation ${conversationQueue.conversation_id} with timeout ${timeInSeconds + 10} seconds`);
 
     const channel = supabase.channel(`conversation-handoff-${conversationQueue.conversation_id}`)
@@ -360,13 +359,11 @@ console.log(`Setting up listener for conversation ${conversationQueue.conversati
         (payload:any) => {
 
             const newHandedOffTo = payload.new.handed_off_to;
-            
-            // Check if handed_off_to changed from null/undefined to a non-null value
+
             if (newHandedOffTo !== null && newHandedOffTo !== undefined) {
                 
                 console.log(`Conversation ${conversationQueue.conversation_id} was handed off to ${newHandedOffTo} - breaking promise`);
-                
-                // Resolve the handoff promise to break the timeout
+    
                 if (handoffResolver) {
                     handoffResolver();
                 }
@@ -380,7 +377,6 @@ console.log(`Setting up listener for conversation ${conversationQueue.conversati
         timeoutPromise.then(() => 'timeout')
     ]);
 
-    // Clean up the channel
     supabase.removeChannel(channel);
 
     if (handoffResolved === 'handoff') {
@@ -388,7 +384,8 @@ console.log(`Setting up listener for conversation ${conversationQueue.conversati
         return; 
     }
 
-    // Continue with existing logic only if timeout occurred
+    console.log("timeout occurred - rejecting conversation",conversationQueue.conversation_id);
+
     const m = getConversationQueueManager(true);
     const stillQueued = await m.getConversationQueue(conversationQueue.conversation_id);
 
@@ -398,6 +395,6 @@ console.log(`Setting up listener for conversation ${conversationQueue.conversati
             organizationId,
             userId
         );
-    }
+      }
     }
 );
