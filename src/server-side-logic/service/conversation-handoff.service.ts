@@ -227,21 +227,26 @@ export const processConversationQueueByOrganization = inngest.createFunction(
         const conversationQueueManager = getConversationQueueManager(true);
         const usersNotifiedCountMap = new Map<string, number>();
         const usersLimit = new Map<string, number>();
+        let availableUsers:User[] = [];
       
         const conversations = await conversationQueueManager.getPendingConversationsByOrganization(organizationId);
     
         console.log("conversations fetched queue", conversations);
       
-        let availableUsers = await userService.findAllAvailableUsers([organizationId]);
+        let onlineUsers = await userService.findAllAvailableUsers([organizationId]);
       
-        if (!availableUsers.length) return;
+        if (! onlineUsers.length ) return;
       
-        for (const user of availableUsers) {
+        for (const user of onlineUsers) {
           const numberOfOfferedConversations = await conversationQueueManager.getNumberOfOfferedConversationByUserId(user.user_id);
-          
           console.log("numberOfOfferedConversations by user", user.user_id, numberOfOfferedConversations);
-          
-          usersLimit.set(user.user_id, user.max_conversations_count - ( user.handed_off_count + numberOfOfferedConversations.length ));
+
+          const availablibity = user.max_conversations_count - ( user.handed_off_count + numberOfOfferedConversations.length );
+
+          if (availablibity > 0) {
+            availableUsers.push(user);
+          }
+
           usersNotifiedCountMap.set(user.user_id, 0);
         }
 
@@ -277,11 +282,11 @@ export const processConversationQueueByOrganization = inngest.createFunction(
 
           usersNotifiedCountMap.set(userId, count + 1);
 
-
           if (count + 1 >= (usersLimit.get(userId) ?? 0)) {
             console.log(`removing user ${userId} from availableUsers because they have reached their limit`);
             availableUsers = availableUsers.filter((u) => u.user_id !== userId);
           }
+          
         }
 
         console.log("processConversationQueueByOrganization completed", usersNotifiedCountMap);
