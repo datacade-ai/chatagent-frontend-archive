@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
         fetch(url, {
             method: "POST",
             headers: { "content-type": "application/json", "api-key": process.env.INTERNAL_API_KEY || "" },
-            body: JSON.stringify({ conversationId, isClosed })
+            body: JSON.stringify({ conversationId, isClosed, isHuman: true })
         }).then(async (res) => {
             if (!res.ok) {
                 const text = await res.text().catch(() => "<no body>");
