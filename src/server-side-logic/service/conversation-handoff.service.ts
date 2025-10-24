@@ -231,6 +231,8 @@ export const processConversationQueueByOrganization = inngest.createFunction(
         const conversations = await step.run('fetch-pending-conversations', async () => {
           return await conversationQueueManager.getPendingConversationsByOrganization(organizationId);
         });
+
+        console.log("conversations fetched queue", conversations);
       
         let availableUsers = await step.run('find-available-users', async () => {
           return await userService.findAllAvailableUsers([organizationId]);
@@ -240,11 +242,15 @@ export const processConversationQueueByOrganization = inngest.createFunction(
       
         for (const user of availableUsers) {
           const numberOfOfferedConversations = await conversationQueueManager.getNumberOfOfferedConversationByUserId(user.user_id);
+          
+          console.log("numberOfOfferedConversations by user", user.user_id, numberOfOfferedConversations);
+          
           usersLimit.set(user.user_id, user.max_conversations_count - ( user.handed_off_count + numberOfOfferedConversations.length ));
           usersNotifiedCountMap.set(user.user_id, 0);
         }
 
         console.log("---userLimit--", usersLimit);
+        
 
         for (const conversationQueue of conversations) {
           const { conversation_id } = conversationQueue;
@@ -252,6 +258,9 @@ export const processConversationQueueByOrganization = inngest.createFunction(
           
           if (!userId) continue;
       
+
+          console.log(`marking conversation as offered ${conversation_id} to user ${userId}`);
+
           await step.run(`mark-offered-${conversation_id}`, async () => {
             await conversationQueueManager.updateConversationQueue(conversation_id, {
               status: ConversationQueueStatus.OFFERED,
@@ -270,8 +279,14 @@ export const processConversationQueueByOrganization = inngest.createFunction(
           });
       
           const count = usersNotifiedCountMap.get(userId) ?? 0;
+
+          console.log(`incrementing usersNotifiedCountMap for user ${userId} to ${count + 1}`);
+
           usersNotifiedCountMap.set(userId, count + 1);
+
+
           if (count + 1 >= (usersLimit.get(userId) ?? 0)) {
+            console.log(`removing user ${userId} from availableUsers because they have reached their limit`);
             availableUsers = availableUsers.filter((u) => u.user_id !== userId);
           }
         }
