@@ -11,6 +11,8 @@ import { ConversationTransferLog, getConversationTransferLogManager, LogAction }
 import { User, UserRole, UserStatus  } from "../models/user.repository";
 import { inngest } from "@/inngest/client";
 import { promise } from "zod";
+import { createClient } from "../../../supabase/server";
+import { supabase } from "../../../supabase/supabase";
 
 
 interface OfferConversationData {
@@ -237,7 +239,7 @@ export const processConversationQueueByOrganization = inngest.createFunction(
           usersLimit.set(user.user_id, user.max_conversations_count - user.handed_off_count);
           usersNotifiedCountMap.set(user.user_id, 0);
         }
-      
+     console.log("---userLimit--", usersLimit);
         for (const conversationQueue of conversations) {
           const { conversation_id } = conversationQueue;
           const userId = conversationHandoffService.pickMinUser(availableUsers, usersNotifiedCountMap);
@@ -307,17 +309,67 @@ export const offerConversation = inngest.createFunction(
             await supabaseChannels.offerConversationToUser(userId, conversationQueue.conversation_id, timeInSeconds);
         })
         
-        await new Promise((resolve) => setTimeout(resolve, (timeInSeconds + 10) * 1000));
 
-        const m = getConversationQueueManager(true);
-        const stillQueued = await m.getConversationQueue(conversationQueue.conversation_id);
+    // Create a promise that can be resolved early when handoff occurs
+    let handoffResolver: (() => void) | null = null;
+    let timeoutResolver: (() => void) | null = null;
 
-        if (stillQueued) {
-            await conversationHandoffService.rejectConversation(
-                conversationQueue.conversation_id,
-                organizationId,
-                userId
-            );
-        }
+    const handoffPromise = new Promise<void>((resolve) => {
+        handoffResolver = resolve;
+    });
+
+    const timeoutPromise = new Promise<void>((resolve) => {
+        timeoutResolver = resolve;
+        setTimeout(() => resolve(), (timeInSeconds + 10) * 1000);
+    });
+
+    // Set up the listener BEFORE starting the promises
+    const channel = supabase.channel(`conversation-handoff-${conversationQueue.conversation_id}`)
+        .on("postgres_changes", {
+            event: "UPDATE",
+            schema: "public",
+            table: "conversations",
+            filter: `id=eq.${conversationQueue.conversation_id}`
+        },
+        (payload) => {
+
+            const newHandedOffTo = payload.new.handed_off_to;
+            
+            // Check if handed_off_to changed from null/undefined to a non-null value
+            if (newHandedOffTo !== null && newHandedOffTo !== undefined) {
+                
+                console.log(`Conversation ${conversationQueue.conversation_id} was handed off to ${newHandedOffTo} - breaking promise`);
+                
+                // Resolve the handoff promise to break the timeout
+                if (handoffResolver) {
+                    handoffResolver();
+                }
+            }
+        }).subscribe();
+
+    const handoffResolved = await Promise.race([
+        handoffPromise.then(() => 'handoff'),
+        timeoutPromise.then(() => 'timeout')
+    ]);
+
+    // Clean up the channel
+    supabase.removeChannel(channel);
+
+    if (handoffResolved === 'handoff') {
+        console.log('Handoff occurred - doing specific actions');
+        return; 
+    }
+
+    // Continue with existing logic only if timeout occurred
+    const m = getConversationQueueManager(true);
+    const stillQueued = await m.getConversationQueue(conversationQueue.conversation_id);
+
+    if (stillQueued) {
+        await conversationHandoffService.rejectConversation(
+            conversationQueue.conversation_id,
+            organizationId,
+            userId
+        );
+    }
     }
 );
