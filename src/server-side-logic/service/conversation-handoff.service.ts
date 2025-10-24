@@ -221,6 +221,8 @@ export const processConversationQueueByOrganization = inngest.createFunction(
     },
     { event: 'conversation/queue/process' },
     async ({ event, step }) => {
+        console.log("processConversationQueueByOrganization event received", event.data);
+
         const { organizationId } = event.data;
         const conversationQueueManager = getConversationQueueManager(true);
         const usersNotifiedCountMap = new Map<string, number>();
@@ -241,10 +243,13 @@ export const processConversationQueueByOrganization = inngest.createFunction(
           usersLimit.set(user.user_id, user.max_conversations_count - ( user.handed_off_count + numberOfOfferedConversations.length ));
           usersNotifiedCountMap.set(user.user_id, 0);
         }
-     console.log("---userLimit--", usersLimit);
+
+        console.log("---userLimit--", usersLimit);
+
         for (const conversationQueue of conversations) {
           const { conversation_id } = conversationQueue;
           const userId = conversationHandoffService.pickMinUser(availableUsers, usersNotifiedCountMap);
+          
           if (!userId) continue;
       
           await step.run(`mark-offered-${conversation_id}`, async () => {
@@ -270,6 +275,8 @@ export const processConversationQueueByOrganization = inngest.createFunction(
             availableUsers = availableUsers.filter((u) => u.user_id !== userId);
           }
         }
+
+        console.log("processConversationQueueByOrganization completed", usersNotifiedCountMap);
     });
 
 export const offerConversation = inngest.createFunction(
