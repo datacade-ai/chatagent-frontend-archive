@@ -228,15 +228,11 @@ export const processConversationQueueByOrganization = inngest.createFunction(
         const usersNotifiedCountMap = new Map<string, number>();
         const usersLimit = new Map<string, number>();
       
-        const conversations = await step.run('fetch-pending-conversations', async () => {
-          return await conversationQueueManager.getPendingConversationsByOrganization(organizationId);
-        });
-
+        const conversations = await conversationQueueManager.getPendingConversationsByOrganization(organizationId);
+    
         console.log("conversations fetched queue", conversations);
       
-        let availableUsers = await step.run('find-available-users', async () => {
-          return await userService.findAllAvailableUsers([organizationId]);
-        });
+        let availableUsers = await userService.findAllAvailableUsers([organizationId]);
       
         if (!availableUsers.length) return;
       
