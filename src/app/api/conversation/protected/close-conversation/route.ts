@@ -22,9 +22,21 @@ export async function POST(request: NextRequest) {
         const baseUrl = `${protocol}://${host}`;
         const url = `${baseUrl}/api/conversation/internal/close-conversation`;
 
+        // Forward all headers from the original request
+        const forwardedHeaders: Record<string, string> = {};
+        
+        // Copy all headers from the original request
+        request.headers.forEach((value, key) => {
+            forwardedHeaders[key] = value;
+        });
+        
+        // Ensure content-type is set correctly
+        forwardedHeaders["content-type"] = "application/json";
+        forwardedHeaders["api-key"] = process.env.INTERNAL_API_KEY || "";
+        
         fetch(url, {
             method: "POST",
-            headers: { "content-type": "application/json", "api-key": process.env.INTERNAL_API_KEY || "" },
+            headers: forwardedHeaders,
             body: JSON.stringify({ conversationId, isClosed, isHuman: true })
         }).then(async (res) => {
             if (!res.ok) {
