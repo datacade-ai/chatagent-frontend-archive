@@ -53,6 +53,10 @@ class UserManager extends BaseManager<User> {
         return this.update({ user_id: userId }, userToUpdate);
     }
 
+    async markOnlineUserToOffline(userId: string){
+        return this.update({ user_id: userId, status: UserStatus.ONLINE }, { status: UserStatus.OFFLINE });
+    }
+
     async updateManyUsers(usersIds: string[], userToUpdate: Partial<User>){
         const client = await this.getClient();
 

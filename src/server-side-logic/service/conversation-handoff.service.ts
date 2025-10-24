@@ -307,7 +307,7 @@ export const offerConversation = inngest.createFunction(
             await supabaseChannels.offerConversationToUser(userId, conversationQueue.conversation_id, timeInSeconds);
         })
         
-        await new Promise((resolve) => setTimeout(resolve, timeInSeconds * 1000));
+        await new Promise((resolve) => setTimeout(resolve, (timeInSeconds + 10) * 1000));
 
         const m = getConversationQueueManager(true);
         const stillQueued = await m.getConversationQueue(conversationQueue.conversation_id);
