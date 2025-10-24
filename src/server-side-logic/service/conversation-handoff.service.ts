@@ -216,56 +216,56 @@ export const processConversationQueueByOrganization = inngest.createFunction(
       }
     },
     { event: 'conversation/queue/process' },
-    async ({ event,step }) => {      
-      const { organizationId } = event.data;
-      const conversationQueueManager = getConversationQueueManager(true);
-      const usersNotifiedCountMap = new Map<string, number>();
-      const usersLimit = new Map<string, number>();
+    async ({ event, step }) => {
+        const { organizationId } = event.data;
+        const conversationQueueManager = getConversationQueueManager(true);
+        const usersNotifiedCountMap = new Map<string, number>();
+        const usersLimit = new Map<string, number>();
       
-      
-      const conversations = await conversationQueueManager.getPendingConversationsByOrganization(organizationId);
-
-      console.log("conversations being processed", conversations);
-      
-      let availableUsers = await userService.findAllAvailableUsers([ organizationId ]);
-
-      console.log("availableUsers being processed", availableUsers);
-
-      if ( ! availableUsers.length ) return;
-
-
-      for (const user of availableUsers) {
-        usersLimit.set(user.user_id, user.max_conversations_count - user.handed_off_count);
-        usersNotifiedCountMap.set(user.user_id, 0);
-      }
-
-
-      for (const conversationQueue of conversations) {
-        const { conversation_id } = conversationQueue;
-
-        const userId = conversationHandoffService.pickMinUser(availableUsers, usersNotifiedCountMap);
-
-        if (!userId) continue;
-
-        await conversationQueueManager.updateConversationQueue(conversation_id, { status: ConversationQueueStatus.OFFERED, last_offered_to: userId });    
-        
-        await step.sendEvent("queue-conversation-offer", {
-            name: 'conversation/offer',
-            data: { userId, conversationQueue, organizationId, timeInSeconds: conversationQueue.conversation.organization.time_to_offer_conversation }
+        const conversations = await step.run('fetch-pending-conversations', async () => {
+          return await conversationQueueManager.getPendingConversationsByOrganization(organizationId);
         });
-
-        const conversationOfferedCount = usersNotifiedCountMap.get(userId)
-        usersNotifiedCountMap.set(userId, (conversationOfferedCount ?? 0)+1);
-
-        if ( (conversationOfferedCount ?? 0) + 1  >= (usersLimit.get(userId) ?? 0)) {
-            availableUsers = availableUsers.filter((user) => user.user_id !== userId);
-        };
-
-        console.log("availableUsers after processing", availableUsers);
-        console.log("usersNotifiedCountMap after processing", usersNotifiedCountMap);
-      }
-    }
-);
+      
+        let availableUsers = await step.run('find-available-users', async () => {
+          return await userService.findAllAvailableUsers([organizationId]);
+        });
+      
+        if (!availableUsers.length) return;
+      
+        for (const user of availableUsers) {
+          usersLimit.set(user.user_id, user.max_conversations_count - user.handed_off_count);
+          usersNotifiedCountMap.set(user.user_id, 0);
+        }
+      
+        for (const conversationQueue of conversations) {
+          const { conversation_id } = conversationQueue;
+          const userId = conversationHandoffService.pickMinUser(availableUsers, usersNotifiedCountMap);
+          if (!userId) continue;
+      
+          await step.run(`mark-offered-${conversation_id}`, async () => {
+            await conversationQueueManager.updateConversationQueue(conversation_id, {
+              status: ConversationQueueStatus.OFFERED,
+              last_offered_to: userId,
+            });
+          });
+      
+          await step.sendEvent(`offer-conversation-${conversation_id}`, {
+            name: 'conversation/offer',
+            data: {
+              userId,
+              conversationQueue,
+              organizationId,
+              timeInSeconds: conversationQueue.conversation.organization.time_to_offer_conversation,
+            },
+          });
+      
+          const count = usersNotifiedCountMap.get(userId) ?? 0;
+          usersNotifiedCountMap.set(userId, count + 1);
+          if (count + 1 >= (usersLimit.get(userId) ?? 0)) {
+            availableUsers = availableUsers.filter((u) => u.user_id !== userId);
+          }
+        }
+    });
 
 export const offerConversation = inngest.createFunction(
     {
