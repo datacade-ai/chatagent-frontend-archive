@@ -11,8 +11,8 @@ import { ConversationTransferLog, getConversationTransferLogManager, LogAction }
 import { User, UserRole, UserStatus  } from "../models/user.repository";
 import { inngest } from "@/inngest/client";
 import { promise } from "zod";
-import { createClient } from "../../../supabase/server";
-import { supabase } from "../../../supabase/supabase";
+import { createAdminClient } from "../../../supabase/server";
+// import { supabase } from "../../../supabase/supabase";
 
 
 interface OfferConversationData {
@@ -324,8 +324,10 @@ export const offerConversation = inngest.createFunction(
         timeoutResolver = resolve;
         setTimeout(() => resolve(), (timeInSeconds + 10) * 1000);
     });
-
+    const supabase = createAdminClient();
     // Set up the listener BEFORE starting the promises
+console.log(`Setting up listener for conversation ${conversationQueue.conversation_id} with timeout ${timeInSeconds + 10} seconds`);
+
     const channel = supabase.channel(`conversation-handoff-${conversationQueue.conversation_id}`)
         .on("postgres_changes", {
             event: "UPDATE",
@@ -333,7 +335,7 @@ export const offerConversation = inngest.createFunction(
             table: "conversations",
             filter: `id=eq.${conversationQueue.conversation_id}`
         },
-        (payload) => {
+        (payload:any) => {
 
             const newHandedOffTo = payload.new.handed_off_to;
             
@@ -348,6 +350,8 @@ export const offerConversation = inngest.createFunction(
                 }
             }
         }).subscribe();
+
+        console.log('listener was setup correctly')
 
     const handoffResolved = await Promise.race([
         handoffPromise.then(() => 'handoff'),
