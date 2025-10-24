@@ -101,7 +101,7 @@ export function UserStatusProvider({ children }: { children: React.ReactNode }) 
         (payload: any) => {
           const newStatus = payload.new.status as UserStatus;
           const oldStatus = payload.old.status as UserStatus;
-          
+         console.log('---status-changed-in-DB',payload);
           // Only handle if status actually changed
           if (newStatus !== oldStatus) {
             // Check if this was a user-initiated change
