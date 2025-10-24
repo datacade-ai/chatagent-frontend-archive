@@ -27,13 +27,16 @@ export async function POST(request: NextRequest) {
         
         // Copy all headers from the original request
         request.headers.forEach((value, key) => {
-            forwardedHeaders[key] = value;
+            // Skip content-length since we're sending a different body
+            if (key.toLowerCase() !== 'content-length') {
+                forwardedHeaders[key] = value;
+            }
         });
         
         // Ensure content-type is set correctly
         forwardedHeaders["content-type"] = "application/json";
         forwardedHeaders["api-key"] = process.env.INTERNAL_API_KEY || "";
-        
+        console.log("SENDING TO INTERNAL CLOSE CONVERSATION WITH HEADERS:", forwardedHeaders);
         fetch(url, {
             method: "POST",
             headers: forwardedHeaders,
@@ -44,7 +47,7 @@ export async function POST(request: NextRequest) {
                 console.error("internal close error body:", text);
             }
         }).catch((err) => console.error("Failed to trigger internal close:", err));
-        
+        console.log("INTERNAL CLOSE CONVERSATION DONE")
         return NextResponse.json({ queued: true }, { status: 202 });
     } catch (error: any) {
         console.error("Error in human message API:", error);
