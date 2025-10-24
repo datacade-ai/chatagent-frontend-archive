@@ -304,24 +304,23 @@ export const offerConversation = inngest.createFunction(
             console.log("offering conversation to user", userId, conversationQueue.conversation_id, timeInSeconds);
     
             await supabaseChannels.offerConversationToUser(userId, conversationQueue.conversation_id, timeInSeconds);
-        })
                 
-        const conversationAccepted = await step.waitForEvent(
-            "waiting-for-conversation-acceptance",
-            {
-                event: 'conversation/acceptance',
-                timeout: timeInSeconds * 1000,
-                if: `event.data.userId == "${userId}" && event.data.conversationId == "${conversationQueue.conversation_id}"`
+            const conversationAccepted = await step.waitForEvent(
+                "waiting-for-conversation-acceptance",
+                {
+                    event: 'conversation/acceptance',
+                    timeout: timeInSeconds * 1000,
+                    if: `event.data.userId == "${userId}" && event.data.conversationId == "${conversationQueue.conversation_id}"`
+                }
+            );
+            
+             console.log("conversationAccepted event received", conversationAccepted);
+
+            if ( ! conversationAccepted ) {
+                await step.run("run-rejection-flow", async () => {
+                    await conversationHandoffService.rejectConversation(conversationQueue.conversation_id,organizationId, userId);
+                });
             }
-        );
-        
-        console.log("conversationAccepted event received", conversationAccepted);
-
-        if ( ! conversationAccepted ) {
-
-            await step.run("run-rejection-flow", async () => {
-                await conversationHandoffService.rejectConversation(conversationQueue.conversation_id,organizationId, userId);
-            });
-        }
+        });
     }
 );
