@@ -248,9 +248,6 @@ export const processConversationQueueByOrganization = inngest.createFunction(
               last_offered_to: userId,
             });
           });
-
-
-          await step.sleep("wait-with-ms",5 * 1000); 
       
           await step.sendEvent(`offer-conversation-${conversation_id}`, {
             name: 'conversation/offer',
@@ -312,11 +309,12 @@ export const offerConversation = inngest.createFunction(
         const conversationAccepted = await step.waitForEvent(
             "waiting-for-conversation-acceptance",
             {
+                event: 'conversation/acceptance',
                 timeout: timeInSeconds * 1000,
-                event: 'conversation/acceptance'
+                if: `event.data.userId == "${userId}" && event.data.conversationId == "${conversationQueue.conversation_id}"`
             }
         );
-
+        
         console.log("conversationAccepted event received", conversationAccepted);
 
         if ( ! conversationAccepted ) {
