@@ -254,24 +254,21 @@ export const processConversationQueueByOrganization = inngest.createFunction(
           
           if (!userId) continue;
       
-
           console.log(`marking conversation as offered ${conversation_id} to user ${userId}`);
 
-          await step.run(`mark-offered-${conversation_id}`, async () => {
-            await conversationQueueManager.updateConversationQueue(conversation_id, {
-              status: ConversationQueueStatus.OFFERED,
-              last_offered_to: userId,
+          await conversationQueueManager.updateConversationQueue(conversation_id, {
+                status: ConversationQueueStatus.OFFERED,
+                last_offered_to: userId,
             });
-          });
-      
-          await step.sendEvent(`offer-conversation-${conversation_id}`, {
+        
+          await inngest.send({
             name: 'conversation/offer',
             data: {
-              userId,
-              conversationQueue,
-              organizationId,
-              timeInSeconds: conversationQueue.conversation.organization.time_to_offer_conversation,
-            },
+                userId,
+                conversationQueue,
+                organizationId,
+                timeInSeconds: conversationQueue.conversation.organization.time_to_offer_conversation,
+            }
           });
       
           const count = usersNotifiedCountMap.get(userId) ?? 0;
