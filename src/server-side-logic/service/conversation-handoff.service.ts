@@ -216,14 +216,20 @@ export const processConversationQueueByOrganization = inngest.createFunction(
       }
     },
     { event: 'conversation/queue/process' },
-    async ({ event }) => {      
+    async ({ event,step }) => {      
       const { organizationId } = event.data;
       const conversationQueueManager = getConversationQueueManager(true);
       const usersNotifiedCountMap = new Map<string, number>();
       const usersLimit = new Map<string, number>();
       
+      
       const conversations = await conversationQueueManager.getPendingConversationsByOrganization(organizationId);
+
+      console.log("conversations being processed", conversations);
+      
       let availableUsers = await userService.findAllAvailableUsers([ organizationId ]);
+
+      console.log("availableUsers being processed", availableUsers);
 
       if ( ! availableUsers.length ) return;
 
@@ -242,14 +248,10 @@ export const processConversationQueueByOrganization = inngest.createFunction(
         if (!userId) continue;
 
         await conversationQueueManager.updateConversationQueue(conversation_id, { status: ConversationQueueStatus.OFFERED, last_offered_to: userId });    
-        await inngest.send({
+        
+        await step.sendEvent("queue-conversation-offer", {
             name: 'conversation/offer',
-            data: {
-                userId: userId,
-                conversationQueue: conversationQueue,
-                organizationId: organizationId,
-                timeInSeconds: conversationQueue.conversation.organization.time_to_offer_conversation
-            }
+            data: { userId, conversationQueue, organizationId, timeInSeconds: conversationQueue.conversation.organization.time_to_offer_conversation }
         });
 
         const conversationOfferedCount = usersNotifiedCountMap.get(userId)
@@ -258,6 +260,9 @@ export const processConversationQueueByOrganization = inngest.createFunction(
         if ( (conversationOfferedCount ?? 0) + 1  >= (usersLimit.get(userId) ?? 0)) {
             availableUsers = availableUsers.filter((user) => user.user_id !== userId);
         };
+
+        console.log("availableUsers after processing", availableUsers);
+        console.log("usersNotifiedCountMap after processing", usersNotifiedCountMap);
       }
     }
 );
@@ -273,29 +278,34 @@ export const offerConversation = inngest.createFunction(
     },
     { event: 'conversation/offer' },
     async ({ event, step }) => {      
+        console.log("offerConversation event received", event.data);
         const { userId,conversationQueue,organizationId,timeInSeconds } : OfferConversationData  = event.data;
         const conversationQueueUserLedgerManager = getConversationQueueUserLedgerManager(true);
+
+        await step.run("send-notification-to-user", async () => {
+            const user = await userService.findUserById(userId);
+
+            if ( ! user ) throw new Error("User not found");
+    
+            if ( user.status !== UserStatus.ONLINE ) {
+                await conversationHandoffService.rejectConversation(conversationQueue.conversation_id,organizationId, userId);
+                return;
+            }
+    
+            const doesUserExistInLedger = conversationQueue.conversation.conversation_queue_user_ledger.find((ledger) => ledger.user_id === userId);
+    
+            if ( ! doesUserExistInLedger ) {
+                await conversationQueueUserLedgerManager.insertConversationQueueUserLedger(conversationQueue.conversation_id, userId, 1);
+            }
+            else {
+                await conversationQueueUserLedgerManager.updateConversationQueueUserLedger(conversationQueue.conversation_id, userId, doesUserExistInLedger.count + 1);
+            }
+    
+            console.log("offering conversation to user", userId, conversationQueue.conversation_id, timeInSeconds);
+    
+            await supabaseChannels.offerConversationToUser(userId, conversationQueue.conversation_id, timeInSeconds);
+        })
                 
-        const user = await userService.findUserById(userId);
-
-        if ( ! user ) throw new Error("User not found");
-
-        if ( user.status !== UserStatus.ONLINE ) {
-            await conversationHandoffService.rejectConversation(conversationQueue.conversation_id,organizationId, userId);
-            return;
-        }
-
-        const doesUserExistInLedger = conversationQueue.conversation.conversation_queue_user_ledger.find((ledger) => ledger.user_id === userId);
-
-        if ( ! doesUserExistInLedger ) {
-            await conversationQueueUserLedgerManager.insertConversationQueueUserLedger(conversationQueue.conversation_id, userId, 1);
-        }
-        else {
-            await conversationQueueUserLedgerManager.updateConversationQueueUserLedger(conversationQueue.conversation_id, userId, doesUserExistInLedger.count + 1);
-        }
-
-        await supabaseChannels.offerConversationToUser(userId, conversationQueue.conversation_id, timeInSeconds);
-
         const conversationAccepted = await step.waitForEvent(
             "waiting-for-conversation-acceptance",
             {

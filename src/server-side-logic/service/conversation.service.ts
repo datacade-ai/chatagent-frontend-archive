@@ -315,15 +315,18 @@ class ConversationService {
 
     if (is_closed === isClosed) throw new Error( `Conversation is already ${isClosed ? "open" : "closed"}`);
 
+    await manager.updateConversation(conversationId, {
+      is_closed: isClosed,
+      closed_by: closedBy,
+      closed_at: new Date(),
+    });
+
     const summary = await this.summarizeConversation(conversationId);
 
     const operations = [
       manager.updateConversation(conversationId, {
-        is_closed: isClosed,
         summary: summary.summary,
-        sentiment: summary.sentiment,
-        closed_by: closedBy,
-        closed_at: new Date(),
+        sentiment: summary.sentiment
       }),
       ...(sendNotificationToChannel ? [ this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open"}`, channel, conversationId, organization_id, { apiSource: apiChannel } ) ] : []),
       ...summary.tags.map((tag) =>
