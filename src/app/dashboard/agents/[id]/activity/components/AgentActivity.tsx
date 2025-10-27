@@ -991,6 +991,19 @@ export default function AgentActivity({
     );
   };
 
+  const handleConversationClosed = (conversationId: string) => {
+    // Optimistically remove the conversation from the list
+    setTickets((prev) => prev.filter((ticket) => ticket.id !== conversationId));
+    
+    // Update total count
+    setTotalCount((prev) => Math.max(0, prev - 1));
+    
+    // Clear selected ticket if it matches
+    if (selectedTicket?.id === conversationId) {
+      setSelectedTicket(null);
+    }
+  };
+
   const handleAssignUser = async (conversationId: string, toUserId: string) => {
     try {
       const actionExecutorUserId = user.id; 
@@ -1486,6 +1499,7 @@ export default function AgentActivity({
                   tags={selectedTicket.conversation_tags || []}
                   agentId={agentId}
                   onTagsUpdate={handleTagsUpdate}
+                  onConversationClosed={handleConversationClosed}
                 />
               ) : (
                 <div className="flex-1 flex flex-col items-center justify-center text-center px-6">

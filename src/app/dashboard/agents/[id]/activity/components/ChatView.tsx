@@ -73,6 +73,7 @@ interface ChatViewProps {
   agentId: string;
   onTagsUpdate?: (updatedTags: any[]) => void;
   customer?: Customer;
+  onConversationClosed?: (conversationId: string) => void;
 }
 
 export default function ChatView({
@@ -83,6 +84,7 @@ export default function ChatView({
   tags,
   agentId,
   onTagsUpdate,
+  onConversationClosed,
 }: ChatViewProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
@@ -328,6 +330,12 @@ export default function ChatView({
       }
 
       setIsClosed(true);
+      
+      // Notify parent component about the closed conversation
+      onConversationClosed?.(conversationId);
+      
+      // Clear selection and show empty state
+      onBack();
     } catch (err) {
       console.error("Error closing conversation:", err);
       setError("Failed to close conversation");
@@ -1638,6 +1646,26 @@ export default function ChatView({
               </p>
             </div>
             <div className="flex-col gap-1">
+              <div className="flex items-center gap-2 mb-1 justify-end">
+                {/* Close Icon */}
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={onBack}
+                        className="h-8 w-8 p-0 hover:bg-gray-100 text-gray-500 hover:text-gray-700"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>Close view</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
               <div
                 className={`flex items-center ${isClosed ? "justify-end" : ""} gap-2 mb-1`}
               >
