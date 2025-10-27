@@ -194,30 +194,46 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
 
 
   const showToastNotification = async (notificationData: NotificationPayload, title: string, message: string) => {
-    const timeoutMs = notificationData.timeInSeconds * 1000;
+    // Use 5 seconds for conversation-transfer, otherwise use the provided timeout
+    const timeoutMs = notificationData.notificationType === 'conversation-transfer' 
+      ? 5000 
+      : notificationData.timeInSeconds * 1000;
 
-    // Show interactive toast with action buttons
+    // Determine action based on notification type
+    const actionButton = notificationData.notificationType === 'human-handoff' ? {
+      label: 'Accept',
+      onClick: async () => {
+        await handleAcceptConversation(notificationData.conversationId);
+      },
+    } : notificationData.notificationType === 'conversation-transfer' ? {
+      label: 'View',
+      onClick: async () => {
+        if (userId) {
+          navigateToConversation(notificationData.conversationId, userId);
+        }
+      },
+    } : undefined;
+
+    // Show toast with conditional action
     toast(title, {
       description: message,
       duration: timeoutMs,
-      action: {
-        label: 'Accept',
-        onClick: async () => {
-          await handleAcceptConversation(notificationData.conversationId);
-        },
-      },
+      ...(actionButton && { action: actionButton }),
       onDismiss: () => {
         // Just clean up when dismissed
       },
       onAutoClose: () => {
-        // Just clean up when auto-closed, no decline action
+        // Just clean up when auto-closed
       },
     });
   };
 
   const showDesktopNotification = async (notificationData: NotificationPayload, title: string, message: string) => {
     const notificationId = `desktop-${notificationData.conversationId}-${Date.now()}`;
-    const timeoutMs = notificationData.timeInSeconds * 1000;
+    // Use 5 seconds for conversation-transfer, otherwise use the provided timeout
+    const timeoutMs = notificationData.notificationType === 'conversation-transfer'
+      ? 5000
+      : notificationData.timeInSeconds * 1000;
 
     try {
       // Create desktop notification
@@ -232,15 +248,24 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
 
       activeDesktopNotifications.current.set(notificationId, notification);
 
-      // Handle notification click (Accept)
+      // Handle notification click based on type
       notification.onclick = async (event) => {
         event.preventDefault();
         
         // Close the notification
         notification.close();
         
-        // Accept the conversation
-        await handleAcceptConversation(notificationData.conversationId);
+        // Handle based on notification type
+        if (notificationData.notificationType === 'human-handoff') {
+          // Accept the conversation for handoff
+          await handleAcceptConversation(notificationData.conversationId);
+        } else if (notificationData.notificationType === 'conversation-transfer') {
+          // Just navigate to the conversation for transfers
+          if (userId) {
+            navigateToConversation(notificationData.conversationId, userId);
+          }
+        }
+        // For other types, just do nothing (already closed)
       };
 
       // Handle notification close (just clean up)
@@ -274,14 +299,14 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
 
   const handleIncomingNotification = async (notificationData: NotificationPayload, title: string, message: string) => {
   
-    playNotificationSound();
-
+    
     // Check notification permission and show appropriate notification
     if (isSupported && permission === 'granted') {
       await showDesktopNotification(notificationData, title, message);
     } else {
       await showToastNotification(notificationData, title, message);
     }
+    playNotificationSound();
   };
 
   useEffect(() => {
@@ -317,7 +342,10 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
               title = 'Conversation Closed';
               message = `A conversation has been closed. Conversation ID: ${notificationData.conversationId}`;
               break;
-              
+            case 'conversation-transfer':
+              title = 'Conversation Transfer';
+              message = `You have been assigned a new conversation. Conversation ID: ${notificationData.conversationId}`;
+              break;
             default:
               title = 'Notification';
               message = `New notification for conversation: ${notificationData.conversationId}`;

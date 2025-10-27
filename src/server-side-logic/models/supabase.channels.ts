@@ -11,6 +11,7 @@ export enum SupabaseEvent {
 export enum NotificationType {
     CLOSED_CONVERSATION = "closed-conversation",
     HUMAN_HANDOFF = "human-handoff",
+    CONVERSATION_TRANSFER = "conversation-transfer",
 }
 
 export interface Notification {
@@ -68,6 +69,22 @@ class SupabaseChannels {
           }
         });
     }
+
+    async TransferNotfication(userId:string, conversationId:string, actionExecutorUserId:string) {
+      await this.supabase
+      .channel(`user-${userId}`,{
+        config: {broadcast: {self: false}},
+      })
+      .send({
+        type: "broadcast",
+        event: SupabaseEvent.NOTIFICATION,
+        payload: {
+          notificationType: NotificationType.CONVERSATION_TRANSFER,
+          conversationId,
+          actionExecutorUserId
+        }
+      })
+      }
 }
 
 export const supabaseChannels = new SupabaseChannels()  

@@ -154,6 +154,7 @@ class ConversationHandoffService {
 
         if ( ! conversation.handed_off_to ) {
             await this.handleConversationAcceptance(conversationId, APISource.INTERNAL, toUserId);
+            await supabaseChannels.TransferNotfication(toUserId, conversationId, actionExecutorUserId)
             return;
         }
 
@@ -161,7 +162,8 @@ class ConversationHandoffService {
         await Promise.all([
             conversationService.updateConversation(conversationId, { handed_off_to: toUserId }),
             userService.updateHandedOffCount(toUserId, "increment"),
-            conversationTransferLogManager.insertConversationTransferLog(transferLog)
+            conversationTransferLogManager.insertConversationTransferLog(transferLog),
+            supabaseChannels.TransferNotfication(toUserId, conversationId, actionExecutorUserId)
         ]);
     }
 
