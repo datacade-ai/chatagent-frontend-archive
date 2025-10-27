@@ -54,7 +54,6 @@ function ChatList({
 
   useEffect(() => {
     setFilteredTickets(tickets);
-    console.log("tickets", tickets);
   }, [tickets]);
 
   const copyToClipboard = async (text: string, ticketId: string) => {
