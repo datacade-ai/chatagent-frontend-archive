@@ -43,7 +43,7 @@ class RpcService {
     }
 
     async updateUserHandOffCount(userId:string, delta:number){
-        await this.supabase.rpc('update_handoff_count', { user_id:userId, delta });
+        await this.supabase.rpc('update_handoff_count', { p_user_id:userId, p_delta:delta });
     }
 }
 
