@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import ChatView from "@/app/dashboard/agents/[id]/activity/components/ChatView";
 import ChatList from "@/app/dashboard/agents/[id]/activity/components/ChatList";
+import OfferedConversations from "@/app/dashboard/agents/[id]/activity/components/OfferedConversations";
 import { SubscriptionCheck } from "@/utils/subscription-check";
 import DashboardLayout from "@/components/dashboard-layout";
 import { RealtimeChannel } from "@supabase/supabase-js";
@@ -1102,6 +1103,9 @@ export default function AgentActivity({
                     />
                   </div>
                 </div>
+
+                {/* Offered Conversations Component */}
+                <OfferedConversations userId={user.id} />
 
                 {showAgents && (
                   <div className="p-4 bg-gray-50 border-b border-gray-200">
