@@ -288,97 +288,94 @@ export const offerConversation = inngest.createFunction(
       }
     },
     { event: 'conversation/offer' },
-    async ({ event, step }) => {      
+    async ({ event }) => {      
         console.log("offerConversation event received", event.data);
         const { userId,conversationQueue,organizationId,timeInSeconds } : OfferConversationData  = event.data;
         const conversationQueueUserLedgerManager = getConversationQueueUserLedgerManager(true);
+        const user = await userService.findUserById(userId);
 
-        await step.run("send-notification-to-user", async () => {
-            const user = await userService.findUserById(userId);
+        if ( ! user ) throw new Error("User not found");
 
-            if ( ! user ) throw new Error("User not found");
-    
-            if ( user.status !== UserStatus.ONLINE ) {
-                await conversationHandoffService.rejectConversation(conversationQueue.conversation_id,organizationId, userId);
-                return;
-            }
-    
-            const doesUserExistInLedger = conversationQueue.conversation.conversation_queue_user_ledger.find((ledger) => ledger.user_id === userId);
-    
-            if ( ! doesUserExistInLedger ) {
-                await conversationQueueUserLedgerManager.insertConversationQueueUserLedger(conversationQueue.conversation_id, userId, 1);
-            }
-            else {
-                await conversationQueueUserLedgerManager.updateConversationQueueUserLedger(conversationQueue.conversation_id, userId, doesUserExistInLedger.count + 1);
-            }
-    
-            console.log("offering conversation to user", userId, conversationQueue.conversation_id, timeInSeconds);
-    
-            await supabaseChannels.offerConversationToUser(userId, conversationQueue.conversation_id, timeInSeconds);
-        })
+        if ( user.status !== UserStatus.ONLINE ) {
+            await conversationHandoffService.rejectConversation(conversationQueue.conversation_id,organizationId, userId);
+            return;
+        }
+
+        const doesUserExistInLedger = conversationQueue.conversation.conversation_queue_user_ledger.find((ledger) => ledger.user_id === userId);
+
+        if ( ! doesUserExistInLedger ) {
+            await conversationQueueUserLedgerManager.insertConversationQueueUserLedger(conversationQueue.conversation_id, userId, 1);
+        }
+        else {
+            await conversationQueueUserLedgerManager.updateConversationQueueUserLedger(conversationQueue.conversation_id, userId, doesUserExistInLedger.count + 1);
+        }
+
+        console.log("offering conversation to user", userId, conversationQueue.conversation_id, timeInSeconds);
+
+        await supabaseChannels.offerConversationToUser(userId, conversationQueue.conversation_id, timeInSeconds);
         
 
-    let handoffResolver: (() => void) | null = null;
-    let timeoutResolver: (() => void) | null = null;
+        let handoffResolver: (() => void) | null = null;
+        let timeoutResolver: (() => void) | null = null;
 
-    const handoffPromise = new Promise<void>((resolve) => {
-        handoffResolver = resolve;
-    });
+        const handoffPromise = new Promise<void>((resolve) => {
+            handoffResolver = resolve;
+        });
 
-    const timeoutPromise = new Promise<void>((resolve) => {
-        timeoutResolver = resolve;
-        setTimeout(() => resolve(), (timeInSeconds + 10) * 1000);
-    });
-    const supabase = createAdminClient();
+        const timeoutPromise = new Promise<void>((resolve) => {
+            timeoutResolver = resolve;
+            setTimeout(() => resolve(), (timeInSeconds + 10) * 1000);
+        });
+        const supabase = createAdminClient();
 
-console.log(`Setting up listener for conversation ${conversationQueue.conversation_id} with timeout ${timeInSeconds + 10} seconds`);
+        console.log(`Setting up listener for conversation ${conversationQueue.conversation_id} with timeout ${timeInSeconds + 10} seconds`);
 
-    const channel = supabase.channel(`conversation-handoff-${conversationQueue.conversation_id}`)
-        .on("postgres_changes", {
-            event: "UPDATE",
-            schema: "public",
-            table: "conversations",
-            filter: `id=eq.${conversationQueue.conversation_id}`
-        },
-        (payload:any) => {
+        const channel = supabase.channel(`conversation-handoff-${conversationQueue.conversation_id}`)
+            .on("postgres_changes", {
+                event: "UPDATE",
+                schema: "public",
+                table: "conversations",
+                filter: `id=eq.${conversationQueue.conversation_id}`
+            },
+            (payload:any) => {
 
-            const newHandedOffTo = payload.new.handed_off_to;
+                const newHandedOffTo = payload.new.handed_off_to;
 
-            if (newHandedOffTo !== null && newHandedOffTo !== undefined) {
-                
-                console.log(`Conversation ${conversationQueue.conversation_id} was handed off to ${newHandedOffTo} - breaking promise`);
-    
-                if (handoffResolver) {
-                    handoffResolver();
+                if (newHandedOffTo !== null && newHandedOffTo !== undefined) {
+                    
+                    console.log(`Conversation ${conversationQueue.conversation_id} was handed off to ${newHandedOffTo} - breaking promise`);
+        
+                    if (handoffResolver) {
+                        handoffResolver();
+                    }
                 }
-            }
-        }).subscribe();
+            }).subscribe();
 
-        console.log('listener was setup correctly')
+            console.log('listener was setup correctly')
 
-    const handoffResolved = await Promise.race([
-        handoffPromise.then(() => 'handoff'),
-        timeoutPromise.then(() => 'timeout')
-    ]);
+        const handoffResolved = await Promise.race([
+            handoffPromise.then(() => 'handoff'),
+            timeoutPromise.then(() => 'timeout')
+        ]);
 
-    supabase.removeChannel(channel);
+        supabase.removeChannel(channel);
 
-    if (handoffResolved === 'handoff') {
-        console.log('Handoff occurred - doing specific actions');
-        return; 
-    }
+        if (handoffResolved === 'handoff') {
+            console.log('Handoff occurred - doing specific actions');
+            return; 
+        }
 
-    console.log("timeout occurred - rejecting conversation",conversationQueue.conversation_id);
+        console.log("timeout occurred - rejecting conversation",conversationQueue.conversation_id);
 
-    const m = getConversationQueueManager(true);
-    const stillQueued = await m.getConversationQueue(conversationQueue.conversation_id);
+        const m = getConversationQueueManager(true);
+        const stillQueued = await m.getConversationQueue(conversationQueue.conversation_id);
 
-    if (stillQueued) {
-        await conversationHandoffService.rejectConversation(
-            conversationQueue.conversation_id,
-            organizationId,
-            userId
-        );
-      }
+        if (stillQueued) {
+            await conversationHandoffService.rejectConversation(
+                conversationQueue.conversation_id,
+                organizationId,
+                userId
+            );
+        }
     }
 );
