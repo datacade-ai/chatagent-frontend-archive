@@ -45,7 +45,7 @@ class ConversationQueueManager extends BaseManager<ConversationQueue> {
         
         const { data, error } = await client
             .from(this.tablename)
-            .select("*, conversation:conversation_id(id,organization_id,conversation_queue_user_ledger(*),organization:organization_id(id,time_to_offer_conversation))")
+            .select("*, conversation:conversation_id(id,channel,organization_id,conversation_queue_user_ledger(*),organization:organization_id(id,time_to_offer_conversation),customer!customer_id(id, whatsapp_phone_number, name))")
             .eq("status", ConversationQueueStatus.PENDING)
             .eq("organization_id", organizationId)
             .order("created_at", { ascending: true });

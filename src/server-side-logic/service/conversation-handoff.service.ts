@@ -196,7 +196,7 @@ class ConversationHandoffService {
         for (const conversation of conversations) {
             offeredConversations.push({
                 id: conversation.id,
-                conversation_id: conversation.conversation_id,
+                conversationId: conversation.conversation_id,
                 channel: conversation.conversation.channel,
                 customerName: conversation.conversation.customer.name ?? "",
                 cutOffTime: conversation.cut_off_time as Date,
@@ -220,7 +220,7 @@ export const processConversationQueueByOrganization = inngest.createFunction(
       }
     },
     { event: 'conversation/queue/process' },
-    async ({ event, step }) => {
+    async ({ event }) => {
         const { organizationId } = event.data;
         const conversationQueueManager = getConversationQueueManager(true);
         const usersNotifiedCountMap = new Map<string, number>();
@@ -310,8 +310,16 @@ export const offerConversation = inngest.createFunction(
             await conversationQueueUserLedgerManager.updateConversationQueueUserLedger(conversationQueue.conversation_id, userId, doesUserExistInLedger.count + 1);
         }
 
+        const offeredConversation: OfferedConversation = {
+            id: conversationQueue.id,
+            conversationId: conversationQueue.conversation_id,
+            channel: conversationQueue.conversation.channel,
+            customerName: conversationQueue.conversation.customer.name ?? "",
+            cutOffTime: new Date(Date.now() + timeInSeconds * 1000),
+        }
+
         await Promise.all([
-            supabaseChannels.offerConversationToUser(userId, conversationQueue.conversation_id, timeInSeconds),
+            supabaseChannels.offerConversationToUser(userId, offeredConversation),
             conversationQueueManager.updateConversationQueue(conversationQueue.conversation_id, { cut_off_time: new Date(Date.now() + timeInSeconds * 1000) })
         ]);
         

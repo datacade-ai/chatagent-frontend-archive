@@ -2,6 +2,7 @@ import { createClient } from "@/../../supabase/client";
 import { SupabaseClient } from "@supabase/supabase-js";
 import { ConversationDetail } from "./conversation-detail.repository";
 import { APISource } from "@/enum/api.channel.enum";
+import { OfferedConversation } from "../interface/offered-conversation.interface";
 
 export enum SupabaseEvent {
     NEW_MESSAGE = "new-message",
@@ -54,7 +55,7 @@ class SupabaseChannels {
         });
     }
 
-    async offerConversationToUser(userId:string, conversationId:string, timeInSeconds:number){
+    async offerConversationToUser(userId:string, conversationData:OfferedConversation){
         await this.supabase
         .channel(`user-${userId}`, {
           config: { broadcast: { self: false } },
@@ -64,8 +65,7 @@ class SupabaseChannels {
           event:SupabaseEvent.NOTIFICATION,
           payload: {  
             notificationType: NotificationType.HUMAN_HANDOFF,
-            conversationId,
-            timeInSeconds
+            ...conversationData
           }
         });
     }
