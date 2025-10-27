@@ -187,27 +187,6 @@ export class ConversationManager extends BaseManager<Conversation> {
     if (error) return null;
     return data as Conversation;
   }
-
-  async findLeastLoadedUser(organizationId: string): Promise<string> {
-    const client = await this.getClient();
-
-    const { data, error } = await client
-      .from("users")
-      .select("user_id")
-      .eq("organization_id", organizationId)
-      .eq("status", "online")
-      .not("role", "in", "(owner,admin)")
-      .order("handed_off_count", { ascending: true, nullsFirst: true })
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle();
-
-    if (error) throw error;
-    if (!data) throw new Error("No available users found for assignment");
-
-    return data.user_id;
-  }
-
 }
 
 export function getConversationManager(isAdmin: boolean = false) {

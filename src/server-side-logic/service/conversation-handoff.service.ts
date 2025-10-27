@@ -1,8 +1,7 @@
 import { ConversationQueue, ConversationQueueStatus, getConversationQueueManager } from "../models/conversation-queue.repository";
 import { getConversationQueueUserLedgerManager } from "../models/conversation-queue-user-ledger";
 import { conversationService } from "./conversation.service";
-import { Conversation, ConversationChannel, ConversationHandoverBy, ConversationStatus } from "../models/conversation.repository";
-import { getOrganizationManager } from "../models/organization.repository";
+import { ConversationChannel, ConversationHandoverBy, ConversationStatus } from "../models/conversation.repository";
 import { APISource } from "@/enum/api.channel.enum";
 import { userService } from "./user.service";
 import { supabaseChannels } from "../models/supabase.channels";
@@ -10,10 +9,8 @@ import { conversationTagService } from "./conversation-tag.service";
 import { ConversationTransferLog, getConversationTransferLogManager, LogAction } from "../models/conversation_transfer_log.repository";
 import { User, UserRole, UserStatus  } from "../models/user.repository";
 import { inngest } from "@/inngest/client";
-import { promise } from "zod";
 import { createAdminClient } from "../../../supabase/server";
-// import { supabase } from "../../../supabase/supabase";
-
+import { OfferedConversation } from "../interface/offered-conversation.interface";
 
 interface OfferConversationData {
     userId: string;
@@ -167,9 +164,7 @@ class ConversationHandoffService {
         ]);
     }
 
-    async rejectConversation(conversationId: string,organizationId: string, userId: string) {
-        console.log("rejectConversation", conversationId, organizationId, userId);
-        
+    async rejectConversation(conversationId: string,organizationId: string, userId: string) {        
         const conversationQueueManager = getConversationQueueManager(true);
         const conversationTransferLogManager = getConversationTransferLogManager(true);
 
@@ -188,9 +183,27 @@ class ConversationHandoffService {
                     organizationId: organizationId
                 }
             }),
-            conversationQueueManager.updateConversationQueue(conversationId, { status: ConversationQueueStatus.PENDING, last_offered_to: null }),
+            conversationQueueManager.updateConversationQueue(conversationId, { status: ConversationQueueStatus.PENDING, last_offered_to: null, cut_off_time: null }),
             conversationTransferLogManager.insertConversationTransferLog(transferLog),
         ])
+    }
+
+    async getOfferedConversationByUserId(userId: string){
+        const offeredConversations: OfferedConversation[] = [];
+        const conversationQueueManager = getConversationQueueManager(true);
+        const conversations = await conversationQueueManager.getOfferedConversationByUserId(userId);
+
+        for (const conversation of conversations) {
+            offeredConversations.push({
+                id: conversation.id,
+                conversation_id: conversation.conversation_id,
+                channel: conversation.conversation.channel,
+                customerName: conversation.conversation.customer.name ?? "",
+                cutOffTime: conversation.cut_off_time as Date,
+            });
+        }
+
+        return offeredConversations;
     }
 }
 
@@ -208,8 +221,6 @@ export const processConversationQueueByOrganization = inngest.createFunction(
     },
     { event: 'conversation/queue/process' },
     async ({ event, step }) => {
-        console.log("processConversationQueueByOrganization event received", event.data);
-
         const { organizationId } = event.data;
         const conversationQueueManager = getConversationQueueManager(true);
         const usersNotifiedCountMap = new Map<string, number>();
@@ -217,17 +228,13 @@ export const processConversationQueueByOrganization = inngest.createFunction(
         let availableUsers:User[] = [];
       
         const conversations = await conversationQueueManager.getPendingConversationsByOrganization(organizationId);
-    
-        console.log("conversations fetched queue", conversations);
-      
+          
         let onlineUsers = await userService.findAllAvailableUsers([organizationId]);
       
         if (! onlineUsers.length ) return;
       
         for (const user of onlineUsers) {
           const numberOfOfferedConversations = await conversationQueueManager.getNumberOfOfferedConversationByUserId(user.user_id);
-          console.log("numberOfOfferedConversations by user", user.user_id, numberOfOfferedConversations);
-
           const availablibity = user.max_conversations_count - ( user.handed_off_count + numberOfOfferedConversations.length );
 
           if (availablibity > 0) {
@@ -238,20 +245,15 @@ export const processConversationQueueByOrganization = inngest.createFunction(
           usersNotifiedCountMap.set(user.user_id, 0);
         }
 
-        console.log("---userLimit--", usersLimit);
-        
-
         for (const conversationQueue of conversations) {
           const { conversation_id } = conversationQueue;
+          const timeToOfferConversation = conversationQueue.conversation.organization.time_to_offer_conversation;
           const userId = conversationHandoffService.pickMinUser(availableUsers, usersNotifiedCountMap);
           
           if (!userId) continue;
-      
-          console.log(`marking conversation as offered ${conversation_id} to user ${userId}`);
-
           await conversationQueueManager.updateConversationQueue(conversation_id, {
                 status: ConversationQueueStatus.OFFERED,
-                last_offered_to: userId,
+                last_offered_to: userId
             });
         
           await inngest.send({
@@ -260,24 +262,19 @@ export const processConversationQueueByOrganization = inngest.createFunction(
                 userId,
                 conversationQueue,
                 organizationId,
-                timeInSeconds: conversationQueue.conversation.organization.time_to_offer_conversation,
+                timeInSeconds: timeToOfferConversation
             }
           });
       
           const count = usersNotifiedCountMap.get(userId) ?? 0;
 
-          console.log(`incrementing usersNotifiedCountMap for user ${userId} to ${count + 1}`);
-
           usersNotifiedCountMap.set(userId, count + 1);
 
           if (count + 1 >= (usersLimit.get(userId) ?? 0)) {
-            console.log(`removing user ${userId} from availableUsers because they have reached their limit`);
             availableUsers = availableUsers.filter((u) => u.user_id !== userId);
           }
           
         }
-
-        console.log("processConversationQueueByOrganization completed", usersNotifiedCountMap);
     });
 
 export const offerConversation = inngest.createFunction(
@@ -291,9 +288,10 @@ export const offerConversation = inngest.createFunction(
     },
     { event: 'conversation/offer' },
     async ({ event }) => {      
-        console.log("offerConversation event received", event.data);
         const { userId,conversationQueue,organizationId,timeInSeconds } : OfferConversationData  = event.data;
         const conversationQueueUserLedgerManager = getConversationQueueUserLedgerManager(true);
+        const conversationQueueManager = getConversationQueueManager(true);
+
         const user = await userService.findUserById(userId);
 
         if ( ! user ) throw new Error("User not found");
@@ -312,11 +310,11 @@ export const offerConversation = inngest.createFunction(
             await conversationQueueUserLedgerManager.updateConversationQueueUserLedger(conversationQueue.conversation_id, userId, doesUserExistInLedger.count + 1);
         }
 
-        console.log("offering conversation to user", userId, conversationQueue.conversation_id, timeInSeconds);
-
-        await supabaseChannels.offerConversationToUser(userId, conversationQueue.conversation_id, timeInSeconds);
+        await Promise.all([
+            supabaseChannels.offerConversationToUser(userId, conversationQueue.conversation_id, timeInSeconds),
+            conversationQueueManager.updateConversationQueue(conversationQueue.conversation_id, { cut_off_time: new Date(Date.now() + timeInSeconds * 1000) })
+        ]);
         
-
         let handoffResolver: (() => void) | null = null;
         let timeoutResolver: (() => void) | null = null;
 
@@ -326,11 +324,9 @@ export const offerConversation = inngest.createFunction(
 
         const timeoutPromise = new Promise<void>((resolve) => {
             timeoutResolver = resolve;
-            setTimeout(() => resolve(), (timeInSeconds + 10) * 1000);
+            setTimeout(() => resolve(), (timeInSeconds) * 1000);
         });
         const supabase = createAdminClient();
-
-        console.log(`Setting up listener for conversation ${conversationQueue.conversation_id} with timeout ${timeInSeconds + 10} seconds`);
 
         const channel = supabase.channel(`conversation-handoff-${conversationQueue.conversation_id}`)
             .on("postgres_changes", {
@@ -344,16 +340,12 @@ export const offerConversation = inngest.createFunction(
                 const newHandedOffTo = payload.new.handed_off_to;
 
                 if (newHandedOffTo !== null && newHandedOffTo !== undefined) {
-                    
-                    console.log(`Conversation ${conversationQueue.conversation_id} was handed off to ${newHandedOffTo} - breaking promise`);
-        
+                            
                     if (handoffResolver) {
                         handoffResolver();
                     }
                 }
             }).subscribe();
-
-            console.log('listener was setup correctly')
 
         const handoffResolved = await Promise.race([
             handoffPromise.then(() => 'handoff'),
@@ -363,11 +355,8 @@ export const offerConversation = inngest.createFunction(
         supabase.removeChannel(channel);
 
         if (handoffResolved === 'handoff') {
-            console.log('Handoff occurred - doing specific actions');
             return; 
         }
-
-        console.log("timeout occurred - rejecting conversation",conversationQueue.conversation_id);
 
         const m = getConversationQueueManager(true);
         const stillQueued = await m.getConversationQueue(conversationQueue.conversation_id);
