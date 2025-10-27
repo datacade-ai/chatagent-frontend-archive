@@ -350,16 +350,13 @@ class ConversationService {
 
     if (isClosed && handed_off_to) {
 
-      await Promise.all([
-        userService.updateHandedOffCount(handed_off_to, "decrement"),
-        inngest.send({
-          name: 'conversation/queue/process',
-          data: {
-            organizationId: organization_id
-          }
-        })
-      ]);
-      
+      await userService.updateHandedOffCount(handed_off_to, "decrement");
+      await inngest.send({
+        name: 'conversation/queue/process',
+        data: {
+          organizationId: organization_id
+        }
+      })      
     }
 
     await Promise.all(operations);
