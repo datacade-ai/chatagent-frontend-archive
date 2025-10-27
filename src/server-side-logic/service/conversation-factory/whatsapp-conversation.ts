@@ -120,7 +120,7 @@ export class WhatsappConversation extends BaseConversation {
       await WhatsAppService.sendMessage(payload);
     }
 
-    async processIcomingMessages(conversation:Conversation,metadata:object): Promise<ConversationDetail> {
+    async processIcomingMessages(conversation:Conversation,metadata:object): Promise<ConversationDetail | null > {
         if (!this.whatsappAccount || !this.customerPhone || !this.phoneNumberId ) throw new Error("Whatsapp account, customer phone and phone number id are required");
 
         const { id } = this.messages[this.messages.length - 1]?.metadata as WhatsappMediaMetadata
@@ -154,7 +154,7 @@ export class WhatsappConversation extends BaseConversation {
 
         waitUntil(this.removeMessagesFromCache( this.phoneNumberId, this.customerPhone, ids))
     
-        return aiConversationDetail as ConversationDetail
+        return aiConversationDetail;
     }
   
     async sendNotificationToChannel( text: string, conversationId: string, options?:NotificationOptions ) {

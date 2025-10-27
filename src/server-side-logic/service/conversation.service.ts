@@ -26,6 +26,7 @@ import { NotificationOptions } from "./conversation-factory/base.conversation";
 import { InstagramService } from "./instagram-rest.service";
 import { getInstagramAccountManager } from "../models/instagram-account.repository";
 import { MessengerRestService } from "./messenger-rest.service";
+import { userService } from "./user.service";
 class ConversationService {
 
   async sendNotificationToChannel( message: string, channel: ConversationChannel,conversationId: string,organizationId: string,options: NotificationOptions) {
@@ -83,6 +84,13 @@ class ConversationService {
     const conversation =  await conversationManager.createConversation(createConversation);
     const conversationDetail = await conversationAdapter.processIcomingMessages(conversation,metadata);
 
+    if ( ! conversationDetail ) {
+      return {
+        conversation_id: conversation.id,
+        status: conversation.status
+      }
+    }
+
     return {
       id: conversationDetail.id,
       conversation_id: conversation.id,
@@ -91,7 +99,6 @@ class ConversationService {
       message_type: conversationDetail.message_type,
       structured_response: conversationDetail.structured_response
     };
-
   }
 
   async sendMessageToConversation( conversation: Conversation, conversationAdapter: BaseConversation,metadata: object) {
@@ -131,6 +138,14 @@ class ConversationService {
 
     const response = await this.sendMessageToConversation( conversation, widgetConversationAdapter,metadata );
     console.log("Widget message took", Date.now() - start, "ms");
+
+    if ( ! response ) {
+      return {
+        conversation_id: conversation.id,
+        status: conversation.status
+      }
+    }
+
     return response;
   }
 
@@ -336,13 +351,7 @@ class ConversationService {
     if (isClosed && handed_off_to) {
 
       await Promise.all([
-        inngest.send({
-          name: 'user/handoff-count-update',
-          data: {
-            userId: handed_off_to,
-            operation: "decrement"
-          }
-        }),
+        userService.updateHandedOffCount(handed_off_to, "decrement"),
         inngest.send({
           name: 'conversation/queue/process',
           data: {

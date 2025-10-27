@@ -79,11 +79,9 @@ class ConversationHandoffService {
         let handedoffBy: ConversationHandoverBy = ConversationHandoverBy.AI;
         let sendNotificationToChannel: boolean = true;
 
-        let { isAvailable, handedOffCount } = await userService.checkIfUserIsAvailable(userId);
+        let { isAvailable } = await userService.checkIfUserIsAvailable(userId);
         
         if (!isAvailable) throw new Error("User is not available");
-
-        handedOffCount = handedOffCount + 1;
 
         if (apiChannel === APISource.INTERNAL) {
             handedoffBy = ConversationHandoverBy.AI;
@@ -117,7 +115,7 @@ class ConversationHandoffService {
             ...( sendNotificationToChannel || [ ConversationChannel.WIDGET, ConversationChannel.PLAYGROUND ].includes( channel )
                 ?  [ conversationService.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, organization_id, { apiSource: apiChannel } ) ] : [] ),
             ...summary.tags.map(( tag ) => conversationTagService.tagConversation( conversationId, tag.tagName, tag.subTags, organization_id )),
-            userService.updateUserHandOffCount(userId, handedOffCount),
+            userService.updateHandedOffCount(userId, "increment"),
             conversationTransferLogManager.insertConversationTransferLog({ conversation_id: conversationId, to_user_id: userId, action: LogAction.ACCEPT, action_executor_user_id: userId }),
             conversationQueueManager.deleteConversationQueue(conversationId)
         ];
@@ -159,23 +157,10 @@ class ConversationHandoffService {
             return;
         }
 
-        await inngest.send({
-            name: 'user/handoff-count-update',
-            data: {
-                userId: conversation.handed_off_to,
-                operation: "decrement"
-            }
-        });
-        
+        await userService.updateHandedOffCount(conversation.handed_off_to, "decrement");        
         await Promise.all([
             conversationService.updateConversation(conversationId, { handed_off_to: toUserId }),
-            inngest.send({
-                name: 'user/handoff-count-update',
-                data: {
-                    userId: toUserId,
-                    operation: "increment"
-                }
-            }),
+            userService.updateHandedOffCount(toUserId, "increment"),
             conversationTransferLogManager.insertConversationTransferLog(transferLog)
         ]);
     }
