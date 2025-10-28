@@ -52,7 +52,7 @@ class ConversationHandoffService {
             conversation_id: conversationId,
             event_type: LogAction.QUEUED
         }
-
+    
         await Promise.all([
             inngest.send({
                 name: 'conversation/queue/process',
@@ -150,9 +150,9 @@ class ConversationHandoffService {
         const transferLog: Partial<ConversationLog> = {
             conversation_id: conversationId,
             to_user_id: toUserId,
-            from_user_id: conversation.handed_off_to ?? "",
             event_type: LogAction.REASSIGN,
-            actor_id: actionExecutorUserId
+            actor_id: actionExecutorUserId,
+            ...(conversation.handed_off_to && { from_user_id: conversation.handed_off_to })
         }
 
         if ( ! conversation.handed_off_to ) {
@@ -170,7 +170,7 @@ class ConversationHandoffService {
         ]);
     }
 
-    async rejectConversation(conversationId: string,organizationId: string, userId: string) {        
+    async rejectConversation(conversationId: string,organizationId: string, userId: string) { 
         const conversationQueueManager = getConversationQueueManager(true);
         const conversationLogManager = getConversationLogManager(true);
 
@@ -181,16 +181,14 @@ class ConversationHandoffService {
         }
 
         await userService.makeUserOffline(userId);
-        await Promise.all([
-            inngest.send({
-                name: 'conversation/queue/process',
-                data: {
-                    organizationId: organizationId
-                }
-            }),
-            conversationQueueManager.updateConversationQueue(conversationId, { status: ConversationQueueStatus.PENDING, last_offered_to: null, cut_off_time: null }),
-            conversationLogManager.insertConversationLog(transferLog)
-        ])
+        await conversationQueueManager.updateConversationQueue(conversationId, { status: ConversationQueueStatus.PENDING, last_offered_to: null, cut_off_time: null });
+        await conversationLogManager.insertConversationLog(transferLog)
+        await inngest.send({
+            name: 'conversation/queue/process',
+            data: {
+                organizationId: organizationId
+            }
+        })
     }
 
     async getOfferedConversationByUserId(userId: string){
@@ -216,8 +214,9 @@ class ConversationHandoffService {
         const conversationTransferLog: Partial<ConversationLog> = {
             conversation_id: conversationId,
             event_type: eventType,
-            actor_id: actorId ?? ""
+            ...(actorId && { actor_id: actorId })
         }
+
         await conversationLogManager.insertConversationLog(conversationTransferLog);
     }
 }

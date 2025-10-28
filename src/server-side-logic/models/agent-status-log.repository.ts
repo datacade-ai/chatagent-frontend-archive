@@ -16,7 +16,7 @@ export interface UserStatusLog {
 }
 
 export class UserStatusLogManager extends BaseManager<UserStatusLog> {
-    tablename = 'user_status_logs';
+    tablename = 'user_status_log';
 
     constructor(isAdmin: boolean = false) {
         super(isAdmin);
