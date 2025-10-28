@@ -119,7 +119,7 @@ class ConversationHandoffService {
                 ?  [ conversationService.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, organization_id, { apiSource: apiChannel } ) ] : [] ),
             ...summary.tags.map(( tag ) => conversationTagService.tagConversation( conversationId, tag.tagName, tag.subTags, organization_id )),
             userService.updateHandedOffCount(userId, "increment"),
-            conversationLogManager.insertConversationLog({ conversation_id: conversationId, to_user_id: userId, event_type: LogAction.PICKED, actor_id: userId }),
+            conversationLogManager.insertConversationLog({ conversation_id: conversationId, to_user_id: userId, event_type: LogAction.PICKED }),
             conversationQueueManager.deleteConversationQueue(conversationId)
         ];
 
@@ -177,7 +177,7 @@ class ConversationHandoffService {
         const transferLog: Partial<ConversationLog> = {
             conversation_id: conversationId,
             event_type: LogAction.OFFERED_EXPIRED,
-            actor_id: userId
+            to_user_id: userId
         }
 
         await userService.makeUserOffline(userId);
@@ -214,7 +214,7 @@ class ConversationHandoffService {
         const conversationTransferLog: Partial<ConversationLog> = {
             conversation_id: conversationId,
             event_type: eventType,
-            ...(actorId && { actor_id: actorId })
+            ...( actorId && { actor_id: actorId })
         }
 
         await conversationLogManager.insertConversationLog(conversationTransferLog);
@@ -326,7 +326,7 @@ export const offerConversation = inngest.createFunction(
         await Promise.all([
             supabaseChannels.offerConversationToUser(userId, offeredConversation),
             conversationQueueManager.updateConversationQueue(conversationQueue.conversation_id, { cut_off_time: new Date(Date.now() + timeInSeconds * 1000) }),
-            conversationLogManager.insertConversationLog({ conversation_id: conversationQueue.conversation_id, event_type: LogAction.OFFERED, actor_id: userId })
+            conversationLogManager.insertConversationLog({ conversation_id: conversationQueue.conversation_id, event_type: LogAction.OFFERED, to_user_id: userId })
         ]);
         
         let handoffResolver: (() => void) | null = null;
