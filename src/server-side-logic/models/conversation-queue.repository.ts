@@ -1,5 +1,4 @@
 import { BaseManager } from "./baseManager";
-import { ConversationQueueUserLedger } from "./conversation-queue-user-ledger";
 import { Conversation } from "./conversation.repository";
 
 export enum ConversationQueueStatus {
@@ -45,7 +44,7 @@ class ConversationQueueManager extends BaseManager<ConversationQueue> {
         
         const { data, error } = await client
             .from(this.tablename)
-            .select("*, conversation:conversation_id(id,channel,organization_id,conversation_queue_user_ledger(*),organization:organization_id(id,time_to_offer_conversation),customer!customer_id(id, whatsapp_phone_number, name))")
+            .select("*, conversation:conversation_id(id,channel,organization_id,organization:organization_id(id,time_to_offer_conversation),customer!customer_id(id, whatsapp_phone_number, name))")
             .eq("status", ConversationQueueStatus.PENDING)
             .eq("organization_id", organizationId)
             .order("created_at", { ascending: true });

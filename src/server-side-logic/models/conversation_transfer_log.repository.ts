@@ -1,34 +1,38 @@
 import { BaseManager } from "./baseManager";
 
 export enum  LogAction{
-    TRANSFER = "TRANSFER",
-    ACCEPT = "ACCEPT",
-    DECLINE = "DECLINE"
+    CREATED = "created",
+    OFFERED = "offered",
+    OFFERED_EXPIRED = "offered_expired",
+    REASSIGN = "reassigned",
+    PICKED = "picked",
+    QUEUED = "queued",
+    CLOSED = "closed"
 }
 
-export interface ConversationTransferLog {
+export interface ConversationLog {
     id: string;
     conversation_id:string;
     from_user_id:string;
     to_user_id:string;
-    action_executor_user_id:string;
+    actor_id:string;
     created_at:Date;
-    action:LogAction;
+    event_type:LogAction;
 }
 
-class ConversationTransferLogRepository extends BaseManager<ConversationTransferLog> {
-    tablename = 'conversation_transfer_log';
+class ConversationLogRepository extends BaseManager<ConversationLog> {
+    tablename = 'conversation_log';
   
     constructor(isAdmin: boolean = false) {
       super(isAdmin);
     }
 
-    async insertConversationTransferLog(conversationTransferLog: Partial<ConversationTransferLog>){
+    async insertConversationLog(conversationTransferLog: Partial<ConversationLog>){
         return this.createOne(conversationTransferLog);
     }
 }
   
-export function getConversationTransferLogManager(isAdmin: boolean = false) {
-    const conversationTransferLogManager = new ConversationTransferLogRepository(isAdmin);
+export function getConversationLogManager(isAdmin: boolean = false) {
+    const conversationTransferLogManager = new ConversationLogRepository(isAdmin);
     return conversationTransferLogManager;
 }

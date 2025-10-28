@@ -1,12 +1,11 @@
 import { ConversationQueue, ConversationQueueStatus, getConversationQueueManager } from "../models/conversation-queue.repository";
-import { getConversationQueueUserLedgerManager } from "../models/conversation-queue-user-ledger";
 import { conversationService } from "./conversation.service";
 import { ConversationChannel, ConversationHandoverBy, ConversationStatus } from "../models/conversation.repository";
 import { APISource } from "@/enum/api.channel.enum";
 import { userService } from "./user.service";
 import { supabaseChannels } from "../models/supabase.channels";
 import { conversationTagService } from "./conversation-tag.service";
-import { ConversationTransferLog, getConversationTransferLogManager, LogAction } from "../models/conversation_transfer_log.repository";
+import { ConversationLog, getConversationLogManager, LogAction } from "../models/conversation_transfer_log.repository";
 import { User, UserRole, UserStatus  } from "../models/user.repository";
 import { inngest } from "@/inngest/client";
 import { createAdminClient } from "../../../supabase/server";
@@ -41,12 +40,18 @@ class ConversationHandoffService {
 
     async addConversationToQueue( conversationId: string ) {
         const conversationQueueManager = getConversationQueueManager(true);
+        const conversationLogManager = getConversationLogManager(true);
         const conversation = await conversationService.getConversationById(conversationId);
 
         if ( ! conversation) throw new Error("Conversation not found");
 
         const { organization_id: organizationId } = conversation;
-        await conversationQueueManager.insertConversationQueue(conversationId, organizationId),
+        await conversationQueueManager.insertConversationQueue(conversationId, organizationId)
+
+        const conversationTransferLog: Partial<ConversationLog> = {
+            conversation_id: conversationId,
+            event_type: LogAction.QUEUED
+        }
 
         await Promise.all([
             inngest.send({
@@ -55,7 +60,8 @@ class ConversationHandoffService {
                     organizationId: organizationId
                 }
             }),
-            conversationService.updateConversation(conversationId, { status: ConversationStatus.HUMAN, handoff_by: ConversationHandoverBy.AI})
+            conversationService.updateConversation(conversationId, { status: ConversationStatus.HUMAN, handoff_by: ConversationHandoverBy.AI}),
+            conversationLogManager.insertConversationLog(conversationTransferLog)
         ]);
     }
 
@@ -72,7 +78,7 @@ class ConversationHandoffService {
 
     async changeStatusToHuman( conversationId: string, apiChannel: APISource, userId: string ) {
         const conversationQueueManager = getConversationQueueManager(true);
-        const conversationTransferLogManager = getConversationTransferLogManager(true);
+        const conversationLogManager = getConversationLogManager(true);
         let handedoffBy: ConversationHandoverBy = ConversationHandoverBy.AI;
         let sendNotificationToChannel: boolean = true;
 
@@ -113,7 +119,7 @@ class ConversationHandoffService {
                 ?  [ conversationService.sendNotificationToChannel( "Conversation is being handed off to a human", channel, conversationId, organization_id, { apiSource: apiChannel } ) ] : [] ),
             ...summary.tags.map(( tag ) => conversationTagService.tagConversation( conversationId, tag.tagName, tag.subTags, organization_id )),
             userService.updateHandedOffCount(userId, "increment"),
-            conversationTransferLogManager.insertConversationTransferLog({ conversation_id: conversationId, to_user_id: userId, action: LogAction.ACCEPT, action_executor_user_id: userId }),
+            conversationLogManager.insertConversationLog({ conversation_id: conversationId, to_user_id: userId, event_type: LogAction.PICKED, actor_id: userId }),
             conversationQueueManager.deleteConversationQueue(conversationId)
         ];
 
@@ -123,7 +129,7 @@ class ConversationHandoffService {
     }
 
     async tranferConversation(conversationId: string,toUserId: string, actionExecutorUserId: string ) {
-        const conversationTransferLogManager = getConversationTransferLogManager(true);
+        const conversationLogManager = getConversationLogManager(true);
         
         const [newAssignee, actionExecutor] = await Promise.all([
             userService.checkIfUserIsAvailable(toUserId),
@@ -141,12 +147,12 @@ class ConversationHandoffService {
         
         if ( ! conversation ) throw new Error("Conversation not found");
 
-        const transferLog: Partial<ConversationTransferLog> = {
+        const transferLog: Partial<ConversationLog> = {
             conversation_id: conversationId,
             to_user_id: toUserId,
             from_user_id: conversation.handed_off_to ?? "",
-            action: LogAction.TRANSFER,
-            action_executor_user_id: actionExecutorUserId
+            event_type: LogAction.REASSIGN,
+            actor_id: actionExecutorUserId
         }
 
         if ( ! conversation.handed_off_to ) {
@@ -159,20 +165,19 @@ class ConversationHandoffService {
         await Promise.all([
             conversationService.updateConversation(conversationId, { handed_off_to: toUserId }),
             userService.updateHandedOffCount(toUserId, "increment"),
-            conversationTransferLogManager.insertConversationTransferLog(transferLog),
+            conversationLogManager.insertConversationLog(transferLog),
             supabaseChannels.TransferNotfication(toUserId, conversationId, actionExecutorUserId)
         ]);
     }
 
     async rejectConversation(conversationId: string,organizationId: string, userId: string) {        
         const conversationQueueManager = getConversationQueueManager(true);
-        const conversationTransferLogManager = getConversationTransferLogManager(true);
+        const conversationLogManager = getConversationLogManager(true);
 
-        const transferLog: Partial<ConversationTransferLog> = {
+        const transferLog: Partial<ConversationLog> = {
             conversation_id: conversationId,
-            from_user_id: userId,
-            action: LogAction.DECLINE,
-            action_executor_user_id: userId
+            event_type: LogAction.OFFERED_EXPIRED,
+            actor_id: userId
         }
 
         await userService.makeUserOffline(userId);
@@ -184,7 +189,7 @@ class ConversationHandoffService {
                 }
             }),
             conversationQueueManager.updateConversationQueue(conversationId, { status: ConversationQueueStatus.PENDING, last_offered_to: null, cut_off_time: null }),
-            conversationTransferLogManager.insertConversationTransferLog(transferLog),
+            conversationLogManager.insertConversationLog(transferLog)
         ])
     }
 
@@ -204,6 +209,16 @@ class ConversationHandoffService {
         }
 
         return offeredConversations;
+    }
+
+    async createConversationLog(conversationId: string, eventType: LogAction, actorId?: string) {
+        const conversationLogManager = getConversationLogManager(true);
+        const conversationTransferLog: Partial<ConversationLog> = {
+            conversation_id: conversationId,
+            event_type: eventType,
+            actor_id: actorId ?? ""
+        }
+        await conversationLogManager.insertConversationLog(conversationTransferLog);
     }
 }
 
@@ -289,25 +304,16 @@ export const offerConversation = inngest.createFunction(
     { event: 'conversation/offer' },
     async ({ event }) => {      
         const { userId,conversationQueue,organizationId,timeInSeconds } : OfferConversationData  = event.data;
-        const conversationQueueUserLedgerManager = getConversationQueueUserLedgerManager(true);
         const conversationQueueManager = getConversationQueueManager(true);
+        const conversationLogManager = getConversationLogManager(true);
 
         const user = await userService.findUserById(userId);
 
         if ( ! user ) throw new Error("User not found");
 
-        if ( user.status !== UserStatus.ONLINE ) {
+        if ( user.status !== UserStatus.AVAILABLE ) {
             await conversationHandoffService.rejectConversation(conversationQueue.conversation_id,organizationId, userId);
             return;
-        }
-
-        const doesUserExistInLedger = conversationQueue.conversation.conversation_queue_user_ledger.find((ledger) => ledger.user_id === userId);
-
-        if ( ! doesUserExistInLedger ) {
-            await conversationQueueUserLedgerManager.insertConversationQueueUserLedger(conversationQueue.conversation_id, userId, 1);
-        }
-        else {
-            await conversationQueueUserLedgerManager.updateConversationQueueUserLedger(conversationQueue.conversation_id, userId, doesUserExistInLedger.count + 1);
         }
 
         const offeredConversation: OfferedConversation = {
@@ -320,7 +326,8 @@ export const offerConversation = inngest.createFunction(
 
         await Promise.all([
             supabaseChannels.offerConversationToUser(userId, offeredConversation),
-            conversationQueueManager.updateConversationQueue(conversationQueue.conversation_id, { cut_off_time: new Date(Date.now() + timeInSeconds * 1000) })
+            conversationQueueManager.updateConversationQueue(conversationQueue.conversation_id, { cut_off_time: new Date(Date.now() + timeInSeconds * 1000) }),
+            conversationLogManager.insertConversationLog({ conversation_id: conversationQueue.conversation_id, event_type: LogAction.OFFERED, actor_id: userId })
         ]);
         
         let handoffResolver: (() => void) | null = null;

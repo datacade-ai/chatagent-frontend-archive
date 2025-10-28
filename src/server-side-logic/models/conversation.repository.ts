@@ -2,7 +2,6 @@ import { BaseManager } from "./baseManager";
 import { ConversationDetail } from "./conversation-detail.repository";
 import { Agent } from "./agent.repository";
 import { Customer } from "./customer.repository";
-import { ConversationQueueUserLedger } from "./conversation-queue-user-ledger";
 import { Organization } from "./organization.repository";
 
 export enum ConversationStatus {
@@ -51,7 +50,6 @@ export interface Conversation {
   sentiment: string;
   is_followed_up: boolean;
   is_followed_up_date: Date | null;
-  conversation_queue_user_ledger:ConversationQueueUserLedger[];
   organization:Organization;
 }
 

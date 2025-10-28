@@ -27,6 +27,9 @@ import { InstagramService } from "./instagram-rest.service";
 import { getInstagramAccountManager } from "../models/instagram-account.repository";
 import { MessengerRestService } from "./messenger-rest.service";
 import { userService } from "./user.service";
+import {conversationHandoffService} from "./conversation-handoff.service";
+import { LogAction } from "../models/conversation_transfer_log.repository";
+
 class ConversationService {
 
   async sendNotificationToChannel( message: string, channel: ConversationChannel,conversationId: string,organizationId: string,options: NotificationOptions) {
@@ -82,6 +85,7 @@ class ConversationService {
 
     const conversationManager = getConversationManager(true);
     const conversation =  await conversationManager.createConversation(createConversation);
+    await conversationHandoffService.createConversationLog(conversation.id, LogAction.CREATED)
     const conversationDetail = await conversationAdapter.processIcomingMessages(conversation,metadata);
 
     if ( ! conversationDetail ) {
@@ -351,6 +355,7 @@ class ConversationService {
     if (isClosed && handed_off_to) {
 
       await userService.updateHandedOffCount(handed_off_to, "decrement");
+      await conversationHandoffService.createConversationLog(conversationId, LogAction.CLOSED, handed_off_to);
       await inngest.send({
         name: 'conversation/queue/process',
         data: {

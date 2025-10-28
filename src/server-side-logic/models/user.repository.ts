@@ -1,9 +1,11 @@
 import { BaseManager } from "./baseManager";
 
 export enum UserStatus {
-  ONLINE = "online",
+  AVAILABLE = "available",
+  UNAVAILABLE = "unavailable",
+  BUSY = "busy",
   OFFLINE = "offline",
-  AUX = "aux",
+  ON_BREAK = "on_break"
 }
 
 export enum UserRole{
@@ -40,7 +42,7 @@ class UserManager extends BaseManager<User> {
           .from("users")
           .select("user_id,organization_id,max_conversations_count,handed_off_count")
           .in("organization_id", organizationIds)
-          .eq("status", "online")
+          .eq("status", UserStatus.AVAILABLE)
           .not("role", "in", "(owner,admin)")
           .order("handed_off_count", { ascending: true, nullsFirst: true })
           .order("created_at", { ascending: true })
@@ -54,7 +56,7 @@ class UserManager extends BaseManager<User> {
     }
 
     async markOnlineUserToOffline(userId: string){
-        return this.update({ user_id: userId, status: UserStatus.ONLINE }, { status: UserStatus.OFFLINE });
+        return this.update({ user_id: userId, status: UserStatus.AVAILABLE }, { status: UserStatus.UNAVAILABLE });
     }
 
     async updateManyUsers(usersIds: string[], userToUpdate: Partial<User>){
