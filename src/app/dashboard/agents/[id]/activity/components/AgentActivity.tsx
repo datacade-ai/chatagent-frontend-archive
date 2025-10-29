@@ -1005,26 +1005,40 @@ export default function AgentActivity({
   };
 
   const handleAssignUser = async (conversationId: string, toUserId: string) => {
+    let response: any;
     try {
       const actionExecutorUserId = user.id; 
-      const response = await AssignUserCall(conversationId, toUserId, actionExecutorUserId);
+      response = await AssignUserCall(conversationId, toUserId, actionExecutorUserId);
 
+      // Check if response has error property
       if (response.error) {
         toast({
           title: "Error",
           description: response.error,
           variant: "destructive",
+          duration: 2000,
         });
+        throw new Error(response.error);
       }
 
       // The real-time subscription will handle updating the UI
     } catch (error: any) {
       console.error("Error assigning conversation:", error);
-      toast({
-        title: "Error",
-        description: error.message || "Failed to assign conversation",
-        variant: "destructive",
-      });
+      // Only show toast if error message is not already shown (i.e., if it's a network error)
+      const errorMessage = error.message || "";
+      const responseError = response?.error || "";
+      if (!errorMessage.includes(responseError) && responseError) {
+        // Error already shown via response.error check above
+        // Don't show duplicate toast
+      } else if (!response?.error) {
+        // Network or other error not from API response
+        toast({
+          title: "Error",
+          description: errorMessage || "Failed to assign conversation",
+          variant: "destructive",
+          duration: 2000,
+        });
+      }
       throw error;
     }
   };
@@ -1457,6 +1471,7 @@ export default function AgentActivity({
                 totalCount={totalCount}
                 userRole={userRole}
                 orgUsers={orgUsers}
+                organizationId={user?.user_metadata?.organization_id || null}
                 onAssignUser={handleAssignUser}
               />
             </div>

@@ -4,7 +4,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Badge } from '@/components/ui/badge'
 import { Conversation } from '@/server-side-logic/models/inbox.repository'
 import Image from 'next/image'
-import { Hash, UserPlus, Check } from 'lucide-react'
+import { Hash, UserPlus, Check, Loader2 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import {
   Select,
@@ -12,6 +12,7 @@ import {
   SelectItem,
   SelectTrigger,
 } from '@/components/ui/select'
+import { fetchAssignableUsersCall } from '../activitySB/ActivityCalls'
 
 interface ChatListProps {
   tickets: Conversation[];
@@ -26,6 +27,7 @@ interface ChatListProps {
   totalCount: number;
   userRole?: string | null;
   orgUsers?: any[];
+  organizationId?: string | null;
   onAssignUser?: (conversationId: string, userId: string) => Promise<void>;
 }
 
@@ -42,6 +44,7 @@ function ChatList({
   totalCount,
   userRole,
   orgUsers = [],
+  organizationId,
   onAssignUser
 }: ChatListProps) {
 
@@ -50,6 +53,8 @@ function ChatList({
   const [assigningConversation, setAssigningConversation] = useState<string | null>(null);
   const [copiedTicketId, setCopiedTicketId] = useState<string | null>(null);
   const [showCopiedTooltip, setShowCopiedTooltip] = useState<string | null>(null);
+  const [assignableUsers, setAssignableUsers] = useState<any[]>([]);
+  const [loadingAssignableUsers, setLoadingAssignableUsers] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -76,34 +81,46 @@ function ChatList({
     }
   };
 
+  const fetchAssignableUsers = async () => {
+    if (!organizationId) return;
+    
+    setLoadingAssignableUsers(true);
+    try {
+      const users = await fetchAssignableUsersCall(organizationId);
+      setAssignableUsers(users || []);
+    } catch (err: any) {
+      console.error("Error fetching assignable users:", err);
+      toast({
+        title: "Error",
+        description: err.message || "Failed to fetch assignable users",
+        variant: "destructive",
+        duration: 2000,
+      });
+      setAssignableUsers([]);
+    } finally {
+      setLoadingAssignableUsers(false);
+    }
+  };
+
   const handleAssignConversation = async (conversationId: string, userId: string) => {
     if (!onAssignUser) return;
     
     setAssigningConversation(conversationId);
     try {
       await onAssignUser(conversationId, userId);
+      // Only show success toast if assignment succeeds (errors are handled in AgentActivity)
       toast({
         title: "Success!",
         description: "Conversation assigned successfully",
         duration: 2000,
       });
     } catch (err) {
-      toast({
-        title: "Error",
-        description: "Failed to assign conversation",
-        variant: "destructive",
-        duration: 2000,
-      });
+      // Error toast is shown in AgentActivity, just log here
+      console.error("Error assigning conversation:", err);
     } finally {
       setAssigningConversation(null);
     }
   };
-
-  // Filter org users to get only agents/members
-  const assignableUsers = orgUsers.filter(u => {
-    const role = (u?.role || "").toLowerCase();
-    return role === "agent" || role === "member";
-  });
 
   return (
     <div className="flex-1 overflow-y-auto" style={{ scrollbarWidth: 'none' }}>
@@ -387,32 +404,46 @@ function ChatList({
                                 )}
                                 
                                 {/* Assignment Dropdown - Now shows for ALL conversations (assigned or unassigned) */}
-                                {assignableUsers.length > 0 && (
-                                  <TooltipProvider>
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <div onClick={(e) => e.stopPropagation()}>
-                                          <Select 
-                                            onValueChange={(userId) => handleAssignConversation(ticket.id, userId)}
-                                            disabled={assigningConversation === ticket.id}
+                                <TooltipProvider>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <div onClick={(e) => e.stopPropagation()}>
+                                        <Select 
+                                          onValueChange={(userId) => handleAssignConversation(ticket.id, userId)}
+                                          disabled={assigningConversation === ticket.id}
+                                          onOpenChange={(open) => {
+                                            if (open && organizationId) {
+                                              fetchAssignableUsers();
+                                            }
+                                          }}
+                                        >
+                                          <SelectTrigger 
+                                            className={`h-7 px-2 gap-1 text-xs font-medium border ${
+                                              selectedTicket?.id === ticket.id 
+                                                ? 'border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-700' 
+                                                : 'border-gray-300 bg-white hover:bg-gray-50 text-gray-700'
+                                            } ${assigningConversation === ticket.id ? 'opacity-50' : ''}`}
                                           >
-                                            <SelectTrigger 
-                                              className={`h-7 px-2 gap-1 text-xs font-medium border ${
-                                                selectedTicket?.id === ticket.id 
-                                                  ? 'border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-700' 
-                                                  : 'border-gray-300 bg-white hover:bg-gray-50 text-gray-700'
-                                              } ${assigningConversation === ticket.id ? 'opacity-50' : ''}`}
-                                            >
-                                              <UserPlus className={`h-3.5 w-3.5 ${
-                                                assigningConversation === ticket.id ? 'animate-pulse' : ''
-                                              }`} />
-                                              <span>{ticket.assigned_user ? 'Reassign' : 'Assign'}</span>
-                                            </SelectTrigger>
-                                            <SelectContent 
-                                              onClick={(e) => e.stopPropagation()}
-                                              className="z-[9999] max-h-[300px] overflow-y-auto"
-                                            >
-                                              {assignableUsers.map((user) => {
+                                            <UserPlus className={`h-3.5 w-3.5 ${
+                                              assigningConversation === ticket.id ? 'animate-pulse' : ''
+                                            }`} />
+                                            <span>{ticket.assigned_user ? 'Reassign' : 'Assign'}</span>
+                                          </SelectTrigger>
+                                          <SelectContent 
+                                            onClick={(e) => e.stopPropagation()}
+                                            className="z-[9999] max-h-[300px] overflow-y-auto"
+                                          >
+                                            {loadingAssignableUsers ? (
+                                              <div className="flex items-center justify-center py-4">
+                                                <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+                                                <span className="ml-2 text-xs text-gray-500">Loading users...</span>
+                                              </div>
+                                            ) : assignableUsers.length === 0 ? (
+                                              <div className="px-2 py-4 text-xs text-gray-500 text-center">
+                                                No available users found
+                                              </div>
+                                            ) : (
+                                              assignableUsers.map((user) => {
                                                 const userId = user?.user_id || user?.id;
                                                 const displayName = user?.full_name || user?.email || userId;
                                                 const isCurrentlyAssigned = ticket.assigned_user && 
@@ -427,21 +458,21 @@ function ChatList({
                                                     {displayName} {isCurrentlyAssigned ? '(Current)' : ''}
                                                   </SelectItem>
                                                 );
-                                              })}
-                                            </SelectContent>
-                                          </Select>
-                                        </div>
-                                      </TooltipTrigger>
-                                      <TooltipContent>
-                                        <p className="text-xs">
-                                          {ticket.assigned_user 
-                                            ? 'Reassign conversation to another team member' 
-                                            : 'Assign conversation to a team member'}
-                                        </p>
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  </TooltipProvider>
-                                )}
+                                              })
+                                            )}
+                                          </SelectContent>
+                                        </Select>
+                                      </div>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                      <p className="text-xs">
+                                        {ticket.assigned_user 
+                                          ? 'Reassign conversation to another team member' 
+                                          : 'Assign conversation to a team member'}
+                                      </p>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                </TooltipProvider>
                               </div>
                             )}
                           </div>

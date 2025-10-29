@@ -28,7 +28,7 @@ import { getInstagramAccountManager } from "../models/instagram-account.reposito
 import { MessengerRestService } from "./messenger-rest.service";
 import { userService } from "./user.service";
 import {conversationHandoffService} from "./conversation-handoff.service";
-import { LogAction } from "../models/conversation_transfer_log.repository";
+import { LogAction } from "../models/conversation-transfer-log.repository";
 
 class ConversationService {
 
@@ -257,7 +257,7 @@ class ConversationService {
       });
 
       if (!instagramAccountDetails.success) throw new Error("Failed to get Instagram account details");
-      const { name, username } = instagramAccountDetails.data;
+      const { name } = instagramAccountDetails.data;
       
       const createCustomer: CreateInstagramCustomer = {
         instagram_account_id: senderId,
@@ -382,7 +382,6 @@ class ConversationService {
       try {
 
         if (! isFollowedUp) {
-          console.log("conversation at the cron job ->", conversation);
 
           followUpConversationPromises.push( inngest.send({
               name: "conversation/follow-up",
