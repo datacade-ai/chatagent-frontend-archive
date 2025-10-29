@@ -163,6 +163,29 @@ export const SpecificConversationCall = async (
   return { data, error };
 };
 
+export const fetchAssignableUsersCall = async (organizationId: string) => {
+  try {
+    const res = await fetch('/api/home/redacted/assignable-users', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ organizationId }),
+    });
+
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => ({ error: 'Failed to fetch assignable users' }));
+      throw new Error(errorData.error || 'Failed to fetch assignable users');
+    }
+
+    const data = await res.json();
+    return data;
+  } catch (err: any) {
+    console.error("Error fetching assignable users:", err);
+    throw err;
+  }
+};
+
 export const AssignUserCall = async (
   conversationId: string, 
   userId: string, 
@@ -178,12 +201,28 @@ export const AssignUserCall = async (
         toUserId: userId,
         actionExecutorUserId
       }),
-    }).then((res) => res.json()).catch((err) => {
-      console.error("Error transferring conversation:", err);
+    });
+
+    const data = await res.json().catch((err) => {
+      console.error("Error parsing response:", err);
       return {
         error: "Failed to transfer conversation",
       };
     });
 
-  return res;
+    // Check HTTP response status
+    if (!res.ok) {
+      return {
+        error: data.error || `Failed to transfer conversation (${res.status})`,
+      };
+    }
+
+    // Check if response has error property
+    if (data.error) {
+      return {
+        error: data.error,
+      };
+    }
+
+    return data;
 };

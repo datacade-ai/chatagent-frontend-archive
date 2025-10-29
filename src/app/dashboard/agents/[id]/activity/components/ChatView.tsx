@@ -49,6 +49,8 @@ import Image from "next/image";
 import ToolCallView from "../../../../../../components/ToolCallView";
 import { AudioPlayer } from "../../../../../../components/chat-components/AudioPlayer";
 import { ImageMessage } from "../../../../../../components/chat-components/ImageMessage";
+import { useUser } from "@/app/context/UserContext";
+import { useUserStatus } from "@/contexts/UserStatusContext";
 
 interface Message {
   id: string;
@@ -95,6 +97,11 @@ export default function ChatView({
   const [isClosed, setIsClosed] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [channel, setChannel] = useState<string>("");
+  const [handedOffTo, setHandedOffTo] = useState<string | null>(null);
+  
+  // Get current user and status
+  const { user } = useUser();
+  const { userStatus } = useUserStatus();
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(
     null
   );
@@ -261,7 +268,7 @@ export default function ChatView({
       const supabase = createClient();
       const { data, error } = await supabase
         .from("conversations")
-        .select("status, is_closed")
+        .select("status, is_closed, handed_off_to")
         .eq("id", conversationId)
         .single();
 
@@ -272,6 +279,7 @@ export default function ChatView({
       if (data) {
         setConversationStatus(data.status);
         setIsClosed(data.is_closed || false);
+        setHandedOffTo(data.handed_off_to || null);
       }
     } catch (err) {
       console.error("Error fetching latest conversation status:", err);
@@ -448,7 +456,7 @@ export default function ChatView({
         const supabase = createClient();
         const { data, error: statusError } = await supabase
           .from("conversations")
-          .select("status, is_closed, channel")
+          .select("status, is_closed, channel, handed_off_to")
           .eq("id", conversationId)
           .single();
 
@@ -458,6 +466,7 @@ export default function ChatView({
           setConversationStatus(data.status);
           setIsClosed(data.is_closed || false);
           setChannel(data.channel || "");
+          setHandedOffTo(data.handed_off_to || null);
         }
       } catch (err) {
         console.error("Error fetching conversation status:", err);
@@ -667,12 +676,58 @@ export default function ChatView({
     checkSingleMessageForToolCalls,
   ]);
 
+  // Calculate if user can send messages based on conversation status, assignment, and user status
+  const canSendMessage = useMemo(() => {
+    // If conversation is closed, cannot send
+    if (isClosed) return false;
+    
+    // If conversation is in AI mode, can send (will trigger handoff)
+    if (conversationStatus !== "human") return true;
+    
+    // For human conversations, check if user is assigned
+    if (conversationStatus === "human") {
+      // Check if user is the assigned user
+      if (!user?.id || handedOffTo !== user.id) {
+        return false;
+      }
+      
+      // Check if user status is valid for sending messages
+      const invalidStatuses = ["offline", "onBreak", "unavailable"];
+      if (invalidStatuses.includes(userStatus)) {
+        return false;
+      }
+    }
+    
+    return true;
+  }, [isClosed, conversationStatus, handedOffTo, user?.id, userStatus]);
+
   const handleSendMessage = async () => {
-    if (!newMessage.trim() || isSending) return;
+    if (!newMessage.trim() || isSending || !canSendMessage) return;
 
     try {
       setIsSending(true);
       const supabase = createClient();
+
+      // Validate before sending if conversation is in human mode
+      if (conversationStatus === "human") {
+        // Check if user is the assigned user
+        if (!user?.id || handedOffTo !== user.id) {
+          toast.error("Only the assigned user can send messages in this conversation");
+          setIsSending(false);
+          return;
+        }
+        
+        // Check if user status is valid for sending messages
+        const invalidStatuses = ["offline", "onBreak", "unavailable"];
+        if (invalidStatuses.includes(userStatus)) {
+          const statusDisplay = userStatus === "offline" ? "offline" : 
+                               userStatus === "onBreak" ? "on break" : 
+                               "unavailable";
+          toast.error(`Cannot send messages while your status is ${statusDisplay}. Please update your status first.`);
+          setIsSending(false);
+          return;
+        }
+      }
 
       // Get conversation channel
       const { data: conversation } = await supabase
@@ -735,7 +790,8 @@ export default function ChatView({
       );
 
       if (!response.ok) {
-        throw new Error("Failed to send message");
+        const errorData = await response.json().catch(() => ({ error: "Failed to send message" }));
+        throw new Error(errorData.error || "Failed to send message");
       }
 
       const data = await response.json();
@@ -2090,68 +2146,89 @@ export default function ChatView({
               </div>
             ) : conversationStatus === "human" ? (
               <>
-                <div className="bg-blue-50 border border-blue-100 text-blue-700 px-4 py-2 rounded-lg text-sm flex items-center">
-                  <svg
-                    className="w-4 h-4 mr-2 flex-shrink-0"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M13 10V3L4 14h7v7l9-11h-7z"
-                    />
-                  </svg>
-                  <span>
-                    You are now handling this conversation as a human agent
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <textarea
-                      ref={textareaRef}
-                      value={newMessage}
-                      onChange={(e) => {
-                        setNewMessage(e.target.value);
-                        // Auto-resize logic
-                        e.target.style.height = "auto";
-                        e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
-                      }}
-                      placeholder="Type your message..."
-                      className="resize-none w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent transition-all duration-200 bg-gray-50 hover:bg-white min-h-[40px] overflow-y-auto"
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          handleSendMessage();
-                        }
-                      }}
-                      rows={1}
-                      disabled={isSending}
-                      style={{ scrollbarColor: "black" }}
-                    />
+                {/* Show blue banner only if user is the assigned user */}
+                {user?.id && handedOffTo === user.id && (
+                  <div className="bg-blue-50 border border-blue-100 text-blue-700 px-4 py-2 rounded-lg text-sm flex items-center">
+                    <svg
+                      className="w-4 h-4 mr-2 flex-shrink-0"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M13 10V3L4 14h7v7l9-11h-7z"
+                      />
+                    </svg>
+                    <span>
+                      You are now handling this conversation as a human agent
+                    </span>
                   </div>
-                  <Button
-                    onClick={handleSendMessage}
-                    disabled={!newMessage.trim() || isSending}
-                    className={`bg-black hover:bg-gray-800 text-white px-4 py-2.5 rounded-lg transition-colors duration-200 flex items-center gap-2 flex-shrink-0 ${
-                      isSending ? "opacity-70 cursor-not-allowed" : ""
-                    }`}
-                  >
-                    {isSending ? (
-                      <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
-                        <span className="hidden sm:inline">Sending...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Send className="h-4 w-4" />
-                        <span className="hidden sm:inline">Send</span>
-                      </>
-                    )}
-                  </Button>
-                </div>
+                )}
+
+                {/* Show take-over-style UI if user is not assigned */}
+                {(!user?.id || handedOffTo !== user.id) ? (
+                  <div className="bg-gray-50 rounded-lg p-4 text-center flex flex-col items-center gap-2">
+                    <p className="text-gray-600 text-sm">
+                      Only the assigned user can send messages in this conversation.
+                    </p>
+                  </div>
+                ) : !canSendMessage ? (
+                  /* Show status warning if user is assigned but has invalid status */
+                  <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-2 rounded-lg text-sm">
+                    <span>
+                      Cannot send messages while your status is {userStatus === "offline" ? "offline" : userStatus === "onBreak" ? "on break" : "unavailable"}. Please update your status first.
+                    </span>
+                  </div>
+                ) : (
+                  /* Show message input if user is assigned and can send */
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <textarea
+                        ref={textareaRef}
+                        value={newMessage}
+                        onChange={(e) => {
+                          setNewMessage(e.target.value);
+                          // Auto-resize logic
+                          e.target.style.height = "auto";
+                          e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
+                        }}
+                        placeholder="Type your message..."
+                        className="resize-none w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent transition-all duration-200 bg-gray-50 hover:bg-white min-h-[40px] overflow-y-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !e.shiftKey && canSendMessage) {
+                            e.preventDefault();
+                            handleSendMessage();
+                          }
+                        }}
+                        rows={1}
+                        disabled={isSending || !canSendMessage}
+                        style={{ scrollbarColor: "black" }}
+                      />
+                    </div>
+                    <Button
+                      onClick={handleSendMessage}
+                      disabled={!newMessage.trim() || isSending || !canSendMessage}
+                      className={`bg-black hover:bg-gray-800 text-white px-4 py-2.5 rounded-lg transition-colors duration-200 flex items-center gap-2 flex-shrink-0 ${
+                        isSending || !canSendMessage ? "opacity-70 cursor-not-allowed" : ""
+                      }`}
+                    >
+                      {isSending ? (
+                        <>
+                          <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                          <span className="hidden sm:inline">Sending...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-4 w-4" />
+                          <span className="hidden sm:inline">Send</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                )}
               </>
             ) : (
               <div className="bg-gray-50 rounded-lg p-4 text-center flex flex-col items-center gap-2">
