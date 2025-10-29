@@ -170,9 +170,11 @@ class ConversationHandoffService {
         ]);
     }
 
-    async rejectConversation(conversationId: string,organizationId: string, userId: string) { 
+    async rejectConversation(conversationId: string,organizationId: string, user: User) { 
         const conversationQueueManager = getConversationQueueManager(true);
         const conversationLogManager = getConversationLogManager(true);
+
+        const { user_id: userId } = user;
 
         const transferLog: Partial<ConversationLog> = {
             conversation_id: conversationId,
@@ -180,7 +182,10 @@ class ConversationHandoffService {
             to_user_id: userId
         }
 
-        await userService.makeUserOffline(userId);
+        if (user.status === UserStatus.AVAILABLE) {
+            await userService.makeUserOffline(userId);
+        }
+
         await conversationQueueManager.updateConversationQueue(conversationId, { status: ConversationQueueStatus.PENDING, last_offered_to: null, cut_off_time: null });
         await conversationLogManager.insertConversationLog(transferLog)
         await inngest.send({
@@ -311,7 +316,7 @@ export const offerConversation = inngest.createFunction(
         if ( ! user ) throw new Error("User not found");
 
         if ( user.status !== UserStatus.AVAILABLE ) {
-            await conversationHandoffService.rejectConversation(conversationQueue.conversation_id,organizationId, userId);
+            await conversationHandoffService.rejectConversation(conversationQueue.conversation_id,organizationId,user);
             return;
         }
 
@@ -379,7 +384,7 @@ export const offerConversation = inngest.createFunction(
             await conversationHandoffService.rejectConversation(
                 conversationQueue.conversation_id,
                 organizationId,
-                userId
+                user
             );
         }
     }
