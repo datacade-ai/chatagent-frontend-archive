@@ -430,4 +430,4 @@ export type CompositeTypes<
     : never;
 
 // User status type
-export type UserStatus = "online" | "offline" | "aux";
+export type UserStatus = "available" | "unavailable" | "offline" | "busy" | "onBreak";
