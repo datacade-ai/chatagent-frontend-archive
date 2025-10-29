@@ -5,7 +5,7 @@ import { APISource } from "@/enum/api.channel.enum";
 import { userService } from "./user.service";
 import { supabaseChannels } from "../models/supabase.channels";
 import { conversationTagService } from "./conversation-tag.service";
-import { ConversationLog, getConversationLogManager, LogAction } from "../models/conversation_transfer_log.repository";
+import { ConversationLog, getConversationLogManager, LogAction } from "../models/conversation-transfer-log.repository";
 import { User, UserRole, UserStatus  } from "../models/user.repository";
 import { inngest } from "@/inngest/client";
 import { createAdminClient } from "../../../supabase/server";
@@ -214,12 +214,12 @@ class ConversationHandoffService {
         return offeredConversations;
     }
 
-    async createConversationLog(conversationId: string, eventType: LogAction, actorId?: string) {
+    async createConversationLog(conversationId: string, eventType: LogAction, userId?: string) {
         const conversationLogManager = getConversationLogManager(true);
         const conversationTransferLog: Partial<ConversationLog> = {
             conversation_id: conversationId,
             event_type: eventType,
-            ...( actorId && { actor_id: actorId })
+            ...( userId && { to_user_id: userId })
         }
 
         await conversationLogManager.insertConversationLog(conversationTransferLog);
@@ -270,6 +270,7 @@ export const processConversationQueueByOrganization = inngest.createFunction(
           const userId = conversationHandoffService.pickMinUser(availableUsers, usersNotifiedCountMap);
           
           if (!userId) continue;
+          
           await conversationQueueManager.updateConversationQueue(conversation_id, {
                 status: ConversationQueueStatus.OFFERED,
                 last_offered_to: userId
