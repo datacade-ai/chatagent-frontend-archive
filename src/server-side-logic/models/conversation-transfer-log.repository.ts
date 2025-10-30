@@ -4,6 +4,7 @@ export enum  LogAction{
     CREATED = "created",
     OFFERED = "offered",
     OFFERED_EXPIRED = "offered_expired",
+    OFFERED_CANCELLED = "offered_cancelled_by_system",
     REASSIGN = "reassigned",
     PICKED = "picked",
     QUEUED = "queued",
@@ -18,6 +19,7 @@ export interface ConversationLog {
     actor_id:string;
     created_at:Date;
     event_type:LogAction;
+    metadata: Object
 }
 
 class ConversationLogRepository extends BaseManager<ConversationLog> {

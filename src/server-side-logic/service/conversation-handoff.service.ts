@@ -47,10 +47,15 @@ class ConversationHandoffService {
 
         const { organization_id: organizationId } = conversation;
         await conversationQueueManager.insertConversationQueue(conversationId, organizationId)
-
+        const { totalCapacity, totalCapacityAvailable } = await userService.totalCapacityOfOrganization(organizationId);
+    
         const conversationTransferLog: Partial<ConversationLog> = {
             conversation_id: conversationId,
-            event_type: LogAction.QUEUED
+            event_type: LogAction.QUEUED,
+            metadata: {
+                totalCapacity,
+                totalCapacityAvailable
+            }
         }
     
         await Promise.all([
@@ -178,7 +183,7 @@ class ConversationHandoffService {
 
         const transferLog: Partial<ConversationLog> = {
             conversation_id: conversationId,
-            event_type: LogAction.OFFERED_EXPIRED,
+            event_type: user.status === UserStatus.AVAILABLE ? LogAction.OFFERED_EXPIRED : LogAction.OFFERED_CANCELLED,
             to_user_id: userId
         }
 
