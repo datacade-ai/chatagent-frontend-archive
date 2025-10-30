@@ -1747,7 +1747,7 @@ export default function ChatView({
                     </div>
                   </>
                 )}
-                {conversationStatus === "human" && !isClosed && (
+                {conversationStatus === "human" && !isClosed && user?.id && handedOffTo === user.id && (
                   <Button
                     variant="outline"
                     size="sm"
