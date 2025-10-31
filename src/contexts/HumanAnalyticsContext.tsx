@@ -22,6 +22,7 @@ export interface AvgTimeInQueuePoint {
 
 export interface AgentConversationStat {
   user_id: string | null;
+  name?: string | null;
   total_offered: number;
   total_expired: number;
   total_picked: number;
