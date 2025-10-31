@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "../../../../../supabase/server";
 import { convertToUTC, isIsoDateString } from "@/utils/time-conversion";
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   try {
     // Use auth client to get the caller and their organization
