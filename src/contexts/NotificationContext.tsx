@@ -15,6 +15,7 @@ interface NotificationPayload {
 
 interface NotificationContextType {
   isConnected: boolean;
+  setOnHandoffNotification?: (callback: (() => void) | undefined) => void;
 }
 
 const NotificationContext = createContext<NotificationContextType | null>(null);
@@ -47,6 +48,7 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const processingConversations = useRef<Set<string>>(new Set());
   const activeDesktopNotifications = useRef<Map<string, Notification>>(new Map());
+  const onHandoffNotificationRef = useRef<(() => void) | undefined>(undefined);
   
   // Get notification permission state
   const { permission, isSupported, requestPermission } = useNotificationPermission();
@@ -336,6 +338,10 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
             case 'human-handoff':
               title = 'Human Handoff Request';
               message = `A conversation requires human assistance. Conversation ID: ${notificationData.conversationId}`;
+              // Trigger handoff notification callback if registered
+              if (onHandoffNotificationRef.current) {
+                onHandoffNotificationRef.current();
+              }
               break;
               
             case 'closed-conversation':
@@ -385,8 +391,13 @@ console.log('----new-notification-was-recieved', notificationData);
     };
   }, []);
 
+  const setOnHandoffNotification = useCallback((callback: (() => void) | undefined) => {
+    onHandoffNotificationRef.current = callback;
+  }, []);
+
   const contextValue: NotificationContextType = {
     isConnected,
+    setOnHandoffNotification,
   };
 
   return (

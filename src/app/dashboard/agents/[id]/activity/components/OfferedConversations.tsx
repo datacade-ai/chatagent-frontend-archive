@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Clock, CheckCircle } from "lucide-react";
 import Image from "next/image";
 import { OfferedConversation } from "@/server-side-logic/interface/offered-conversation.interface";
+import { useNotificationContext } from "@/contexts/NotificationContext";
 
 interface OfferedConversationsProps {
   userId: string;
@@ -23,40 +24,48 @@ export default function OfferedConversations({ userId }: OfferedConversationsPro
   const [acceptingConversation, setAcceptingConversation] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
+  const { setOnHandoffNotification } = useNotificationContext();
 
-  useEffect(() => {
+  const calculateRemainingTime = (cutOffTime: Date): number => {
+    const now = new Date();
+    const cutoff = new Date(cutOffTime);
+    const diff = Math.max(0, cutoff.getTime() - now.getTime());
+    return Math.floor(diff / 1000); // Return seconds
+  };
+
+  const fetchOfferedConversations = useCallback(async () => {
     if (!userId) {
       setIsLoading(false);
       return;
     }
 
-    const fetchOfferedConversations = async () => {
-      setIsLoading(true);
-      try {
-        const response = await fetch(
-          `/api/conversation/protected/offered-conversation?userId=${userId}`
-        );
-        
-        if (!response.ok) {
-          throw new Error("Failed to fetch offered conversations");
-        }
-
-        const data = await response.json();
-        const conversations = (data.offeredConversations || []).map((conv: OfferedConversation) => ({
-          ...conv,
-          remainingTime: calculateRemainingTime(conv.cutOffTime),
-          isExpired: false,
-          isRemoving: false,
-        }));
-
-        setOfferedConversations(conversations);
-      } catch (error) {
-        console.error("Error fetching offered conversations:", error);
-      } finally {
-        setIsLoading(false);
+    setIsLoading(true);
+    try {
+      const response = await fetch(
+        `/api/conversation/protected/offered-conversation?userId=${userId}`
+      );
+      
+      if (!response.ok) {
+        throw new Error("Failed to fetch offered conversations");
       }
-    };
 
+      const data = await response.json();
+      const conversations = (data.offeredConversations || []).map((conv: OfferedConversation) => ({
+        ...conv,
+        remainingTime: calculateRemainingTime(conv.cutOffTime),
+        isExpired: false,
+        isRemoving: false,
+      }));
+
+      setOfferedConversations(conversations);
+    } catch (error) {
+      console.error("Error fetching offered conversations:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [userId]);
+
+  useEffect(() => {
     fetchOfferedConversations();
 
     // Update timers every second
@@ -103,14 +112,22 @@ export default function OfferedConversations({ userId }: OfferedConversationsPro
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [userId, toast]);
+  }, [fetchOfferedConversations, toast]);
 
-  const calculateRemainingTime = (cutOffTime: Date): number => {
-    const now = new Date();
-    const cutoff = new Date(cutOffTime);
-    const diff = Math.max(0, cutoff.getTime() - now.getTime());
-    return Math.floor(diff / 1000); // Return seconds
-  };
+  // Subscribe to handoff notifications to trigger refetch
+  useEffect(() => {
+    if (!setOnHandoffNotification) return;
+
+    // Set up the callback to refetch when handoff notification is received
+    setOnHandoffNotification(() => {
+      fetchOfferedConversations();
+    });
+
+    // Cleanup: remove callback when component unmounts
+    return () => {
+      setOnHandoffNotification(undefined);
+    };
+  }, [setOnHandoffNotification, fetchOfferedConversations]);
 
   const formatTime = (seconds: number): string => {
     if (seconds <= 0) return "00:00";
