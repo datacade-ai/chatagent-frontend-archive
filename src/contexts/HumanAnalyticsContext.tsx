@@ -47,6 +47,20 @@ interface HumanAnalyticsContextValue {
   avgTimeInQueuePerHour: AvgTimeInQueuePoint[];
   agentConversationStats: AgentConversationStat[];
   userMetrics: UserMetric[];
+  // Refresh functions
+  refreshHourlyCapacity: () => Promise<void>;
+  refreshAvgRejections: () => Promise<void>;
+  refreshAvgTimeInQueue: () => Promise<void>;
+  refreshAgentConversationStats: () => Promise<void>;
+  refreshUserMetrics: (userId?: string) => Promise<void>;
+  // Per-metric loading states
+  loadingStates: {
+    hourlyCapacity: boolean;
+    avgRejections: boolean;
+    avgTimeInQueue: boolean;
+    agentConversationStats: boolean;
+    userMetrics: boolean;
+  };
 }
 
 const HumanAnalyticsContext = createContext<HumanAnalyticsContextValue | undefined>(undefined);
