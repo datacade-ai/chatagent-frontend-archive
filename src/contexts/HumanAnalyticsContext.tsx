@@ -28,6 +28,14 @@ export interface AgentConversationStat {
   total_closed: number;
 }
 
+export interface UserMetric {
+  user_id: string;
+  chats_resolved: number | null;
+  avg_response_time_per_human: string | number | null; // Duration in PostgreSQL interval format or seconds
+  resolution_time_human: string | number | null; // Duration in PostgreSQL interval format or seconds
+  user_occupancy: number | null;
+}
+
 interface HumanAnalyticsContextValue {
   dateRange: DateRangeValue;
   setDateRange: (range: DateRangeValue) => void;
@@ -37,6 +45,7 @@ interface HumanAnalyticsContextValue {
   avgRejectionsPerHour: AvgRejectionsPoint[];
   avgTimeInQueuePerHour: AvgTimeInQueuePoint[];
   agentConversationStats: AgentConversationStat[];
+  userMetrics: UserMetric[];
 }
 
 const HumanAnalyticsContext = createContext<HumanAnalyticsContextValue | undefined>(undefined);
