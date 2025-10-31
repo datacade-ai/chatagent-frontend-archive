@@ -102,7 +102,7 @@ class ConversationHandoffService {
 
         const conversation = await conversationService.getConversationById(conversationId);
 
-        if (! conversation || conversation.status === ConversationStatus.HUMAN ) throw new Error("Conversation not found");
+        if (! conversation || conversation.handed_off_to ) throw new Error("Conversation not found");
 
         const {  channel, organization_id } = conversation;
 
