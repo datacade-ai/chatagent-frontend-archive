@@ -736,27 +736,6 @@ export default function ChatView({
         .eq("id", conversationId)
         .single();
 
-      // If conversation is in AI mode, switch to human mode
-      if (conversationStatus !== "human") {
-        const response = await fetch(
-          "/api/conversation/protected/human-handoff",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              conversationId,
-            }),
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error("Failed to switch to human mode");
-        }
-
-        setConversationStatus("human");
-      }
 
       // Create a temporary message ID to track this specific message
       const tempMessageId = `temp-human-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -835,7 +814,7 @@ export default function ChatView({
 
       // Update the conversation status to 'human'
       const response = await fetch(
-        "/api/conversation/protected/human-handoff",
+        "/api/conversation/protected/takeover-conversation",
         {
           method: "POST",
           headers: {

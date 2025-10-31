@@ -43,7 +43,7 @@ class ConversationHandoffService {
         const conversationLogManager = getConversationLogManager(true);
         const conversation = await conversationService.getConversationById(conversationId);
 
-        if ( ! conversation) throw new Error("Conversation not found");
+        if ( ! conversation || conversation.channel === ConversationChannel.PLAYGROUND ) return;
 
         const { organization_id: organizationId } = conversation;
         await conversationQueueManager.insertConversationQueue(conversationId, organizationId)
@@ -102,7 +102,7 @@ class ConversationHandoffService {
 
         const conversation = await conversationService.getConversationById(conversationId);
 
-        if (! conversation) throw new Error("Conversation not found");
+        if (! conversation || conversation.status === ConversationStatus.HUMAN ) throw new Error("Conversation not found");
 
         const {  channel, organization_id } = conversation;
 

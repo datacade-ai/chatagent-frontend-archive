@@ -328,6 +328,7 @@ class ConversationService {
     }
 
     const conversation = await manager.getConversationById(conversationId);
+    
     if (!conversation) throw new Error("Conversation not found");
 
     const { is_closed, channel, organization_id, handed_off_to } = conversation;
