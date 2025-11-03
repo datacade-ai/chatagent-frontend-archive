@@ -61,6 +61,7 @@ interface HumanAnalyticsContextValue {
   avgTimeInQueue: number | null;
   avgHandlingTime: number | null;
   avgResponseTime: number | null;
+  conversationsResolved: number | null;
   // Refresh functions
   refreshCapacity: () => Promise<void>;
   refreshQueuedPerPeriod: () => Promise<void>;
@@ -72,6 +73,7 @@ interface HumanAnalyticsContextValue {
   refreshTotalAvgTimeInQueue: () => Promise<void>;
   refreshAvgHandlingTime: () => Promise<void>;
   refreshAvgResponseTimePerOrg: () => Promise<void>;
+  refreshConversationsResolved: () => Promise<void>;
   // Per-metric loading states
   loadingStates: {
     capacity: boolean;
@@ -84,6 +86,7 @@ interface HumanAnalyticsContextValue {
     avgTimeInQueueMetric: boolean;
     avgHandlingTime: boolean;
     avgResponseTime: boolean;
+    conversationsResolved: boolean;
   };
 }
 
