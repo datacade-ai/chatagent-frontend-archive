@@ -3,16 +3,20 @@
 import React, { createContext, useContext } from "react";
 import { DateRangeValue } from "@/components/ui/date-range-picker";
 
-export interface HourlyCapacityPoint {
-  bucket_hour: string;
+export interface CapacityPoint {
+  period: string;
   total_capacity: number | null;
   total_capacity_available: number | null;
-  total_queued: number;
+}
+
+export interface QueuedPerPeriodPoint {
+  period: string;
+  conversations: number;
 }
 
 export interface AvgRejectionsPoint {
   bucket_hour: string;
-  avg_rejections_per_conversation: number | null;
+  rejections_count: number | null;
 }
 
 export interface AvgTimeInQueuePoint {
@@ -47,27 +51,42 @@ interface HumanAnalyticsContextValue {
   setDateRange: (range: DateRangeValue) => void;
   isLoading: boolean;
   error: string | null;
-  hourlyCapacity: HourlyCapacityPoint[];
+  capacity: CapacityPoint[];
+  queuedPerPeriod: QueuedPerPeriodPoint[];
   avgRejectionsPerHour: AvgRejectionsPoint[];
   avgTimeInQueuePerHour: AvgTimeInQueuePoint[];
   agentConversationStats: AgentConversationStat[];
   userMetrics: UserMetric[];
   userStatusTime: Record<string, StatusTimeData[]>; // Maps user_id to status data array
+  avgTimeInQueue: number | null;
+  avgHandlingTime: number | null;
+  avgResponseTime: number | null;
+  conversationsResolved: number | null;
   // Refresh functions
-  refreshHourlyCapacity: () => Promise<void>;
+  refreshCapacity: () => Promise<void>;
+  refreshQueuedPerPeriod: () => Promise<void>;
   refreshAvgRejections: () => Promise<void>;
   refreshAvgTimeInQueue: () => Promise<void>;
   refreshAgentConversationStats: () => Promise<void>;
   refreshUserMetrics: (userId?: string) => Promise<void>;
   refreshUserStatusTime: () => Promise<void>;
+  refreshTotalAvgTimeInQueue: () => Promise<void>;
+  refreshAvgHandlingTime: () => Promise<void>;
+  refreshAvgResponseTimePerOrg: () => Promise<void>;
+  refreshConversationsResolved: () => Promise<void>;
   // Per-metric loading states
   loadingStates: {
-    hourlyCapacity: boolean;
+    capacity: boolean;
+    queuedPerPeriod: boolean;
     avgRejections: boolean;
     avgTimeInQueue: boolean;
     agentConversationStats: boolean;
     userMetrics: boolean;
     userStatusTime: boolean;
+    avgTimeInQueueMetric: boolean;
+    avgHandlingTime: boolean;
+    avgResponseTime: boolean;
+    conversationsResolved: boolean;
   };
 }
 
