@@ -37,6 +37,11 @@ export interface UserMetric {
   user_occupancy: number | null;
 }
 
+export interface StatusTimeData {
+  status: string;
+  time_in_status: string;
+}
+
 interface HumanAnalyticsContextValue {
   dateRange: DateRangeValue;
   setDateRange: (range: DateRangeValue) => void;
@@ -47,12 +52,14 @@ interface HumanAnalyticsContextValue {
   avgTimeInQueuePerHour: AvgTimeInQueuePoint[];
   agentConversationStats: AgentConversationStat[];
   userMetrics: UserMetric[];
+  userStatusTime: Record<string, StatusTimeData[]>; // Maps user_id to status data array
   // Refresh functions
   refreshHourlyCapacity: () => Promise<void>;
   refreshAvgRejections: () => Promise<void>;
   refreshAvgTimeInQueue: () => Promise<void>;
   refreshAgentConversationStats: () => Promise<void>;
   refreshUserMetrics: (userId?: string) => Promise<void>;
+  refreshUserStatusTime: () => Promise<void>;
   // Per-metric loading states
   loadingStates: {
     hourlyCapacity: boolean;
@@ -60,6 +67,7 @@ interface HumanAnalyticsContextValue {
     avgTimeInQueue: boolean;
     agentConversationStats: boolean;
     userMetrics: boolean;
+    userStatusTime: boolean;
   };
 }
 
