@@ -22,34 +22,34 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
-    const p_start_time_raw = searchParams.get("p_start_time");
-    const p_end_time_raw = searchParams.get("p_end_time");
+    const p_from_date_raw = searchParams.get("p_from_date");
+    const p_to_date_raw = searchParams.get("p_to_date");
 
-    if (!isIsoDateString(p_start_time_raw) || !isIsoDateString(p_end_time_raw)) {
+    if (!isIsoDateString(p_from_date_raw) || !isIsoDateString(p_to_date_raw)) {
       return NextResponse.json({ error: "Invalid or missing date range" }, { status: 400 });
     }
 
     // Convert local time to UTC
-    const p_start_time = convertToUTC(p_start_time_raw);
-    const p_end_time = convertToUTC(p_end_time_raw);
+    const p_from_date = convertToUTC(p_from_date_raw);
+    const p_to_date = convertToUTC(p_to_date_raw);
 
     const admin = createAdminClient();
-    const { data, error } = await admin.rpc("get_avg_offered_expired_per_hour", {
-      p_start_time,
-      p_end_time,
+    const { data, error } = await admin.rpc("avg_response_time_per_org", {
       p_organization_id: organizationId,
+      p_from_date,
+      p_to_date,
+      p_channel: null,
     });
 
     if (error) {
-      console.error("[RPC Error:get_avg_expired_per_hour]", error);
+      console.error("[RPC Error:avg_response_time_per_org]", error);
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ data: data ?? [] });
+    return NextResponse.json({ data: data ?? null });
   } catch (e: any) {
-    console.error("[HumanAnalytics:AvgExpiredPerHour]", e);
+    console.error("[HumanAnalytics:AvgResponseTimePerOrg]", e);
     return NextResponse.json({ error: e?.message || "Unexpected error" }, { status: 500 });
   }
 }
-
 

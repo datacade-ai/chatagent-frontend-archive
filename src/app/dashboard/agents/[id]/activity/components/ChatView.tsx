@@ -701,6 +701,18 @@ export default function ChatView({
     return true;
   }, [isClosed, conversationStatus, handedOffTo, user?.id, userStatus]);
 
+  // Calculate if user can take over conversation (must be admin/owner and status must be available)
+  const canTakeOver = useMemo(() => {
+    // Check if user has admin or owner role
+    const userRole = user?.user_metadata?.role;
+    const isAdminOrOwner = userRole === "admin" || userRole === "owner";
+    
+    // Check if user status is available
+    const isStatusAvailable = userStatus === "available";
+    
+    return isAdminOrOwner && isStatusAvailable;
+  }, [user?.user_metadata?.role, userStatus]);
+
   const handleSendMessage = async () => {
     if (!newMessage.trim() || isSending || !canSendMessage) return;
 
@@ -809,6 +821,7 @@ export default function ChatView({
 
       if (!conversation) {
         console.error("Conversation not found");
+        toast.error("Conversation not found");
         return;
       }
 
@@ -823,15 +836,18 @@ export default function ChatView({
           body: JSON.stringify({ conversationId: ticketId }),
         }
       );
-      if (error) {
-        console.error("Error taking over conversation:", error);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ error: "Failed to take over conversation" }));
+        toast.error(errorData.error || "Failed to take over conversation");
         return;
       }
 
       // Update local state immediately
       setConversationStatus("human");
-    } catch (err) {
+    } catch (err: any) {
       console.error("Unexpected error taking over conversation:", err);
+      toast.error(err.message || "An unexpected error occurred while taking over the conversation");
     } finally {
       setTakingOver(false);
     }
@@ -2214,16 +2230,22 @@ export default function ChatView({
                 <p className="text-gray-600 text-sm">
                   This conversation is currently handled by AI.
                 </p>
-                <Button
-                  onClick={(e) => handleTakeOver(conversationId, e)}
-                  disabled={takingOver}
-                >
-                  {takingOver ? (
-                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
-                  ) : (
-                    "Take over"
-                  )}
-                </Button>
+                {canTakeOver ? (
+                  <Button
+                    onClick={(e) => handleTakeOver(conversationId, e)}
+                    disabled={takingOver}
+                  >
+                    {takingOver ? (
+                      <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                    ) : (
+                      "Take over"
+                    )}
+                  </Button>
+                ) : (
+                  <p className="text-sm text-gray-500">
+                    Only admins and owners with available status can take over conversations.
+                  </p>
+                )}
               </div>
             )}
           </div>

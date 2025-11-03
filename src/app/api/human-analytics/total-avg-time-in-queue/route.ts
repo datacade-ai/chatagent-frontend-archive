@@ -6,7 +6,6 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   try {
-    // Use auth client to get the caller and their organization
     const authClient = await createClient();
     const {
       data: { user },
@@ -34,24 +33,22 @@ export async function GET(req: NextRequest) {
     const p_start_time = convertToUTC(p_start_time_raw);
     const p_end_time = convertToUTC(p_end_time_raw);
 
-    // Use admin client for RPC to avoid RLS blocking aggregated results
     const admin = createAdminClient();
-    const { data, error } = await admin.rpc("get_hourly_queue_capacity", {
+    const { data, error } = await admin.rpc("get_total_avg_time_in_queue", {
       p_start_time,
       p_end_time,
       p_organization_id: organizationId,
     });
 
     if (error) {
-      console.error("[RPC Error:get_hourly_queue_capacity]", error);
+      console.error("[RPC Error:get_total_avg_time_in_queue]", error);
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ data: data ?? [] });
+    return NextResponse.json({ data: data ?? null });
   } catch (e: any) {
-    console.error("[HumanAnalytics:HourlyCapacity]", e);
+    console.error("[HumanAnalytics:TotalAvgTimeInQueue]", e);
     return NextResponse.json({ error: e?.message || "Unexpected error" }, { status: 500 });
   }
 }
-
 
