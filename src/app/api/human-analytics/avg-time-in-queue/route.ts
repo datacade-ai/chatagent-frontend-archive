@@ -38,6 +38,7 @@ export async function GET(req: NextRequest) {
       p_start_time,
       p_end_time,
       p_organization_id: organizationId,
+      p_period: "hour",
     });
 
     if (error) {
