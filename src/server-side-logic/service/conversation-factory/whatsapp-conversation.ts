@@ -11,6 +11,8 @@ import { WhatsappMediaMetadata } from "../fast-api.rest-api.service";
 import { waitUntil } from "@vercel/functions";
 import { createAdminClient } from "../../../../supabase/server";
 import { NotificationOptions } from "./base.conversation";
+import { conversationService } from "../conversation.service";
+import { conversationHandoffService } from "../conversation-handoff.service";
 
 interface PhoneNumberFormatRules {
   includePlusPrefix: boolean;
@@ -80,7 +82,7 @@ export class WhatsappConversation extends BaseConversation {
                     });
             }
 
-            else if ( [ MessageType.IMAGE, MessageType.AUDIO ].includes(messageType) && mediaId && this.phoneNumberId ) {
+            else if ( [ MessageType.IMAGE, MessageType.AUDIO, MessageType.VIDEO, MessageType.DOCUMENT ].includes(messageType) && mediaId && this.phoneNumberId ) {
                const mediaUpload = await WhatsAppService.uploadMedia({ mediaId,accessToken, organizationId, mediaType: messageType })
                 this.messages.push({
                     channel: this.channel,
@@ -118,7 +120,7 @@ export class WhatsappConversation extends BaseConversation {
       await WhatsAppService.sendMessage(payload);
     }
 
-    async processIcomingMessages(conversation:Conversation,metadata:object): Promise<ConversationDetail> {
+    async processIcomingMessages(conversation:Conversation,metadata:object): Promise<ConversationDetail | null > {
         if (!this.whatsappAccount || !this.customerPhone || !this.phoneNumberId ) throw new Error("Whatsapp account, customer phone and phone number id are required");
 
         const { id } = this.messages[this.messages.length - 1]?.metadata as WhatsappMediaMetadata
@@ -134,6 +136,11 @@ export class WhatsappConversation extends BaseConversation {
         }
 
         waitUntil(this.processIncomingMessages(conversation))
+        if (this.messages.some(message => [MessageType.DOCUMENT, MessageType.VIDEO].includes(message.messageType))){
+            await conversationHandoffService.addConversationToQueue(conversation.id)
+            conversation.status = ConversationStatus.HUMAN;
+        }
+        
         const aiConversationDetail = await this.trasnferMessagesToAI(conversation, conversation.agent_id, metadata)
 
         if ( conversation.status === ConversationStatus.AI  && aiConversationDetail ) {
@@ -147,7 +154,7 @@ export class WhatsappConversation extends BaseConversation {
 
         waitUntil(this.removeMessagesFromCache( this.phoneNumberId, this.customerPhone, ids))
     
-        return aiConversationDetail as ConversationDetail
+        return aiConversationDetail;
     }
   
     async sendNotificationToChannel( text: string, conversationId: string, options?:NotificationOptions ) {

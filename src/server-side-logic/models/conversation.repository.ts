@@ -2,6 +2,7 @@ import { BaseManager } from "./baseManager";
 import { ConversationDetail } from "./conversation-detail.repository";
 import { Agent } from "./agent.repository";
 import { Customer } from "./customer.repository";
+import { Organization } from "./organization.repository";
 
 export enum ConversationStatus {
   AI = "AI",
@@ -49,6 +50,7 @@ export interface Conversation {
   sentiment: string;
   is_followed_up: boolean;
   is_followed_up_date: Date | null;
+  organization:Organization;
 }
 
 export interface CreateConversation {
@@ -93,33 +95,6 @@ export class ConversationManager extends BaseManager<Conversation> {
     conversation: Partial<Conversation>
   ) {
     return this.update({ id: conversationId }, conversation);
-  }
-
-  async getUserHandedOffCount(userId: string): Promise<number> {
-    const client = await this.getClient();
-
-    const { data, error } = await client
-      .from("users")
-      .select("handed_off_count")
-      .eq("user_id", userId)
-      .single();
-
-    if (error) throw error;
-    return data.handed_off_count || 0;
-  }
-
-  async updateUserHandedOffCount(
-    userId: string,
-    newCount: number
-  ): Promise<void> {
-    const client = await this.getClient();
-
-    const { error } = await client
-      .from("users")
-      .update({ handed_off_count: newCount })
-      .eq("user_id", userId);
-
-    if (error) throw error;
   }
 
   async getOpenConversations() {
@@ -210,29 +185,6 @@ export class ConversationManager extends BaseManager<Conversation> {
     if (error) return null;
     return data as Conversation;
   }
-
-  async findLeastLoadedUser(organizationId: string): Promise<string> {
-    const client = await this.getClient();
-
-    const { data, error } = await client
-      .from("users")
-      .select("user_id")
-      .eq("organization_id", organizationId)
-      .eq("status", "online")
-      .not("role", "in", "(owner,admin)")
-      .order("handed_off_count", { ascending: true, nullsFirst: true })
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle();
-
-    if (error) throw error;
-    if (!data) throw new Error("No available users found for assignment");
-
-    return data.user_id;
-  }
-
-  
-  
 }
 
 export function getConversationManager(isAdmin: boolean = false) {

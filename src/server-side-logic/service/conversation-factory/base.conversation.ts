@@ -17,7 +17,7 @@ export abstract class BaseConversation {
     abstract messages: Message[];
 
     abstract mapIncomingPayload(raw?: unknown): Promise<void>;
-    abstract processIcomingMessages(conversation:Conversation,metadata:object): Promise<ConversationDetail>;
+    abstract processIcomingMessages(conversation:Conversation,metadata:object): Promise<ConversationDetail | null>;
     abstract sendMessageToChannel(detail: ConversationDetail): Promise<void>;
     abstract sendNotificationToChannel(text: string, conversationId: string, options?:NotificationOptions ): Promise<void>;
     abstract sendHumanMessageToChannel(detail: ConversationDetail): Promise<void>;
@@ -84,14 +84,17 @@ export abstract class BaseConversation {
     async trasnferMessagesToAI( conversation: Conversation, agentId: string, metadata:object = {} ) {
       let messageType:MessageType = MessageType.TEXT;
       let structuredResponse:Object = {};
+
       if (conversation.status !== ConversationStatus.AI) return null;
+
       let toolsUsed:ToolUsed[] = [];
+
       const conversationId = conversation.id;
       const aiCallStart = Date.now()
       const ai = await this.forwardMessagesToAI( agentId,this.messages, metadata, conversationId);
 
-      for (const tool of ai.tools_used)
-        {console.log("tool", tool)
+      for (const tool of ai.tools_used){
+          
           if ( tool.name === 'render_table'){
             messageType = MessageType.TABLE;
             structuredResponse = JSON.parse(tool.request as string) as Object;
@@ -99,7 +102,7 @@ export abstract class BaseConversation {
           }
         
           toolsUsed.push(tool)
-        }
+      }
     
       const aiCallEnd = Date.now()
       

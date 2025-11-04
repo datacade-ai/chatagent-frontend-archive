@@ -97,7 +97,7 @@ export class MessengerConversation extends BaseConversation {
       await MessengerRestService.sendMessage(payload);
     }
 
-    async processIcomingMessages(conversation:Conversation,metadata:object): Promise<ConversationDetail> {        
+    async processIcomingMessages(conversation:Conversation,metadata:object): Promise<ConversationDetail | null > {        
         if (!this.messengerAccount) throw new Error("Messenger account not found");
 
         if (conversation.status === ConversationStatus.AI) {
@@ -134,7 +134,7 @@ export class MessengerConversation extends BaseConversation {
 
         waitUntil(this.removeMessagesFromCache(this.messengerPageId, this.senderId, ids))
 
-        return aiConversationDetail as ConversationDetail
+        return aiConversationDetail
     }
   
     async sendNotificationToChannel( text: string, conversationId: string, options?:NotificationOptions ) {

@@ -4,7 +4,7 @@ import { APISource } from "@/enum/api.channel.enum";
 
 export async function POST(request: NextRequest) {
     try {
-        const { conversationId, isClosed } = await request.json()
+        const { conversationId, isClosed, isHuman } = await request.json()
 
         if ( !conversationId || !isClosed ) {
             return NextResponse.json(
@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
                 { status: 400 }
             );
         }
-        const result = await conversationService.changeConversationResolution(conversationId, isClosed, APISource.INTERNAL)
+        const result = await conversationService.changeConversationResolution(conversationId, isClosed, isHuman ? APISource.USER : APISource.INTERNAL )
         return NextResponse.json(result);
     } catch (error: any) {
         console.error("Error in human message API:", error);

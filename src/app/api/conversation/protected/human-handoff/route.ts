@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { conversationService } from "@/server-side-logic/service/conversation.service";
+import { conversationHandoffService } from "@/server-side-logic/service/conversation-handoff.service";
 import { APISource } from "@/enum/api.channel.enum";
 import { createClient } from "../../../../../../supabase/server";
 
@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        // Get current user ID from session
+    
         const supabase = await createClient();
         const { data: { session } } = await supabase.auth.getSession();
 
@@ -28,9 +28,9 @@ export async function POST(request: NextRequest) {
 
         const userId = session.user.id;
         
-        const result = await conversationService.changeStatusToHuman( conversationId, APISource.USER, userId );
+        await conversationHandoffService.handleConversationAcceptance( conversationId, APISource.USER, userId );
         
-        return NextResponse.json(result);
+        return NextResponse.json({ message: "Conversation accepted successfully" });
     } catch (error: any) {
         console.error("Error in human handoff API:", error);
         return NextResponse.json(

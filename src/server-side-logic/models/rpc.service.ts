@@ -41,6 +41,10 @@ class RpcService {
         if (error) throw error
         return data[0] as unknown as { messenger_account: MessengerAccount, customer:Customer , conversation:Conversation }
     }
+
+    async updateUserHandOffCount(userId:string, delta:number){
+        await this.supabase.rpc('update_handoff_count', { p_user_id:userId, p_delta:delta });
+    }
 }
 
 export const rpcService = new RpcService()  
