@@ -61,10 +61,10 @@ export class WidgetConversation extends BaseConversation {
       });
   }
 
-  async processIcomingMessages(conversation:Conversation): Promise<ConversationDetail> {
+  async processIcomingMessages(conversation:Conversation): Promise<ConversationDetail | null > {
     waitUntil(this.processIncomingMessages(conversation))
     const aiConversationDetail = await this.trasnferMessagesToAI(conversation, conversation.agent_id,this.metadata)
-    return aiConversationDetail as ConversationDetail
+    return aiConversationDetail
   }
   
   async sendMessageToChannel(detail: ConversationDetail) {

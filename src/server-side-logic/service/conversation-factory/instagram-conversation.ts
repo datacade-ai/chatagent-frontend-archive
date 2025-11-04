@@ -103,12 +103,12 @@ export class InstagramConversation extends BaseConversation {
         await InstagramService.sendInstagramMessage(payload);
     }
 
-    async processIcomingMessages(conversation: Conversation): Promise<ConversationDetail> {
+    async processIcomingMessages(conversation: Conversation): Promise<ConversationDetail | null > {
         if (!this.instagramAccount || !this.senderId || !this.instagramAccountId) throw new Error("Instagram account, sender ID and instagram account ID are required");
 
         waitUntil(this.processIncomingMessages(conversation))
 
-        const aiConversationDetail = await this.trasnferMessagesToAI(conversation, conversation.agent_id) as ConversationDetail
+        const aiConversationDetail = await this.trasnferMessagesToAI(conversation, conversation.agent_id)
       
         if (conversation.status === ConversationStatus.AI && aiConversationDetail) {
             await this.sendMessageToChannel(aiConversationDetail)
