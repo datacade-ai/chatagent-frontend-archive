@@ -36,7 +36,6 @@ interface NotificationProviderProps {
 export function NotificationProvider({ children }: NotificationProviderProps) {
   const router = useRouter();
 
-  // Get current user ID and organization ID from the user context
   const { user, supabase } = useUser();
 
   
@@ -50,18 +49,14 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
   const activeDesktopNotifications = useRef<Map<string, Notification>>(new Map());
   const onHandoffNotificationRef = useRef<(() => void) | undefined>(undefined);
   
-  // Get notification permission state
   const { permission, isSupported, requestPermission } = useNotificationPermission();
 
 
-  // Initialize audio element
   useEffect(() => {
     audioRef.current = new Audio('/Assets/audio/notification-sound.wav');
 
-    // Preload audio but don't play it automatically
-    audioRef.current.preload = 'auto'; // Changed from 'none' to 'auto' for better loading
+    audioRef.current.preload = 'auto';
     
-    // Add error handling for audio loading
     audioRef.current.addEventListener('error', (error) => {
       console.error('🔊 Audio loading error:', error);
     });
@@ -79,7 +74,6 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
     };
   }, []);
 
-  // Request notification permission when user logs in
   useEffect(() => {
     if (userId && isSupported && permission === 'default') {
       requestPermission().then((result) => {
@@ -95,12 +89,11 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
     }
     
     try {
-      // Ensure audio is loaded and ready
       if (audioRef.current.readyState < 2) {
         await new Promise<void>((resolve, reject) => {
           const timeout = setTimeout(() => {
             reject(new Error('Audio loading timeout'));
-          }, 3000); // 3 second timeout
+          }, 3000);
           
           audioRef.current!.addEventListener('canplaythrough', () => {
             clearTimeout(timeout);
@@ -116,10 +109,8 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
         });
       }
       
-      // Reset audio to beginning
       audioRef.current.currentTime = 0;
       
-      // Attempt to play with user interaction fallback
       const playPromise = audioRef.current.play();
       
       if (playPromise !== undefined) {
@@ -128,7 +119,6 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
     } catch (error) {
       console.warn('🔊 Failed to play notification sound:', error);
       
-      // Try to play without await as fallback
       try {
         audioRef.current.currentTime = 0;
         audioRef.current.play().catch(() => {
@@ -149,12 +139,10 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
 
   const handleAcceptConversation = useCallback(async (conversationId: string) => {
     
-    // Prevent duplicate API calls
     if (processingConversations.current.has(conversationId)) {
       return;
     }
     
-    // Mark as processing
     processingConversations.current.add(conversationId);
     
     try {
@@ -172,7 +160,6 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
       if (response.ok) {
         const result = await response.json();
         
-        // Navigate to the conversation after successful acceptance
         if (userId) {
           navigateToConversation(conversationId, userId);
         }
@@ -185,7 +172,6 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
       console.error('❌ Error accepting conversation:', error);
       alert(`Error accepting conversation: ${error instanceof Error ? error.message : 'Unknown error'}`);
     } finally {
-      // Remove from processing after a delay to prevent rapid re-triggering
       setTimeout(() => {
         processingConversations.current.delete(conversationId);
       }, 2000);
@@ -196,12 +182,10 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
 
 
   const showToastNotification = async (notificationData: NotificationPayload, title: string, message: string) => {
-    // Use 5 seconds for conversation-transfer, otherwise use the provided timeout
     const timeoutMs = notificationData.notificationType === 'conversation-transfer' 
       ? 5000 
       : notificationData.timeInSeconds * 1000;
 
-    // Determine action based on notification type
     const actionButton = notificationData.notificationType === 'human-handoff' ? {
       label: 'Accept',
       onClick: async () => {
@@ -216,75 +200,60 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
       },
     } : undefined;
 
-    // Show toast with conditional action
     toast(title, {
       description: message,
       duration: timeoutMs,
       ...(actionButton && { action: actionButton }),
       onDismiss: () => {
-        // Just clean up when dismissed
       },
       onAutoClose: () => {
-        // Just clean up when auto-closed
       },
     });
   };
 
   const showDesktopNotification = async (notificationData: NotificationPayload, title: string, message: string) => {
     const notificationId = `desktop-${notificationData.conversationId}-${Date.now()}`;
-    // Use 5 seconds for conversation-transfer, otherwise use the provided timeout
     const timeoutMs = notificationData.notificationType === 'conversation-transfer'
       ? 5000
       : notificationData.timeInSeconds * 1000;
 
+
     try {
-      // Create desktop notification
       const notification = new Notification(title, {
         body: message,
         icon: '/logo-new.png',
         badge: '/logo-new.png',
         tag: notificationData.conversationId,
-        requireInteraction: true, // Keep notification visible until user interacts
-        silent: true, // We play our own sound
+        silent: true,
       });
 
       activeDesktopNotifications.current.set(notificationId, notification);
 
-      // Handle notification click based on type
       notification.onclick = async (event) => {
         event.preventDefault();
         
-        // Close the notification
         notification.close();
         
-        // Handle based on notification type
         if (notificationData.notificationType === 'human-handoff') {
-          // Accept the conversation for handoff
           await handleAcceptConversation(notificationData.conversationId);
         } else if (notificationData.notificationType === 'conversation-transfer') {
-          // Just navigate to the conversation for transfers
           if (userId) {
             navigateToConversation(notificationData.conversationId, userId);
           }
         }
-        // For other types, just do nothing (already closed)
       };
 
-      // Handle notification close (just clean up)
       notification.onclose = async () => {
         activeDesktopNotifications.current.delete(notificationId);
       };
 
-      // Handle notification error
       notification.onerror = (error) => {
         console.error('❌ Desktop notification error:', error);
         activeDesktopNotifications.current.delete(notificationId);
         
-        // Fallback to toast on error
         showToastNotification(notificationData, title, message);
       };
 
-      // Auto-close desktop notification after timeout (no decline action)
       setTimeout(() => {
         if (activeDesktopNotifications.current.has(notificationId)) {
           notification.close();
@@ -294,7 +263,6 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
     } catch (error) {
       console.error('❌ Error creating desktop notification:', error);
       
-      // Fallback to toast on error
       await showToastNotification(notificationData, title, message);
     }
   };
@@ -302,7 +270,6 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
   const handleIncomingNotification = async (notificationData: NotificationPayload, title: string, message: string) => {
   
     
-    // Check notification permission and show appropriate notification
     if (isSupported && permission === 'granted') {
       await showDesktopNotification(notificationData, title, message);
     } else {
@@ -337,8 +304,7 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
           switch (notificationData.notificationType) {
             case 'human-handoff':
               title = 'Human Handoff Request';
-              message = `A conversation requires human assistance. Conversation ID: ${notificationData.conversationId}`;
-              // Trigger handoff notification callback if registered
+              message = `Click on the notification to accept the conversation. Conversation ID: ${notificationData.conversationId}`;
               if (onHandoffNotificationRef.current) {
                 onHandoffNotificationRef.current();
               }
@@ -360,7 +326,6 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
 console.log('----new-notification-was-recieved', notificationData);
           await handleIncomingNotification(notificationData, title, message);
         } else {
-          //something
         }
       })
       .subscribe((status: any) => {
@@ -382,7 +347,6 @@ console.log('----new-notification-was-recieved', notificationData);
   useEffect(() => {
     return () => {
       
-      // Close all active desktop notifications
       activeDesktopNotifications.current.forEach((notification, key) => {
         notification.close();
       });
