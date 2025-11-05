@@ -224,6 +224,7 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
         icon: '/logo-new.png',
         badge: '/logo-new.png',
         tag: notificationData.conversationId,
+        requireInteraction:true,
         silent: true,
       });
 
