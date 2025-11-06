@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
                 { status: 400 }
             );
         }
-        const result = await conversationService.changeConversationResolution(conversationId, isClosed, isHuman ? APISource.USER : APISource.INTERNAL )
+        const result = await conversationService.closeConversation(conversationId,isHuman ? APISource.USER : APISource.INTERNAL )
         return NextResponse.json(result);
     } catch (error: any) {
         console.error("Error in human message API:", error);
