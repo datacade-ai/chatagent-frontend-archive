@@ -14,7 +14,7 @@ import * as Sentry from '@sentry/nextjs';
 
 // Helper to check if Sentry is enabled
 const isSentryEnabled = () => {
-  return process.env.NEXT_PUBLIC_ENABLE_SENTRY === 'true' || process.env.NODE_ENV === 'production';
+  return process.env.NEXT_PUBLIC_ENABLE_SENTRY === 'true';
 };
 
 interface OfferConversationData {
