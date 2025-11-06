@@ -29,6 +29,7 @@ import { MessengerRestService } from "./messenger-rest.service";
 import { userService } from "./user.service";
 import {conversationHandoffService} from "./conversation-handoff.service";
 import { LogAction } from "../models/conversation-transfer-log.repository";
+import { waitUntil } from "@vercel/functions";
 
 class ConversationService {
 
@@ -303,7 +304,7 @@ class ConversationService {
     return createHumanConversationDetail;
   }
 
-  async changeConversationResolution( conversationId: string, isClosed: boolean, apiChannel: APISource ) {
+  async closeConversation( conversationId: string, apiChannel: APISource ) {
     let manager: ConversationManager = getConversationManager();
     let closedBy: ConversationCloser = ConversationCloser.AI;
     let sendNotificationToChannel: boolean = true;
@@ -324,52 +325,55 @@ class ConversationService {
 
       manager = getConversationManager(true);
       closedBy = ConversationCloser.MAX_TIME_REACHED;
-
     }
 
     const conversation = await manager.getConversationById(conversationId);
     
-    if (!conversation) throw new Error("Conversation not found");
+    if (! conversation) throw new Error("Conversation not found");
 
-    const { is_closed, channel, organization_id, handed_off_to } = conversation;
-
-    if (is_closed === isClosed) throw new Error( `Conversation is already ${isClosed ? "open" : "closed"}`);
+    if ( conversation.is_closed === true ) throw new Error( `Conversation is already closed`);
 
     await manager.updateConversation(conversationId, {
-      is_closed: isClosed,
+      is_closed: true,
       closed_by: closedBy,
       closed_at: new Date(),
     });
 
-    const summary = await this.summarizeConversation(conversationId);
+    waitUntil(this.conversationCloseOperations(manager, conversation, sendNotificationToChannel, apiChannel));
+
+    return conversation;
+  }
+
+
+  async conversationCloseOperations(manager: ConversationManager, conversation: Conversation,sendNotificationToChannel: boolean, apiChannel: APISource){
+    const { id, channel, organization_id, handed_off_to } = conversation;
+
+    const summary = await this.summarizeConversation(id);
 
     const operations = [
-      manager.updateConversation(conversationId, {
+      manager.updateConversation(id, {
         summary: summary.summary,
         sentiment: summary.sentiment
       }),
-      ...(sendNotificationToChannel ? [ this.sendNotificationToChannel( `Conversation is ${isClosed ? "now closed" : "now open"}`, channel, conversationId, organization_id, { apiSource: apiChannel } ) ] : []),
+      ...(sendNotificationToChannel ? [ this.sendNotificationToChannel( `Conversation is now closed`, channel, id , organization_id, { apiSource: apiChannel } ) ] : []),
       ...summary.tags.map((tag) =>
-        conversationTagService.tagConversation(conversationId, tag.tagName, tag.subTags, organization_id )),
+        conversationTagService.tagConversation(id, tag.tagName, tag.subTags, organization_id )),
     ];
 
-    if (isClosed && handed_off_to) {
+    if ( handed_off_to ) {
 
       await userService.updateHandedOffCount(handed_off_to, "decrement");
-      await conversationHandoffService.createConversationLog(conversationId, LogAction.CLOSED, handed_off_to);
+      await conversationHandoffService.createConversationLog(id, LogAction.CLOSED, handed_off_to);
       await inngest.send({
         name: 'conversation/queue/process',
         data: {
           organizationId: organization_id
         }
-      })      
+      }) 
+           
     }
 
     await Promise.all(operations);
-
-    if (!isClosed) return conversation;
-
-    return conversation;
   }
 
   async closeOpenConversation() {
