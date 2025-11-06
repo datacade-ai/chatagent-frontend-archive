@@ -12,6 +12,11 @@ import { createAdminClient } from "../../../supabase/server";
 import { OfferedConversation } from "../interface/offered-conversation.interface";
 import * as Sentry from '@sentry/nextjs';
 
+// Helper to check if Sentry is enabled
+const isSentryEnabled = () => {
+  return process.env.NEXT_PUBLIC_ENABLE_SENTRY === 'true' || process.env.NODE_ENV === 'production';
+};
+
 interface OfferConversationData {
     userId: string;
     conversationQueue:ConversationQueue;
@@ -303,10 +308,12 @@ export const processConversationQueueByOrganization = inngest.createFunction(
           
         }
       } catch (error) {
-        Sentry.captureException(error, {
-          tags: { inngest_function: 'process-conversation-queue-by-organization' },
-          extra: { eventData: event.data }
-        });
+        if (isSentryEnabled()) {
+          Sentry.captureException(error, {
+            tags: { inngest_function: 'process-conversation-queue-by-organization' },
+            extra: { eventData: event.data }
+          });
+        }
         throw error; // Re-throw so Inngest can handle retries
       }
     });
@@ -404,10 +411,12 @@ export const offerConversation = inngest.createFunction(
             );
         }
       } catch (error) {
-        Sentry.captureException(error, {
-          tags: { inngest_function: 'offer-conversation' },
-          extra: { eventData: event.data }
-        });
+        if (isSentryEnabled()) {
+          Sentry.captureException(error, {
+            tags: { inngest_function: 'offer-conversation' },
+            extra: { eventData: event.data }
+          });
+        }
         throw error; // Re-throw so Inngest can handle retries
       }
     }
