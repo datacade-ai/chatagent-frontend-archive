@@ -10,6 +10,7 @@ import { User, UserRole, UserStatus  } from "../models/user.repository";
 import { inngest } from "@/inngest/client";
 import { createAdminClient } from "../../../supabase/server";
 import { OfferedConversation } from "../interface/offered-conversation.interface";
+import * as Sentry from '@sentry/nextjs';
 
 interface OfferConversationData {
     userId: string;
@@ -245,6 +246,7 @@ export const processConversationQueueByOrganization = inngest.createFunction(
     },
     { event: 'conversation/queue/process' },
     async ({ event }) => {
+      try {
         const { organizationId } = event.data;
         const conversationQueueManager = getConversationQueueManager(true);
         const usersNotifiedCountMap = new Map<string, number>();
@@ -300,6 +302,13 @@ export const processConversationQueueByOrganization = inngest.createFunction(
           }
           
         }
+      } catch (error) {
+        Sentry.captureException(error, {
+          tags: { inngest_function: 'process-conversation-queue-by-organization' },
+          extra: { eventData: event.data }
+        });
+        throw error; // Re-throw so Inngest can handle retries
+      }
     });
 
 export const offerConversation = inngest.createFunction(
@@ -312,7 +321,8 @@ export const offerConversation = inngest.createFunction(
       }
     },
     { event: 'conversation/offer' },
-    async ({ event }) => {      
+    async ({ event }) => {
+      try {
         const { userId,conversationQueue,organizationId,timeInSeconds } : OfferConversationData  = event.data;
         const conversationQueueManager = getConversationQueueManager(true);
         const conversationLogManager = getConversationLogManager(true);
@@ -393,5 +403,12 @@ export const offerConversation = inngest.createFunction(
                 user
             );
         }
+      } catch (error) {
+        Sentry.captureException(error, {
+          tags: { inngest_function: 'offer-conversation' },
+          extra: { eventData: event.data }
+        });
+        throw error; // Re-throw so Inngest can handle retries
+      }
     }
 );
